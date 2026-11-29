@@ -5,11 +5,81 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { RiskLevelCode, RoleCode } from '@prisma/client';
+import { Prisma, RiskLevelCode, RoleCode } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { isAreaAllowed, parseAreaCodes } from '../../common/utils/area.util';
 import { AuditService } from '../audit/audit.service';
+
+export interface RiskCalculationInput {
+  baseTypeScore: number;              // Điểm loại hình cơ sở (0..30)
+  areaM2: number;                     // Quy mô diện tích (m2)
+  floors: number;                     // Số tầng
+  requiredEquipCount: number;         // Tổng số thiết bị bắt buộc theo FacilityType
+  missingOrExpiredEquipCount: number; // Số thiết bị đang thiếu, hỏng hoặc hết hạn
+  majorViolationCount12m: number;     // Số vi phạm nghiêm trọng chưa RESOLVED trong 12 tháng (+8đ/lỗi)
+  minorViolationCount12m: number;     // Số vi phạm thường chưa RESOLVED trong 12 tháng (+3đ/lỗi)
+  fireIncidentCount12m: number;       // Số sự cố cháy nổ trong 12 tháng (+10đ/vụ)
+}
+
+export interface RiskBreakdown {
+  typeScore: number;
+  scaleScore: number;
+  equipmentScore: number;
+  historyScore: number;
+}
+
+export interface RiskCalculationResult {
+  score: number;
+  riskLevel: RiskLevelCode;
+  breakdown: RiskBreakdown;
+}
+
+interface RequiredEquipmentRule {
+  code: string;
+  minQuantity?: number;
+}
+
+export function calculateRiskScoreAndLevel(input: RiskCalculationInput): RiskCalculationResult {
+  const typeScore = Math.min(30, Math.max(0, Math.round(input.baseTypeScore)));
+
+  let scaleScore = 5;
+  if (input.areaM2 > 5000 || input.floors >= 7) scaleScore = 20;
+  else if (input.areaM2 >= 1000) scaleScore = 15;
+  else if (input.areaM2 >= 300) scaleScore = 10;
+
+  let equipRatio = 0;
+  if (input.requiredEquipCount > 0) {
+    equipRatio = Math.min(
+      1,
+      Math.max(0, input.missingOrExpiredEquipCount / input.requiredEquipCount),
+    );
+  }
+  const equipmentScore = Math.min(25, Math.round(equipRatio * 25));
+
+  const majorCount = Math.max(0, input.majorViolationCount12m);
+  const minorCount = Math.max(0, input.minorViolationCount12m);
+  const incidentCount = Math.max(0, input.fireIncidentCount12m);
+  const historyRaw = majorCount * 8 + minorCount * 3 + incidentCount * 10;
+  const historyScore = Math.min(25, Math.max(0, historyRaw));
+
+  const score = Math.min(100, Math.max(0, typeScore + scaleScore + equipmentScore + historyScore));
+
+  let riskLevel: RiskLevelCode = RiskLevelCode.LOW;
+  if (score >= 65) riskLevel = RiskLevelCode.HIGH;
+  else if (score >= 35) riskLevel = RiskLevelCode.MEDIUM;
+
+  return {
+    score,
+    riskLevel,
+    breakdown: {
+      typeScore,
+      scaleScore,
+      equipmentScore,
+      historyScore,
+    },
+  };
+}
 
 export interface TriggerApprovedResult {
   scoreBefore: number;
@@ -263,6 +333,162 @@ export class RiskService {
       scoreAfter,
       riskLevel: newRiskLevel,
       riskScoreHistoryId: history.id,
+    };
+  }
+
+  /**
+   * Tính lại toàn diện điểm nguy hiểm 0–100 (4 nhóm FR-03) từ dữ liệu thực tế của cơ sở.
+   * - Tạo bản ghi RiskAssessment kèm breakdown 4 nhóm.
+   * - Nếu facility.riskOverridden = true: giữ nguyên điểm/mức thủ công đang áp dụng, không âm thầm ghi đè.
+   * - Nếu facility.riskOverridden = false: cập nhật Facility.riskScore, Facility.riskLevel và ghi RiskScoreHistory nếu điểm thay đổi.
+   */
+  async recalculateFacilityRisk(
+    facilityId: string,
+    options?: {
+      performedByUserId?: string;
+      reason?: string;
+      triggerEvent?: string;
+      tx?: Prisma.TransactionClient;
+    },
+  ): Promise<
+    RiskCalculationResult & {
+      appliedScore: number;
+      appliedRiskLevel: RiskLevelCode;
+      overriddenPreserved: boolean;
+    }
+  > {
+    const db = options?.tx ?? this.prisma;
+    const now = new Date();
+    const twelveMonthsAgo = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+
+    const facility = await db.facility.findFirst({
+      where: { id: facilityId, deletedAt: null },
+      include: {
+        facilityType: true,
+        equipments: true,
+        violations: {
+          where: {
+            status: { not: 'RESOLVED' },
+            createdAt: { gte: twelveMonthsAgo },
+          },
+        },
+        incidents: {
+          where: {
+            occurredAt: { gte: twelveMonthsAgo },
+            incidentType: 'FIRE',
+          },
+        },
+      },
+    });
+
+    if (!facility) {
+      throw new NotFoundException(`Không tìm thấy cơ sở có ID: ${facilityId}`);
+    }
+
+    const requiredRules = Array.isArray(facility.facilityType?.requiredEquipments)
+      ? (facility.facilityType.requiredEquipments as unknown as RequiredEquipmentRule[])
+      : [];
+
+    let requiredEquipCount = 0;
+    let missingOrExpiredEquipCount = 0;
+
+    if (requiredRules.length > 0) {
+      const validQtyByCategory = new Map<string, number>();
+      for (const eq of facility.equipments) {
+        const isGoodAndValid = eq.condition === 'GOOD' && eq.expiresAt > now;
+        if (isGoodAndValid) {
+          validQtyByCategory.set(
+            eq.categoryCode,
+            (validQtyByCategory.get(eq.categoryCode) ?? 0) + eq.quantity,
+          );
+        }
+      }
+
+      for (const rule of requiredRules) {
+        if (!rule?.code) continue;
+        const minQty = Math.max(1, rule.minQuantity ?? 1);
+        requiredEquipCount += minQty;
+        const available = validQtyByCategory.get(rule.code) ?? 0;
+        missingOrExpiredEquipCount += Math.max(0, minQty - available);
+      }
+    } else if (facility.equipments.length > 0) {
+      for (const eq of facility.equipments) {
+        requiredEquipCount += eq.quantity;
+        if (eq.condition !== 'GOOD' || eq.expiresAt <= now) {
+          missingOrExpiredEquipCount += eq.quantity;
+        }
+      }
+    }
+
+    let majorViolationCount12m = 0;
+    let minorViolationCount12m = 0;
+    for (const violation of facility.violations) {
+      if (violation.severity === 'CRITICAL' || violation.severity === 'MAJOR') {
+        majorViolationCount12m += 1;
+      } else {
+        minorViolationCount12m += 1;
+      }
+    }
+
+    const calculated = calculateRiskScoreAndLevel({
+      baseTypeScore: facility.facilityType?.baseRiskScore ?? 15,
+      areaM2: facility.areaM2,
+      floors: facility.floors,
+      requiredEquipCount,
+      missingOrExpiredEquipCount,
+      majorViolationCount12m,
+      minorViolationCount12m,
+      fireIncidentCount12m: facility.incidents.length,
+    });
+
+    const reason = options?.reason || 'Tự động tính lại điểm nguy hiểm FR-03 theo 4 nhóm tiêu chí';
+
+    await db.riskAssessment.create({
+      data: {
+        facilityId: facility.id,
+        score: calculated.score,
+        riskLevel: calculated.riskLevel,
+        breakdown: calculated.breakdown as unknown as Prisma.InputJsonValue,
+        isManual: false,
+        reason,
+        assessedBy: options?.performedByUserId ?? 'SYSTEM',
+      },
+    });
+
+    if (facility.riskOverridden) {
+      return {
+        ...calculated,
+        appliedScore: facility.riskScore,
+        appliedRiskLevel: facility.riskLevel,
+        overriddenPreserved: true,
+      };
+    }
+
+    if (facility.riskScore !== calculated.score || facility.riskLevel !== calculated.riskLevel) {
+      await db.facility.update({
+        where: { id: facility.id },
+        data: {
+          riskScore: calculated.score,
+          riskLevel: calculated.riskLevel,
+        },
+      });
+
+      await db.riskScoreHistory.create({
+        data: {
+          facilityId: facility.id,
+          scoreBefore: facility.riskScore,
+          scoreAfter: calculated.score,
+          triggerEvent: options?.triggerEvent || 'FACILITY_RECALCULATED',
+          changeReason: reason,
+        },
+      });
+    }
+
+    return {
+      ...calculated,
+      appliedScore: calculated.score,
+      appliedRiskLevel: calculated.riskLevel,
+      overriddenPreserved: false,
     };
   }
 
