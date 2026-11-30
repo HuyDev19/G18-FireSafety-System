@@ -3,10 +3,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { ScheduleStatus, startOfUtcDay } from './schedule-rules';
+import {
+  ScheduleStatus,
+  endOfUtcDay,
+  startOfUtcDay,
+} from './schedule-rules';
 
 const SCHEDULE_INCLUDE = {
   facility: { select: { id: true, code: true, name: true, district: true, riskLevel: true } },
@@ -20,9 +25,6 @@ export class ScheduleLifecycleService {
     private readonly auditService: AuditService,
   ) {}
 
-  /**
-   * Tự động chuyển các lịch PLANNED hoặc IN_PROGRESS đã quá hạn sang OVERDUE.
-   */
   async syncOverdueSchedules(now: Date = new Date()): Promise<number> {
     const todayStart = startOfUtcDay(now);
     const result = await this.prisma.inspectionSchedule.updateMany({
@@ -35,9 +37,6 @@ export class ScheduleLifecycleService {
     return result.count;
   }
 
-  /**
-   * Đánh dấu lịch COMPLETED khi Lãnh đạo duyệt biên bản kiểm tra (dành cho module inspections).
-   */
   async markCompleted(
     scheduleId: string,
     actor: AuthenticatedUser,
@@ -76,5 +75,28 @@ export class ScheduleLifecycleService {
     });
 
     return updated;
+  }
+
+  async findDuplicate(
+    facilityId: string,
+    plannedDate: Date,
+    excludeScheduleId?: string,
+  ): Promise<boolean> {
+    const where: Prisma.InspectionScheduleWhereInput = {
+      facilityId,
+      plannedDate: {
+        gte: startOfUtcDay(plannedDate),
+        lte: endOfUtcDay(plannedDate),
+      },
+      status: { notIn: [ScheduleStatus.COMPLETED, ScheduleStatus.CANCELLED] },
+    };
+    if (excludeScheduleId) {
+      where.id = { not: excludeScheduleId };
+    }
+    const existing = await this.prisma.inspectionSchedule.findFirst({
+      where,
+      select: { id: true },
+    });
+    return !!existing;
   }
 }

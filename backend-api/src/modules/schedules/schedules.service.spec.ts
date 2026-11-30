@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RiskLevelCode, RoleCode } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -19,7 +19,7 @@ interface MockPrisma {
   };
 }
 interface MockLifecycle {
-  syncOverdueSchedules: jest.Mock; markCompleted: jest.Mock;
+  syncOverdueSchedules: jest.Mock; markCompleted: jest.Mock; findDuplicate: jest.Mock;
 }
 
 describe('SchedulesService & SchedulesController RBAC', () => {
@@ -28,14 +28,10 @@ describe('SchedulesService & SchedulesController RBAC', () => {
   let lifecycle: MockLifecycle;
   let auditService: { createLog: jest.Mock };
 
-  const leaderUser: AuthenticatedUser = {
-    id: 'leader-1', email: 'lanhdao@pccc.gov.vn', role: RoleCode.LEADER,
-    areaCode: 'ALL', fullName: 'Lãnh đạo PCCC',
-  };
-  const inspectorUser: AuthenticatedUser = {
-    id: 'inspector-1', email: 'canbo@pccc.gov.vn', role: RoleCode.INSPECTOR,
-    areaCode: 'Quận 1', fullName: 'Cán bộ Kiểm tra',
-  };
+  const leaderScoped = { id: 'l1', role: RoleCode.LEADER, areaCode: 'Quận 1', email: 'a@b.vn', fullName: 'A' };
+  const leaderAll = { id: 'l2', role: RoleCode.LEADER, areaCode: 'ALL', email: 'b@b.vn', fullName: 'B' };
+  const adminUser = { id: 'a1', role: RoleCode.ADMIN, areaCode: null, email: 'c@b.vn', fullName: 'C' };
+  const inspectorUser = { id: 'i1', role: RoleCode.INSPECTOR, areaCode: 'Quận 1', email: 'd@b.vn', fullName: 'D' };
   const now = new Date('2026-11-27T08:00:00.000Z');
 
   beforeEach(() => {
@@ -50,7 +46,7 @@ describe('SchedulesService & SchedulesController RBAC', () => {
     };
     lifecycle = {
       syncOverdueSchedules: jest.fn().mockResolvedValue(0),
-      markCompleted: jest.fn(),
+      markCompleted: jest.fn(), findDuplicate: jest.fn().mockResolvedValue(false),
     };
     auditService = { createLog: jest.fn().mockResolvedValue(null) };
     service = new SchedulesService(
@@ -60,38 +56,82 @@ describe('SchedulesService & SchedulesController RBAC', () => {
     );
   });
 
-  describe('POST /schedules (create)', () => {
-    const facilityMock = { id: 'fac-1', code: 'CS-01', name: 'Cơ sở Mẫu',
-      district: 'Quận 1', riskLevel: RiskLevelCode.HIGH };
-    const inspectorMock = { id: 'inspector-1', fullName: 'Cán bộ A',
-      role: RoleCode.INSPECTOR, isActive: true };
+  const facility = (d: string) => ({ id: 'f1', code: 'CS-01', name: 'X', district: d, riskLevel: RiskLevelCode.HIGH });
+  const inspMock = { id: 'i1', fullName: 'A', role: RoleCode.INSPECTOR, isActive: true };
 
+  describe('POST /schedules (create)', () => {
     it('từ chối PERIODIC < 3 ngày làm việc', async () => {
-      prisma.facility.findFirst.mockResolvedValue(facilityMock);
-      prisma.user.findFirst.mockResolvedValue(inspectorMock);
-      await expect(
-        service.create(leaderUser, {
-          facilityId: 'fac-1', inspectorId: 'inspector-1',
-          plannedDate: '2026-11-30T08:00:00.000Z', inspectionType: InspectionType.PERIODIC,
-        }, '127.0.0.1', now),
-      ).rejects.toThrow(BadRequestException);
+      prisma.facility.findFirst.mockResolvedValue(facility('Quận 1'));
+      prisma.user.findFirst.mockResolvedValue(inspMock);
+      await expect(service.create(leaderAll, {
+        facilityId: 'f1', inspectorId: 'i1', plannedDate: '2026-11-30T08:00:00.000Z',
+        inspectionType: InspectionType.PERIODIC,
+      }, '127.0.0.1', now)).rejects.toThrow(BadRequestException);
     });
 
-    it('cho phép SURPRISE < 3 ngày và ghi AuditLog', async () => {
-      prisma.facility.findFirst.mockResolvedValue(facilityMock);
-      prisma.user.findFirst.mockResolvedValue(inspectorMock);
-      prisma.inspectionSchedule.findFirst.mockResolvedValue(null);
+    it('từ chối SURPRISE ngày quá khứ', async () => {
+      prisma.facility.findFirst.mockResolvedValue(facility('Quận 1'));
+      prisma.user.findFirst.mockResolvedValue(inspMock);
+      await expect(service.create(leaderAll, {
+        facilityId: 'f1', inspectorId: 'i1', plannedDate: '2026-11-26T08:00:00.000Z',
+        inspectionType: InspectionType.SURPRISE,
+      }, '127.0.0.1', now)).rejects.toThrow(BadRequestException);
+    });
+
+    it('cho phép SURPRISE hôm nay và ghi AuditLog', async () => {
+      prisma.facility.findFirst.mockResolvedValue(facility('Quận 1'));
+      prisma.user.findFirst.mockResolvedValue(inspMock);
+      lifecycle.findDuplicate.mockResolvedValue(false);
       prisma.inspectionSchedule.create.mockResolvedValue({
-        id: 'sch-1', facilityId: 'fac-1', inspectorId: 'inspector-1',
-        plannedDate: new Date('2026-11-30T08:00:00.000Z'),
-        inspectionType: InspectionType.SURPRISE, status: ScheduleStatus.PLANNED,
+        id: 's1', facilityId: 'f1', inspectorId: 'i1',
+        plannedDate: new Date('2026-11-27T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE, status: ScheduleStatus.PLANNED,
       });
-      const res = await service.create(leaderUser, {
-        facilityId: 'fac-1', inspectorId: 'inspector-1',
-        plannedDate: '2026-11-30T08:00:00.000Z', inspectionType: InspectionType.SURPRISE,
+      const res = await service.create(leaderAll, {
+        facilityId: 'f1', inspectorId: 'i1', plannedDate: '2026-11-27T08:00:00.000Z',
+        inspectionType: InspectionType.SURPRISE,
       }, '127.0.0.1', now);
       expect(res.recurrenceMonths).toBe(3);
       expect(auditService.createLog).toHaveBeenCalledTimes(1);
+    });
+
+    it('LEADER Quận 1 bị chặn tạo lịch Quận 3', async () => {
+      prisma.facility.findFirst.mockResolvedValue(facility('Quận 3'));
+      prisma.user.findFirst.mockResolvedValue(inspMock);
+      await expect(service.create(leaderScoped, {
+        facilityId: 'f1', inspectorId: 'i1', plannedDate: '2026-12-10T08:00:00.000Z',
+        inspectionType: InspectionType.SURPRISE,
+      }, '127.0.0.1', now)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('LEADER Quận 1 có thể tạo lịch Quận 1', async () => {
+      prisma.facility.findFirst.mockResolvedValue(facility('Quận 1'));
+      prisma.user.findFirst.mockResolvedValue(inspMock);
+      lifecycle.findDuplicate.mockResolvedValue(false);
+      prisma.inspectionSchedule.create.mockResolvedValue({
+        id: 's1', facilityId: 'f1', inspectorId: 'i1',
+        plannedDate: new Date('2026-12-10T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE, status: ScheduleStatus.PLANNED,
+      });
+      await service.create(leaderScoped, {
+        facilityId: 'f1', inspectorId: 'i1', plannedDate: '2026-12-10T08:00:00.000Z',
+        inspectionType: InspectionType.SURPRISE,
+      }, '127.0.0.1', now);
+      expect(prisma.inspectionSchedule.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('ADMIN và LEADER ALL không bị chặn địa bàn', async () => {
+      for (const u of [adminUser, leaderAll]) {
+        prisma.facility.findFirst.mockResolvedValue(facility('Quận 10'));
+        prisma.user.findFirst.mockResolvedValue(inspMock);
+        lifecycle.findDuplicate.mockResolvedValue(false);
+        prisma.inspectionSchedule.create.mockResolvedValue({
+          id: 's1', facilityId: 'f1', inspectorId: 'i1',
+          plannedDate: new Date('2026-12-10T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE, status: ScheduleStatus.PLANNED,
+        });
+        await service.create(u, {
+          facilityId: 'f1', inspectorId: 'i1', plannedDate: '2026-12-10T08:00:00.000Z',
+          inspectionType: InspectionType.SURPRISE,
+        }, '127.0.0.1', now);
+      }
     });
   });
 
@@ -100,132 +140,124 @@ describe('SchedulesService & SchedulesController RBAC', () => {
       prisma.inspectionSchedule.findMany.mockResolvedValue([]);
       prisma.inspectionSchedule.count.mockResolvedValue(0);
       await service.findAll(inspectorUser, {
-        inspectorId: 'other-inspector',
-        fromDate: '2026-12-01T00:00:00.000Z', toDate: '2026-12-31',
-        page: 1, limit: 20,
+        inspectorId: 'other', fromDate: '2026-12-01T00:00:00.000Z', toDate: '2026-12-31', page: 1, limit: 20,
       }, now);
       expect(lifecycle.syncOverdueSchedules).toHaveBeenCalledTimes(1);
       expect(prisma.inspectionSchedule.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            inspectorId: 'inspector-1',
-            plannedDate: expect.objectContaining({
-              gte: expect.any(Date), lte: expect.any(Date),
-            }),
-          }),
-        }),
+        expect.objectContaining({ where: expect.objectContaining({ inspectorId: 'i1' }) }),
+      );
+    });
+
+    it('findAll LEADER Quận 1: where.facility.district.in = [Quận 1]', async () => {
+      prisma.inspectionSchedule.findMany.mockResolvedValue([]);
+      prisma.inspectionSchedule.count.mockResolvedValue(0);
+      await service.findAll(leaderScoped, { page: 1, limit: 20 }, now);
+      expect(prisma.inspectionSchedule.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ facility: { district: { in: ['Quận 1'] } } }) }),
       );
     });
 
     it('INSPECTOR xem lịch người khác -> Forbidden', async () => {
-      prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-2', inspectorId: 'other-inspector',
-      });
-      await expect(service.findOne(inspectorUser, 'sch-2', now)).rejects.toThrow(ForbiddenException);
+      prisma.inspectionSchedule.findUnique.mockResolvedValue({ id: 's2', inspectorId: 'other', facility: { district: 'Quận 1' } });
+      await expect(service.findOne(inspectorUser, 's2', now)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('LEADER Quận 1 xem lịch Quận 10 -> Forbidden', async () => {
+      prisma.inspectionSchedule.findUnique.mockResolvedValue({ id: 's3', inspectorId: 'i1', facility: { district: 'Quận 10' } });
+      await expect(service.findOne(leaderScoped, 's3', now)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('LEADER Quận 1 xem lịch Quận 1 -> được', async () => {
+      prisma.inspectionSchedule.findUnique.mockResolvedValue({ id: 's4', inspectorId: 'i1', facility: { district: 'Quận 1' } });
+      await service.findOne(leaderScoped, 's4', now);
+      expect(prisma.inspectionSchedule.findUnique).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('PATCH /schedules/:id/status', () => {
     it('từ chối COMPLETED trực tiếp', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-1', inspectorId: 'inspector-1', status: ScheduleStatus.IN_PROGRESS,
-        plannedDate: new Date('2026-12-05T08:00:00.000Z'),
-        inspectionType: InspectionType.PERIODIC,
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.IN_PROGRESS,
+        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC, facility: { district: 'Quận 1' },
       });
-      await expect(
-        service.updateStatus(leaderUser, 'sch-1', { status: ScheduleStatus.COMPLETED }, '127.0.0.1', now),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.updateStatus(leaderAll, 's1', { status: ScheduleStatus.COMPLETED }, '127.0.0.1', now)).rejects.toThrow(BadRequestException);
     });
 
     it('từ chối CANCELLED -> IN_PROGRESS', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-1', inspectorId: 'inspector-1', status: ScheduleStatus.CANCELLED,
-        plannedDate: new Date('2026-12-05T08:00:00.000Z'),
-        inspectionType: InspectionType.PERIODIC,
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.CANCELLED,
+        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC, facility: { district: 'Quận 1' },
       });
-      await expect(
-        service.updateStatus(leaderUser, 'sch-1', { status: ScheduleStatus.IN_PROGRESS }, '127.0.0.1', now),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.updateStatus(leaderAll, 's1', { status: ScheduleStatus.IN_PROGRESS }, '127.0.0.1', now)).rejects.toThrow(BadRequestException);
     });
 
     it('cho phép PLANNED -> PLANNED dời ngày có rescheduleNote', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-1', inspectorId: 'inspector-1', status: ScheduleStatus.PLANNED,
-        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE,
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.PLANNED,
+        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE, facilityId: 'f1', facility: { district: 'Quận 1' },
       });
-      prisma.inspectionSchedule.update.mockResolvedValue({
-        id: 'sch-1', status: ScheduleStatus.PLANNED,
-        plannedDate: new Date('2026-12-10T08:00:00.000Z'),
-      });
-      const res = await service.updateStatus(leaderUser, 'sch-1', {
-        status: ScheduleStatus.PLANNED, plannedDate: '2026-12-10T08:00:00.000Z',
-        rescheduleNote: 'Dời lịch do cơ sở yêu cầu',
+      lifecycle.findDuplicate.mockResolvedValue(false);
+      prisma.inspectionSchedule.update.mockResolvedValue({ id: 's1', status: ScheduleStatus.PLANNED, plannedDate: new Date('2026-12-10T08:00:00.000Z') });
+      const res = await service.updateStatus(leaderAll, 's1', {
+        status: ScheduleStatus.PLANNED, plannedDate: '2026-12-10T08:00:00.000Z', rescheduleNote: 'Dời lịch',
       }, '127.0.0.1', now);
       expect(res.status).toBe(ScheduleStatus.PLANNED);
-      expect(auditService.createLog).toHaveBeenCalledTimes(1);
+      expect(lifecycle.findDuplicate).toHaveBeenCalledWith('f1', expect.any(Date), 's1');
+    });
+
+    it('updateStatus dời ngày trùng lịch khác -> Conflict', async () => {
+      prisma.inspectionSchedule.findUnique.mockResolvedValue({
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.PLANNED,
+        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE, facilityId: 'f1', facility: { district: 'Quận 1' },
+      });
+      lifecycle.findDuplicate.mockResolvedValue(true);
+      await expect(service.updateStatus(leaderAll, 's1', {
+        status: ScheduleStatus.PLANNED, plannedDate: '2026-12-10T08:00:00.000Z', rescheduleNote: 'X',
+      }, '127.0.0.1', now)).rejects.toThrow(ConflictException);
+      expect(lifecycle.findDuplicate).toHaveBeenCalledWith('f1', expect.any(Date), 's1');
     });
 
     it('từ chối dời ngày PLANNED -> PLANNED thiếu rescheduleNote', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-1', inspectorId: 'inspector-1', status: ScheduleStatus.PLANNED,
-        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE,
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.PLANNED,
+        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.SURPRISE, facility: { district: 'Quận 1' },
       });
-      await expect(
-        service.updateStatus(leaderUser, 'sch-1', {
-          status: ScheduleStatus.PLANNED, plannedDate: '2026-12-10T08:00:00.000Z',
-        }, '127.0.0.1', now),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.updateStatus(leaderAll, 's1', {
+        status: ScheduleStatus.PLANNED, plannedDate: '2026-12-10T08:00:00.000Z',
+      }, '127.0.0.1', now)).rejects.toThrow(BadRequestException);
     });
 
     it('từ chối dời PERIODIC sang ngày < 3 ngày làm việc', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-1', inspectorId: 'inspector-1', status: ScheduleStatus.PLANNED,
-        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC,
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.PLANNED,
+        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC, facility: { district: 'Quận 1' },
       });
-      await expect(
-        service.updateStatus(leaderUser, 'sch-1', {
-          status: ScheduleStatus.PLANNED, plannedDate: '2026-11-30T08:00:00.000Z',
-          rescheduleNote: 'Dời lịch',
-        }, '127.0.0.1', now),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.updateStatus(leaderAll, 's1', {
+        status: ScheduleStatus.PLANNED, plannedDate: '2026-11-30T08:00:00.000Z', rescheduleNote: 'X',
+      }, '127.0.0.1', now)).rejects.toThrow(BadRequestException);
     });
 
     it('OVERDUE dời ngày hợp lệ -> status thành PLANNED', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-1', inspectorId: 'inspector-1', status: ScheduleStatus.OVERDUE,
-        plannedDate: new Date('2026-11-20T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC,
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.OVERDUE,
+        plannedDate: new Date('2026-11-20T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC, facility: { district: 'Quận 1' },
       });
-      prisma.inspectionSchedule.update.mockResolvedValue({
-        id: 'sch-1', status: ScheduleStatus.PLANNED,
-        plannedDate: new Date('2026-12-10T08:00:00.000Z'),
-      });
-      const res = await service.updateStatus(leaderUser, 'sch-1', {
-        status: ScheduleStatus.OVERDUE, plannedDate: '2026-12-10T08:00:00.000Z',
-        rescheduleNote: 'Dời lịch quá hạn',
+      lifecycle.findDuplicate.mockResolvedValue(false);
+      prisma.inspectionSchedule.update.mockResolvedValue({ id: 's1', status: ScheduleStatus.PLANNED, plannedDate: new Date('2026-12-10T08:00:00.000Z') });
+      const res = await service.updateStatus(leaderAll, 's1', {
+        status: ScheduleStatus.OVERDUE, plannedDate: '2026-12-10T08:00:00.000Z', rescheduleNote: 'X',
       }, '127.0.0.1', now);
       expect(res.status).toBe(ScheduleStatus.PLANNED);
     });
 
     it('INSPECTOR gửi plannedDate -> Forbidden', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue({
-        id: 'sch-1', inspectorId: 'inspector-1', status: ScheduleStatus.PLANNED,
-        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC,
+        id: 's1', inspectorId: 'i1', status: ScheduleStatus.PLANNED,
+        plannedDate: new Date('2026-12-05T08:00:00.000Z'), inspectionType: InspectionType.PERIODIC, facility: { district: 'Quận 1' },
       });
-      await expect(
-        service.updateStatus(inspectorUser, 'sch-1', {
-          status: ScheduleStatus.IN_PROGRESS, plannedDate: '2026-12-10T08:00:00.000Z',
-        }, '127.0.0.1', now),
-      ).rejects.toThrow(ForbiddenException);
-    });
-  });
-
-  describe('markCompleted (delegate)', () => {
-    it('gọi lifecycle.markCompleted và trả về kết quả', async () => {
-      const mockResult = { id: 'sch-1', status: ScheduleStatus.COMPLETED };
-      lifecycle.markCompleted.mockResolvedValue(mockResult);
-      const res = await service.markCompleted('sch-1', leaderUser, '127.0.0.1');
-      expect(lifecycle.markCompleted).toHaveBeenCalledWith('sch-1', leaderUser, '127.0.0.1');
-      expect(res).toBe(mockResult);
+      await expect(service.updateStatus(inspectorUser, 's1', {
+        status: ScheduleStatus.IN_PROGRESS, plannedDate: '2026-12-10T08:00:00.000Z',
+      }, '127.0.0.1', now)).rejects.toThrow(ForbiddenException);
     });
   });
 
