@@ -4,7 +4,7 @@ import { RiskLevelCode, RoleCode } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { RiskService } from './risk.service';
+import { calculateRiskScoreAndLevel, RiskService } from './risk.service';
 
 describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
   let service: RiskService;
@@ -23,6 +23,9 @@ describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
     violation: {
       findUnique: jest.fn(),
       update: jest.fn(),
+    },
+    riskAssessment: {
+      create: jest.fn(),
     },
     riskScoreHistory: {
       create: jest.fn(),
@@ -254,6 +257,204 @@ describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
           orderBy: { recordedAt: 'asc' },
         }),
       );
+    });
+  });
+
+  describe('calculateRiskScoreAndLevel (4-Group FR-03 Formula & Boundaries)', () => {
+    it('should enforce scale boundaries (299/300, 999/1000, 5000/5001 m2 and floors >= 7 priority)', () => {
+      const base = {
+        baseTypeScore: 10,
+        requiredEquipCount: 0,
+        missingOrExpiredEquipCount: 0,
+        majorViolationCount12m: 0,
+        minorViolationCount12m: 0,
+        fireIncidentCount12m: 0,
+      };
+
+      expect(calculateRiskScoreAndLevel({ ...base, areaM2: 299, floors: 1 }).breakdown.scaleScore).toBe(5);
+      expect(calculateRiskScoreAndLevel({ ...base, areaM2: 300, floors: 1 }).breakdown.scaleScore).toBe(10);
+      expect(calculateRiskScoreAndLevel({ ...base, areaM2: 999, floors: 1 }).breakdown.scaleScore).toBe(10);
+      expect(calculateRiskScoreAndLevel({ ...base, areaM2: 1000, floors: 1 }).breakdown.scaleScore).toBe(15);
+      expect(calculateRiskScoreAndLevel({ ...base, areaM2: 5000, floors: 6 }).breakdown.scaleScore).toBe(15);
+      expect(calculateRiskScoreAndLevel({ ...base, areaM2: 5001, floors: 1 }).breakdown.scaleScore).toBe(20);
+      // floors >= 7 always gets 20 even when areaM2 < 5000
+      expect(calculateRiskScoreAndLevel({ ...base, areaM2: 200, floors: 7 }).breakdown.scaleScore).toBe(20);
+    });
+
+    it('should avoid divide-by-zero when requiredEquipCount is 0 and cap group/total scores within bounds', () => {
+      const zeroEquip = calculateRiskScoreAndLevel({
+        baseTypeScore: -10,
+        areaM2: 100,
+        floors: 1,
+        requiredEquipCount: 0,
+        missingOrExpiredEquipCount: 5,
+        majorViolationCount12m: -2,
+        minorViolationCount12m: 0,
+        fireIncidentCount12m: 0,
+      });
+      expect(zeroEquip.breakdown.typeScore).toBe(0);
+      expect(zeroEquip.breakdown.equipmentScore).toBe(0);
+      expect(zeroEquip.score).toBe(5);
+      expect(zeroEquip.riskLevel).toBe(RiskLevelCode.LOW);
+
+      const maxedOut = calculateRiskScoreAndLevel({
+        baseTypeScore: 45, // clamped to 30
+        areaM2: 10000,    // 20
+        floors: 10,
+        requiredEquipCount: 4,
+        missingOrExpiredEquipCount: 10, // clamped to ratio 1 -> 25
+        majorViolationCount12m: 5,      // 40 -> clamped to 25
+        minorViolationCount12m: 5,
+        fireIncidentCount12m: 3,
+      });
+      expect(maxedOut.breakdown).toEqual({
+        typeScore: 30,
+        scaleScore: 20,
+        equipmentScore: 25,
+        historyScore: 25,
+      });
+      expect(maxedOut.score).toBe(100);
+      expect(maxedOut.riskLevel).toBe(RiskLevelCode.HIGH);
+    });
+
+    it('should classify threshold boundaries 34/35 and 64/65 accurately', () => {
+      // type 19 + scale 15 = 34 -> LOW
+      const s34 = calculateRiskScoreAndLevel({
+        baseTypeScore: 19,
+        areaM2: 1000,
+        floors: 2,
+        requiredEquipCount: 0,
+        missingOrExpiredEquipCount: 0,
+        majorViolationCount12m: 0,
+        minorViolationCount12m: 0,
+        fireIncidentCount12m: 0,
+      });
+      expect(s34.score).toBe(34);
+      expect(s34.riskLevel).toBe(RiskLevelCode.LOW);
+
+      // type 20 + scale 15 = 35 -> MEDIUM
+      const s35 = calculateRiskScoreAndLevel({
+        baseTypeScore: 20,
+        areaM2: 1000,
+        floors: 2,
+        requiredEquipCount: 0,
+        missingOrExpiredEquipCount: 0,
+        majorViolationCount12m: 0,
+        minorViolationCount12m: 0,
+        fireIncidentCount12m: 0,
+      });
+      expect(s35.score).toBe(35);
+      expect(s35.riskLevel).toBe(RiskLevelCode.MEDIUM);
+
+      // type 30 + scale 20 + history 14 (1*8 + 2*3) = 64 -> MEDIUM
+      const s64 = calculateRiskScoreAndLevel({
+        baseTypeScore: 30,
+        areaM2: 6000,
+        floors: 2,
+        requiredEquipCount: 0,
+        missingOrExpiredEquipCount: 0,
+        majorViolationCount12m: 1,
+        minorViolationCount12m: 2,
+        fireIncidentCount12m: 0,
+      });
+      expect(s64.score).toBe(64);
+      expect(s64.riskLevel).toBe(RiskLevelCode.MEDIUM);
+
+      // type 30 + scale 20 + history 15 (1*8 + 1*3 + ... wait: 5*3 = 15) = 65 -> HIGH
+      const s65 = calculateRiskScoreAndLevel({
+        baseTypeScore: 30,
+        areaM2: 6000,
+        floors: 2,
+        requiredEquipCount: 0,
+        missingOrExpiredEquipCount: 0,
+        majorViolationCount12m: 0,
+        minorViolationCount12m: 5,
+        fireIncidentCount12m: 0,
+      });
+      expect(s65.score).toBe(65);
+      expect(s65.riskLevel).toBe(RiskLevelCode.HIGH);
+    });
+  });
+
+  describe('recalculateFacilityRisk', () => {
+    it('should compute equipment deficit & open violations, update Facility and write RiskAssessment + RiskScoreHistory', async () => {
+      const futureDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+      const pastDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        id: 'fac-1',
+        areaM2: 1200, // 15đ
+        floors: 3,
+        riskScore: 20,
+        riskLevel: RiskLevelCode.LOW,
+        riskOverridden: false,
+        facilityType: {
+          baseRiskScore: 20, // 20đ
+          requiredEquipments: [
+            { code: 'EXTINGUISHER', minQuantity: 4 },
+            { code: 'EXIT_LIGHT', minQuantity: 2 },
+          ],
+        },
+        equipments: [
+          // 2 good extinguishers (missing 2), 2 expired exit lights (0 valid, missing 2) -> 4/6 missing = 17đ
+          { categoryCode: 'EXTINGUISHER', quantity: 2, condition: 'GOOD', expiresAt: futureDate },
+          { categoryCode: 'EXIT_LIGHT', quantity: 2, condition: 'GOOD', expiresAt: pastDate },
+        ],
+        violations: [
+          { severity: 'MAJOR', status: 'OPEN' }, // +8đ
+        ],
+        incidents: [
+          { incidentType: 'FIRE' }, // +10đ -> total history 18đ
+        ],
+      });
+      mockPrisma.riskAssessment.create.mockResolvedValue({ id: 'ra-1' });
+      mockPrisma.facility.update.mockResolvedValue({});
+      mockPrisma.riskScoreHistory.create.mockResolvedValue({});
+
+      const result = await service.recalculateFacilityRisk('fac-1', {
+        performedByUserId: 'admin-1',
+      });
+
+      // 20 + 15 + Math.round((4/6)*25)=17 + 18 = 70 -> HIGH
+      expect(result.score).toBe(70);
+      expect(result.riskLevel).toBe(RiskLevelCode.HIGH);
+      expect(result.overriddenPreserved).toBe(false);
+      expect(mockPrisma.riskAssessment.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.facility.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'fac-1' },
+          data: { riskScore: 70, riskLevel: RiskLevelCode.HIGH },
+        }),
+      );
+      expect(mockPrisma.riskScoreHistory.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('should preserve manual override when riskOverridden = true while still recording RiskAssessment', async () => {
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        id: 'fac-ovr',
+        areaM2: 200, // 5đ
+        floors: 1,
+        riskScore: 85,
+        riskLevel: RiskLevelCode.HIGH,
+        riskOverridden: true,
+        facilityType: {
+          baseRiskScore: 5, // 5đ
+          requiredEquipments: [],
+        },
+        equipments: [],
+        violations: [],
+        incidents: [],
+      });
+      mockPrisma.riskAssessment.create.mockResolvedValue({ id: 'ra-ovr' });
+
+      const result = await service.recalculateFacilityRisk('fac-ovr');
+
+      expect(result.score).toBe(10);
+      expect(result.appliedScore).toBe(85);
+      expect(result.appliedRiskLevel).toBe(RiskLevelCode.HIGH);
+      expect(result.overriddenPreserved).toBe(true);
+      expect(mockPrisma.riskAssessment.create).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.facility.update).not.toHaveBeenCalled();
     });
   });
 });
