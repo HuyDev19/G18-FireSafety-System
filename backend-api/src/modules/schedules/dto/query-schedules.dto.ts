@@ -9,16 +9,16 @@ export class QuerySchedulesDto {
     example: '2026-12-01T00:00:00.000Z',
   })
   @IsOptional()
-  @IsDateString({}, { message: 'from phải là chuỗi ngày giờ ISO 8601 hợp lệ' })
-  from?: string;
+  @IsDateString({}, { message: 'fromDate phải là chuỗi ngày giờ ISO 8601 hợp lệ' })
+  fromDate?: string;
 
   @ApiPropertyOptional({
     description: 'Lọc đến ngày (ISO 8601)',
     example: '2026-12-31T23:59:59.999Z',
   })
   @IsOptional()
-  @IsDateString({}, { message: 'to phải là chuỗi ngày giờ ISO 8601 hợp lệ' })
-  to?: string;
+  @IsDateString({}, { message: 'toDate phải là chuỗi ngày giờ ISO 8601 hợp lệ' })
+  toDate?: string;
 
   @ApiPropertyOptional({
     enum: ScheduleStatus,

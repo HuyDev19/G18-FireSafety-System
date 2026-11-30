@@ -1,3 +1,8 @@
+/**
+ * Quy tắc tính toán lịch kiểm tra PCCC (FR-05).
+ * - Ngày được chuẩn hóa theo múi UTC.
+ * - Ngày làm việc là Thứ 2 đến Thứ 6; chưa xét ngày lễ.
+ */
 import { BadRequestException } from '@nestjs/common';
 import { RiskLevelCode } from '@prisma/client';
 
@@ -27,7 +32,11 @@ export const RECURRENCE_MONTHS_BY_RISK: Record<RiskLevelCode, number> = {
 export const ALLOWED_STATUS_TRANSITIONS: Record<ScheduleStatus, ScheduleStatus[]> = {
   [ScheduleStatus.PLANNED]: [ScheduleStatus.IN_PROGRESS, ScheduleStatus.CANCELLED],
   [ScheduleStatus.IN_PROGRESS]: [ScheduleStatus.CANCELLED],
-  [ScheduleStatus.OVERDUE]: [ScheduleStatus.IN_PROGRESS, ScheduleStatus.CANCELLED],
+  [ScheduleStatus.OVERDUE]: [
+    ScheduleStatus.IN_PROGRESS,
+    ScheduleStatus.CANCELLED,
+    ScheduleStatus.PLANNED,
+  ],
   [ScheduleStatus.COMPLETED]: [],
   [ScheduleStatus.CANCELLED]: [],
 };
@@ -132,12 +141,18 @@ export function validateStatusTransition(
       'Lịch chỉ được hoàn thành khi Lãnh đạo duyệt biên bản kiểm tra',
     );
   }
-  const allowedTargets = ALLOWED_STATUS_TRANSITIONS[currentStatus] ?? [];
-  if (!allowedTargets.includes(targetStatus)) {
-    throw new BadRequestException(
-      `Không thể chuyển trạng thái lịch từ ${currentStatus} sang ${targetStatus}`,
-    );
+
+  // Cho phép giữ nguyên trạng thái khi dời ngày (ví dụ PLANNED -> PLANNED với plannedDate mới)
+  // Cho phép OVERDUE -> PLANNED khi dời ngày về một ngày hợp lệ
+  if (!(isChangingDate && targetStatus === currentStatus)) {
+    const allowedTargets = ALLOWED_STATUS_TRANSITIONS[currentStatus] ?? [];
+    if (!allowedTargets.includes(targetStatus)) {
+      throw new BadRequestException(
+        `Không thể chuyển trạng thái lịch từ ${currentStatus} sang ${targetStatus}`,
+      );
+    }
   }
+
   const needsNote = targetStatus === ScheduleStatus.CANCELLED || isChangingDate;
   if (needsNote && (!rescheduleNote || rescheduleNote.trim().length === 0)) {
     throw new BadRequestException(

@@ -10,6 +10,7 @@ import { AuthenticatedUser } from '../../common/decorators/current-user.decorato
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { buildAreaFilter } from '../../common/utils/area.util';
 import { AuditService } from '../audit/audit.service';
+import { ScheduleLifecycleService } from './schedule-lifecycle.service';
 import { CreateScheduleDto } from './dto/create-schedule.dto';
 import { QuerySchedulesDto } from './dto/query-schedules.dto';
 import { UpdateScheduleStatusDto } from './dto/update-schedule-status.dto';
@@ -35,26 +36,13 @@ export class SchedulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly lifecycleService: ScheduleLifecycleService,
   ) {}
 
-  /**
-   * Tự động chuyển các lịch PLANNED hoặc IN_PROGRESS đã quá hạn sang OVERDUE.
-   */
   async syncOverdueSchedules(now: Date = new Date()): Promise<number> {
-    const todayStart = startOfUtcDay(now);
-    const result = await this.prisma.inspectionSchedule.updateMany({
-      where: {
-        status: { in: [ScheduleStatus.PLANNED, ScheduleStatus.IN_PROGRESS] },
-        plannedDate: { lt: todayStart },
-      },
-      data: { status: ScheduleStatus.OVERDUE },
-    });
-    return result.count;
+    return this.lifecycleService.syncOverdueSchedules(now);
   }
 
-  /**
-   * Tạo mới lịch kiểm tra PCCC (chỉ ADMIN và LEADER).
-   */
   async create(
     currentUser: AuthenticatedUser,
     dto: CreateScheduleDto,
@@ -68,7 +56,6 @@ export class SchedulesService {
     if (!facility) {
       throw new NotFoundException('Không tìm thấy cơ sở PCCC hoặc cơ sở đã bị xóa');
     }
-
     const inspector = await this.prisma.user.findFirst({
       where: { id: dto.inspectorId, deletedAt: null },
       select: { id: true, fullName: true, role: true, isActive: true },
@@ -78,10 +65,8 @@ export class SchedulesService {
         'Cán bộ kiểm tra không tồn tại, không đúng vai trò INSPECTOR hoặc đang bị khóa',
       );
     }
-
     const plannedDate = new Date(dto.plannedDate);
     const inspectionType = dto.inspectionType ?? InspectionType.PERIODIC;
-
     if (
       inspectionType === InspectionType.PERIODIC &&
       !isAtLeastWorkingDaysAhead(plannedDate, now, MIN_NOTICE_WORKING_DAYS)
@@ -90,7 +75,6 @@ export class SchedulesService {
         'Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc (NĐ 105/2025 Điều 14)',
       );
     }
-
     const duplicate = await this.prisma.inspectionSchedule.findFirst({
       where: {
         facilityId: dto.facilityId,
@@ -107,7 +91,6 @@ export class SchedulesService {
         'Cơ sở đã có lịch kiểm tra chưa hoàn thành trong cùng ngày dự kiến',
       );
     }
-
     const created = await this.prisma.inspectionSchedule.create({
       data: {
         facilityId: dto.facilityId,
@@ -118,7 +101,6 @@ export class SchedulesService {
       },
       include: SCHEDULE_INCLUDE,
     });
-
     await this.auditService.createLog({
       userId: currentUser.id,
       action: 'CREATE',
@@ -133,7 +115,6 @@ export class SchedulesService {
       },
       ipAddress,
     });
-
     return {
       ...created,
       recurrenceMonths: getRecurrenceMonths(facility.riskLevel),
@@ -141,22 +122,16 @@ export class SchedulesService {
     };
   }
 
-  /**
-   * Lấy danh sách lịch kiểm tra có phân trang, bộ lọc và tự động cập nhật OVERDUE.
-   */
   async findAll(
     currentUser: AuthenticatedUser,
     query: QuerySchedulesDto,
     now: Date = new Date(),
   ) {
     await this.syncOverdueSchedules(now);
-
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(100, Math.max(1, query.limit ?? 20));
     const skip = (page - 1) * limit;
-
     const where: Prisma.InspectionScheduleWhereInput = {};
-
     if (currentUser.role === RoleCode.INSPECTOR) {
       where.inspectorId = currentUser.id;
     } else {
@@ -168,20 +143,18 @@ export class SchedulesService {
         where.facility = { district: areaFilter.district };
       }
     }
-
     if (query.facilityId) {
       where.facilityId = query.facilityId;
     }
     if (query.status) {
       where.status = query.status;
     }
-    if (query.from || query.to) {
+    if (query.fromDate || query.toDate) {
       where.plannedDate = {
-        ...(query.from ? { gte: new Date(query.from) } : {}),
-        ...(query.to ? { lte: new Date(query.to) } : {}),
+        ...(query.fromDate ? { gte: startOfUtcDay(new Date(query.fromDate)) } : {}),
+        ...(query.toDate ? { lte: endOfUtcDay(new Date(query.toDate)) } : {}),
       };
     }
-
     const [items, total] = await Promise.all([
       this.prisma.inspectionSchedule.findMany({
         where,
@@ -192,7 +165,6 @@ export class SchedulesService {
       }),
       this.prisma.inspectionSchedule.count({ where }),
     ]);
-
     return {
       data: items,
       meta: {
@@ -204,16 +176,12 @@ export class SchedulesService {
     };
   }
 
-  /**
-   * Xem chi tiết một lịch kiểm tra; INSPECTOR chỉ xem được lịch của chính mình.
-   */
   async findOne(
     currentUser: AuthenticatedUser,
     id: string,
     now: Date = new Date(),
   ) {
     await this.syncOverdueSchedules(now);
-
     const schedule = await this.prisma.inspectionSchedule.findUnique({
       where: { id },
       include: SCHEDULE_INCLUDE,
@@ -221,17 +189,12 @@ export class SchedulesService {
     if (!schedule) {
       throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     }
-
     if (currentUser.role === RoleCode.INSPECTOR && schedule.inspectorId !== currentUser.id) {
       throw new ForbiddenException('Bạn không có quyền xem lịch kiểm tra của cán bộ khác');
     }
-
     return schedule;
   }
 
-  /**
-   * Cập nhật trạng thái lịch kiểm tra (không cho phép đặt trực tiếp COMPLETED).
-   */
   async updateStatus(
     currentUser: AuthenticatedUser,
     id: string,
@@ -240,44 +203,59 @@ export class SchedulesService {
     now: Date = new Date(),
   ) {
     await this.syncOverdueSchedules(now);
-
     const existing = await this.prisma.inspectionSchedule.findUnique({
       where: { id },
     });
     if (!existing) {
       throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     }
-
     const currentStatus = existing.status as ScheduleStatus;
     if (currentUser.role === RoleCode.INSPECTOR) {
       if (existing.inspectorId !== currentUser.id) {
         throw new ForbiddenException('Bạn không có quyền cập nhật lịch kiểm tra của cán bộ khác');
       }
-      if (
-        dto.status !== ScheduleStatus.COMPLETED &&
-        (currentStatus !== ScheduleStatus.PLANNED || dto.status !== ScheduleStatus.IN_PROGRESS)
-      ) {
+      if (dto.plannedDate) {
+        throw new ForbiddenException('Cán bộ kiểm tra không được phép dời ngày lịch kiểm tra');
+      }
+      if (currentStatus !== ScheduleStatus.PLANNED || dto.status !== ScheduleStatus.IN_PROGRESS) {
         throw new ForbiddenException(
           'Cán bộ kiểm tra chỉ được phép chuyển lịch của mình từ PLANNED sang IN_PROGRESS',
         );
       }
     }
-
     const isChangingDate =
       Boolean(dto.plannedDate) &&
-      new Date(dto.plannedDate as string).getTime() !== existing.plannedDate.getTime();
-    validateStatusTransition(currentStatus, dto.status, isChangingDate, dto.rescheduleNote);
-
+      new Date(dto.plannedDate).getTime() !== existing.plannedDate.getTime();
+    let targetStatus = dto.status;
+    if (isChangingDate) {
+      const newDate = new Date(dto.plannedDate);
+      const todayStart = startOfUtcDay(now);
+      if (newDate < todayStart) {
+        throw new BadRequestException(
+          'Ngày dự kiến mới không được sớm hơn đầu ngày hôm nay',
+        );
+      }
+      if (existing.inspectionType === InspectionType.PERIODIC) {
+        if (!isAtLeastWorkingDaysAhead(newDate, now, MIN_NOTICE_WORKING_DAYS)) {
+          throw new BadRequestException(
+            'Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc (NĐ 105/2025 Điều 14)',
+          );
+        }
+      }
+      if (currentStatus === ScheduleStatus.OVERDUE) {
+        targetStatus = ScheduleStatus.PLANNED;
+      }
+    }
+    validateStatusTransition(currentStatus, targetStatus, isChangingDate, dto.rescheduleNote);
     const updated = await this.prisma.inspectionSchedule.update({
       where: { id },
       data: {
-        status: dto.status,
+        status: targetStatus,
         ...(dto.plannedDate ? { plannedDate: new Date(dto.plannedDate) } : {}),
         ...(dto.rescheduleNote !== undefined ? { rescheduleNote: dto.rescheduleNote.trim() } : {}),
       },
       include: SCHEDULE_INCLUDE,
     });
-
     await this.auditService.createLog({
       userId: currentUser.id,
       action: 'UPDATE',
@@ -295,50 +273,14 @@ export class SchedulesService {
       },
       ipAddress,
     });
-
     return updated;
   }
 
-  /**
-   * Đánh dấu lịch COMPLETED khi Lãnh đạo duyệt biên bản kiểm tra (dành cho module inspections).
-   */
   async markCompleted(
     scheduleId: string,
     actor: AuthenticatedUser,
     ipAddress?: string,
   ) {
-    const existing = await this.prisma.inspectionSchedule.findUnique({
-      where: { id: scheduleId },
-    });
-    if (!existing) {
-      throw new NotFoundException('Không tìm thấy lịch kiểm tra');
-    }
-
-    if (
-      existing.status !== ScheduleStatus.IN_PROGRESS &&
-      existing.status !== ScheduleStatus.OVERDUE
-    ) {
-      throw new BadRequestException(
-        'Chỉ có thể hoàn thành lịch kiểm tra đang ở trạng thái IN_PROGRESS hoặc OVERDUE',
-      );
-    }
-
-    const updated = await this.prisma.inspectionSchedule.update({
-      where: { id: scheduleId },
-      data: { status: ScheduleStatus.COMPLETED },
-      include: SCHEDULE_INCLUDE,
-    });
-
-    await this.auditService.createLog({
-      userId: actor.id,
-      action: 'APPROVE',
-      entity: 'INSPECTION_SCHEDULE',
-      entityId: updated.id,
-      beforeData: { status: existing.status },
-      afterData: { status: updated.status },
-      ipAddress,
-    });
-
-    return updated;
+    return this.lifecycleService.markCompleted(scheduleId, actor, ipAddress);
   }
 }

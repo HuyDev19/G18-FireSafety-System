@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  ParseUUIDPipe,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -67,7 +68,7 @@ export class SchedulesController {
   @ApiResponse({ status: 200, description: 'Lấy chi tiết lịch kiểm tra thành công' })
   async findOne(
     @CurrentUser() currentUser: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.schedulesService.findOne(currentUser, id);
   }
@@ -82,7 +83,7 @@ export class SchedulesController {
   @ApiResponse({ status: 200, description: 'Cập nhật trạng thái lịch kiểm tra thành công' })
   async updateStatus(
     @CurrentUser() currentUser: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateScheduleStatusDto,
     @Ip() ipAddress: string,
   ) {
