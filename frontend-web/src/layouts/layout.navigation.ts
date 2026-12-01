@@ -34,7 +34,7 @@ const navigation: readonly LayoutNavigationItem[] = [
   { path: '/equipments', label: 'Thiết bị PCCC', icon: Flame, roles: AUTH_ROUTE_ROLES.facilities },
   { path: '/schedules', label: 'Lịch kiểm tra', icon: CalendarDays, roles: AUTH_ROUTE_ROLES.internal },
   { path: '/violations-incidents', label: 'Vi phạm & Sự cố', icon: TriangleAlert, roles: AUTH_ROUTE_ROLES.facilities },
-  { path: '/admin/users', label: 'Quản trị User', icon: Users, roles: AUTH_ROUTE_ROLES.userManagement },
+  { path: '/admin/users', label: 'Quản lý người dùng', icon: Users, roles: AUTH_ROUTE_ROLES.userManagement },
 ];
 
 export function getLayoutNavigation(role: unknown): LayoutNavigationItem[] {
