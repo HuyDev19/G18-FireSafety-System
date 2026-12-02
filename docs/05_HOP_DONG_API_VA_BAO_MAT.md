@@ -84,7 +84,8 @@ Hệ thống PCCC GovTech không lưu ảnh bừa bãi mà quản lý file minh 
    * `uploadedById`: Ai là người tải lên (User ID).
    * `uploadedByRole`: Vai trò người nộp (`OWNER` tự nộp báo cáo khắc phục hoặc `INSPECTOR` chụp tại hiện trường tái kiểm).
    * `createdAt`: Thời điểm chính xác nộp file (Timestamp có giá trị pháp lý đối chiếu hạn chót `deadline`).
-   * `accessLevel`: Quyền truy cập (`RESTRICTED_INTERNAL` - chỉ Cán bộ xem; `OWNER_AND_STAFF` - Chủ cơ sở & Cán bộ phụ trách; `PUBLIC` - Công khai).
+   * `accessLevel`: Quyền truy cập đồng bộ với Prisma schema (`OFFICER_ONLY` - chỉ Cán bộ xem; `OFFICER_AND_OWNER` - Chủ cơ sở & Cán bộ phụ trách; `PUBLIC_AUDIT` - Công khai kiểm toán).
+   * **Quyền xác nhận nghiệm thu (`verify-resolve`):** Chỉ `ADMIN`, `LEADER`, hoặc `INSPECTOR` phụ trách địa bàn mới có quyền xác nhận đạt/trả lại ảnh minh chứng (ghi nhận `resolvedAt`, `resolutionNote` và `AuditLog` người xác nhận).
 2. **Quy tắc Bảo mật Tệp tin (File Security Policy):**
    * File được lưu trữ trên cụm MinIO S3 bucket `pccc-documents` ở chế độ **Private (`none`)**.
    * Khi người dùng xem ảnh/biên bản, Backend kiểm tra quyền trong CSDL (chống IDOR). Nếu hợp lệ, Backend sinh **Presigned URL có thời hạn 5 phút** trỏ về `MINIO_PUBLIC_URL` để trình duyệt tải tệp. Hết 5 phút đường link tự hủy, ngăn chặn việc chia sẻ link trái phép ra ngoài.

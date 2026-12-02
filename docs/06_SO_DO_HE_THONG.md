@@ -213,7 +213,7 @@ sequenceDiagram
         OWN->>FE: Bấm "Báo cáo khắc phục" -> Chọn ảnh chụp hóa đơn/tem nạp bình mới
         FE->>+BE: POST /api/violations/:id/report-fix (kèm file ảnh)
         BE->>+DB: Upload ảnh lên MinIO bucket 'pccc-documents' (Private)
-        BE->>DB: Tạo ViolationEvidence (uploadedBy: OWNER, accessLevel: OWNER_AND_STAFF)
+        BE->>DB: Tạo ViolationEvidence (uploadedBy: OWNER, accessLevel: OFFICER_AND_OWNER)
         BE->>DB: Cập nhật Violation (status: FIXING)
         DB-->>-BE: Lưu thành công
         BE-->>-FE: Thông báo "Đã gửi minh chứng, chờ Cán bộ nghiệm thu"
