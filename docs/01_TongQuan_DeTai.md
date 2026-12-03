@@ -174,10 +174,10 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 
 ## 6. Kịch bản Mẫu Minh Họa Trọn Luồng 4 Bước (End-to-End Scenario Walkthrough)
 
-Để chứng minh tính nhất quán giữa **Yêu cầu nghiệp vụ ↔ CSDL Schema ↔ Giao diện Prototype**, hệ thống thiết lập kịch bản thực tế khép kín sau:
+Để chứng minh tính nhất quán giữa **Yêu cầu nghiệp vụ ↔ CSDL Schema ↔ Giao diện Prototype** (và thống nhất dữ liệu dùng chung cho cả 2 nhánh kiểm thử ở Tháng 2 theo góp ý của Thầy Long), hệ thống thiết lập kịch bản thực tế khép kín trên **cùng một cơ sở, một biên bản PC03 và một vi phạm**:
 
-* **Đối tượng giả lập:** Cơ sở *"Xưởng Dệt May An Lạc"* (Mã: `CS-BT-001`, Địa chỉ: Quận Bình Tân, Loại hình: Nhà máy sản xuất, Điểm rủi ro ban đầu: `40/100` - Mức `MEDIUM`).
-* **Hành vi vi phạm giả lập:** *"Bình chữa cháy bột ABC 8kg hết hạn kiểm định áp suất khí đẩy"* (Vi phạm Tiêu chí TC-04, tham chiếu Nghị định 106/2025/NĐ-CP).
+* **Đối tượng chuẩn dùng chung:** Cơ sở *"Công ty Cổ phần Sản xuất Nhựa Duy Tân"* (Mã: `CS-HCM-BTA-001`, Địa chỉ: 298 Hồ Học Lãm, phường An Lạc, quận Bình Tân, Loại hình: Nhà máy sản xuất, Điểm rủi ro ban đầu: `40/100` - Mức `MEDIUM`).
+* **Hành vi vi phạm mẫu:** *"02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ)"* (Vi phạm Tiêu chí TC-07/TC-08, tham chiếu Nghị định 106/2025/NĐ-CP).
 
 ```text
 [BƯỚC 1: LẬP & DUYỆT PC03] ──> [BƯỚC 2: CHỦ CƠ SỞ NỘP ẢNH] ──> [BƯỚC 3: NGHIỆM THU ĐẠT] ──> [BƯỚC 4: HỆ THỐNG GIẢM ĐIỂM]
@@ -188,36 +188,36 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 
 ### Chi tiết 4 Bước Thực thi:
 1. **Bước 1: Cán bộ lập và duyệt Biên bản kiểm tra PC03**
-   * *Ai thao tác:* Cán bộ PCCC (`INSPECTOR`) lập biên bản tại hiện trường → Lãnh đạo (`LEADER`) bấm duyệt.
+   * *Ai thao tác:* Cán bộ PCCC (`INSPECTOR`) lập biên bản PC03 tại hiện trường → Lãnh đạo (`LEADER`) bấm duyệt.
    * *Dữ liệu thay đổi:* 
      - Bản ghi `Inspection` chuyển `status: "APPROVED"`.
-     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `status: "OPEN"`, `deadline: 2026-11-25`).
-     - Hệ thống kích hoạt Engine tính điểm: Điểm phạt vi phạm `+30đ`. Cập nhật `Facility.riskScore = 70` (Mức rủi ro chuyển thành `HIGH` - Báo động đỏ).
-     - Ghi nhận 1 bản ghi vào `RiskScoreHistory` (Lý do: *"Phát hiện vi phạm bình chữa cháy theo Biên bản PC03"*).
+     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `status: "OPEN"`, `inspectionId: ins-001`, `deadline: +7 ngày`).
+     - Hệ thống kích hoạt Engine tính điểm FR-03: Điểm phạt vi phạm `+30đ`. Cập nhật `Facility.riskScore = 70` (Mức rủi ro chuyển thành `HIGH` - Báo động đỏ).
+     - Ghi nhận 1 bản ghi vào `RiskScoreHistory` thể hiện rõ trên hồ sơ cơ sở: `scoreBefore: 40`, `scoreAfter: 70`, `inspectionId: "ins-001"` (biên bản căn cứ), `changeReason: "Duyệt Biên bản PC03 phát hiện vi phạm bình chữa cháy"` (quy tắc tính).
    * *Quy tắc áp dụng:* Quy tắc kích hoạt FR-03 (Trigger Event on `Inspection.APPROVED`).
 
 2. **Bước 2: Chủ cơ sở nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp**
-   * *Ai thao tác:* Chủ cơ sở (`OWNER`) đăng nhập tại `/doanh-nghiep/login`, vào mục Vi phạm, bấm *"Báo cáo khắc phục"*.
+   * *Ai thao tác:* Chủ cơ sở (`OWNER` của `CS-HCM-BTA-001`) đăng nhập tại `/doanh-nghiep/login`, vào mục Vi phạm, bấm *"Báo cáo khắc phục"*.
    * *Dữ liệu thay đổi:*
      - Tải ảnh chụp biên bản nạp bình và tem kiểm định mới lên MinIO bucket `pccc-documents`.
-     - Tạo bản ghi `ViolationEvidence` (ID: `evi-001`, `violationId: "vio-001"`, `uploadedById: user.id`, `uploadedByRole: "OWNER"`, `accessLevel: "OWNER_AND_STAFF"`).
+     - Tạo bản ghi `ViolationEvidence` đầy đủ truy vết (ID: `evi-001`, `violationId: "vio-001"` [thuộc vi phạm nào], `uploadedById: user.id` & `uploadedByRole: "OWNER"` [ai nộp], `createdAt: NOW()` [nộp lúc nào], `accessLevel: "OFFICER_AND_OWNER"` [ai được xem]).
      - Bản ghi `Violation` chuyển `status: "FIXING"` (Chờ nghiệm thu).
-   * *Quy tắc áp dụng:* Phân quyền quản lý tài liệu FR-08 (Chỉ Cán bộ địa bàn và Chủ cơ sở mới có quyền xem ảnh minh chứng qua Presigned URL).
+   * *Quy tắc áp dụng:* Phân quyền quản lý tài liệu FR-08 (Chỉ Cán bộ địa bàn và Chủ cơ sở mới có quyền xem ảnh minh chứng qua Presigned URL 5 phút).
 
 3. **Bước 3: Cán bộ PCCC xác nhận kết quả nghiệm thu**
-   * *Ai thao tác:* Cán bộ PCCC phụ trách địa bàn (`INSPECTOR`) kiểm tra đối soát ảnh hoặc tái kiểm hiện trường → Bấm *"Xác nhận đã khắc phục"*.
+   * *Ai thao tác & Ai có quyền xác nhận:* Chỉ Cán bộ PCCC phụ trách địa bàn (`INSPECTOR`), Lãnh đạo (`LEADER`) hoặc `ADMIN` mới có quyền kiểm tra đối soát ảnh qua Presigned URL hoặc tái kiểm hiện trường → Bấm *"Xác nhận đã khắc phục"* (`verify-resolve`).
    * *Dữ liệu thay đổi:*
-     - Bản ghi `Violation` chuyển `status: "RESOLVED"`, ghi nhận `resolvedAt = NOW()`, `resolutionNote: "Đã thay mới 04 bình chữa cháy đạt chuẩn"`.
-     - Ghi vết hành chính vào `AuditLog`.
+     - Bản ghi `Violation` chuyển `status: "RESOLVED"`, ghi nhận `resolvedAt = NOW()`, `resolutionNote: "Đã nạp sạc, thay mới bình chữa cháy đạt chuẩn"`.
+     - Ghi vết hành chính người xác nhận vào `AuditLog`.
    * *Quy tắc áp dụng:* Quy tắc đóng vi phạm FR-07.
 
 4. **Bước 4: Hệ thống tự động cập nhật giảm điểm rủi ro**
-   * *Ai thao tác:* Hệ thống chạy tự động ngầm (System Automated Job).
+   * *Ai thao tác:* Hệ thống chạy tự động ngầm (Trigger FR-03).
    * *Dữ liệu thay đổi:*
      - Thuật toán trừ `30đ` điểm phạt của vi phạm đã giải quyết.
      - Điểm số cơ sở hạ từ `70đ` về `40đ` → Mức rủi ro tự động chuyển từ `HIGH` (Đỏ) xuống `MEDIUM` (Vàng).
-     - Ghi bản ghi vào `RiskScoreHistory`: `scoreBefore: 70`, `scoreAfter: 40`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm vio-001"`.
-     - Cập nhật màu Marker trên Bản đồ số GIS (FR-09) chuyển từ Đỏ sang Vàng.
+     - Ghi bản ghi vào `RiskScoreHistory`: `scoreBefore: 70`, `scoreAfter: 40`, `inspectionId: "ins-001"`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm vio-001"`.
+     - Cập nhật màu Marker cơ sở `CS-HCM-BTA-001` trên Bản đồ số GIS (FR-09) chuyển từ Đỏ sang Vàng.
 
 ---
 
