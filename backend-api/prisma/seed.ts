@@ -1215,20 +1215,6 @@ async function main() {
           evidenceImageUrls: ['https://images.unsplash.com/photo-1542385151-efd9000785a0?w=800'],
         },
       });
-
-      // Vi phạm 2: lối thoát nạn (giữ để test luồng 2 bước FR-07)
-      await prisma.violation.create({
-        data: {
-          facilityId: duyTanFacility.id,
-          description: 'Lối thoát nạn khu nhà xưởng bị chiếm dụng làm nơi chứa pallet và thành phẩm, cản trở lối thoát hiểm.',
-          severity: 'MAJOR',
-          legalBasis: 'Khoản 2 Điều 24 Nghị định 106/2025/NĐ-CP',
-          actionTaken: 'Yêu cầu di dời toàn bộ vật cản và khôi phục nguyên trạng lối thoát nạn trong vòng 7 ngày.',
-          deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-          status: 'OPEN',
-          evidenceImageUrls: ['https://images.unsplash.com/photo-1590486803833-1c5dc8ddd4c8?w=800'],
-        },
-      });
     }
   }
 
@@ -1291,9 +1277,9 @@ async function main() {
         previousRemedyResult:
           'Các kiến nghị của lần kiểm tra trước đã được cơ sở khắc phục xong, không còn tồn tại chuyển tiếp.',
         conclusion:
-          'Hệ thống báo cháy tự động, họng nước vách tường, lối thoát nạn và khoảng cách ngăn cháy: ĐẠT. Tồn tại vi phạm: 02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ); lối thoát nạn khu nhà xưởng bị chiếm dụng chứa pallet, thành phẩm.',
+          'Hệ thống báo cháy tự động, họng nước vách tường, lối thoát nạn và khoảng cách ngăn cháy: ĐẠT. Tồn tại vi phạm: 02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ).',
         recommendation:
-          'Yêu cầu người đứng đầu cơ sở nạp sạc lại hoặc thay mới 02 bình chữa cháy MFZ4, di dời vật cản khôi phục lối thoát nạn; hoàn thành trước ngày 26/11/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.',
+          'Yêu cầu người đứng đầu cơ sở nạp sạc lại hoặc thay mới 02 bình chữa cháy MFZ4; hoàn thành trước ngày 26/11/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.',
         remediationDeadline: new Date('2026-11-26T17:00:00+07:00'),
       };
 
@@ -1303,7 +1289,7 @@ async function main() {
         create: { scheduleId: pc03Schedule.id, ...pc03Data },
       });
 
-      // 6.3. Gắn Vi phạm 1 (MFZ4) và Vi phạm 2 (lối thoát nạn) vào PC03.
+      // 6.3. Gắn Vi phạm 1 (MFZ4) vào PC03.
       //      Chỉ update bản ghi đang inspectionId = null (đã tồn tại trên Neon từ lần seed trước
       //      hoặc vừa được tạo ở khối trên) -> không tạo trùng.
       const linkedV1 = await prisma.violation.updateMany({
@@ -1314,13 +1300,9 @@ async function main() {
         },
         data: { inspectionId: pc03Inspection.id },
       });
-      const linkedV2 = await prisma.violation.updateMany({
-        where: {
-          facilityId: duyTanFacility.id,
-          inspectionId: null,
-          description: { contains: 'Lối thoát nạn' },
-        },
-        data: { inspectionId: pc03Inspection.id },
+      // Vi phạm 2 (lối thoát nạn) đã bị loại khỏi kịch bản dùng chung -> xóa nếu còn từ lần seed trước
+      const removedV2 = await prisma.violation.deleteMany({
+        where: { facilityId: duyTanFacility.id, description: { contains: 'Lối thoát nạn khu nhà xưởng' } },
       });
 
       // 6.4. Lưu vết điểm rủi ro trước/sau duyệt PC03: 40 (MEDIUM) -> 70 (HIGH)
@@ -1331,28 +1313,32 @@ async function main() {
           triggerEvent: 'INSPECTION_APPROVED',
         },
       });
-      if (!existingRiskHistory) {
-        await prisma.riskScoreHistory.create({
-          data: {
+      const pc03RiskData = {
             facilityId: duyTanFacility.id,
             inspectionId: pc03Inspection.id,
             scoreBefore: 40,
             scoreAfter: 70,
             triggerEvent: 'INSPECTION_APPROVED',
-            changeReason: 'Duyệt Biên bản PC03 phát hiện vi phạm bình chữa cháy',
+            changeReason:
+              'Duyệt Biên bản PC03 (CS-HCM-BTA-001): cộng điểm theo khung NĐ 106/2025/NĐ-CP (+3đ vi phạm nhẹ, +8đ vi phạm nặng, +15đ lỗi đặc biệt nghiêm trọng, trần 100đ) ' +
+              'cho vi phạm bình chữa cháy MFZ4. Điểm 40→70 là điểm demo đã hiệu chỉnh theo kịch bản E2E (docs/01 mục 6).',
             recordedAt: pc03ApprovedAt,
-          },
-        });
+          };
+      if (existingRiskHistory) {
+        // Đã có từ lần seed trước -> cập nhật lại nội dung (vd. changeReason), không tạo trùng
+        await prisma.riskScoreHistory.update({ where: { id: existingRiskHistory.id }, data: pc03RiskData });
+      } else {
+        await prisma.riskScoreHistory.create({ data: pc03RiskData });
       }
 
       console.log(
-        `   ✅ PC03 Nhựa Duy Tân: Schedule ${pc03Schedule.id} | Inspection ${pc03Inspection.id} | gắn Vi phạm 1: ${linkedV1.count}, Vi phạm 2: ${linkedV2.count}`,
+        `   ✅ PC03 Nhựa Duy Tân: Schedule ${pc03Schedule.id} | Inspection ${pc03Inspection.id} | gắn Vi phạm 1: ${linkedV1.count}`,
       );
     }
 
   } // Kết thúc hàm seedFacilities()
 
-  await seedFacilities();
+  await seedFacilities()
 
   console.log(`   ✅ Đã nạp 40 cơ sở PCCC demo tại 9 khu vực TP.HCM`);
   console.log(`   ✅ Đã phân bổ đầy đủ 3 mức rủi ro: LOW (Xanh), MEDIUM (Vàng), HIGH (Đỏ)`);
