@@ -80,3 +80,51 @@
   .facilities-state { min-height: 240px; padding: 32px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .facilities-loading-icon { animation: none; } }
+
+/* Facility detail: shares the list palette and controls, without layout-shell styles. */
+.facilities-detail-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 12px; color: #0d3b6e; font-size: 13px; font-weight: 600; text-decoration: none; }
+.facilities-detail-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.facilities-detail-back svg { flex-shrink: 0; }
+.facilities-detail-heading { margin-bottom: 24px; }
+.facilities-detail-heading h1 { margin: 0; color: #0f172a; font-size: clamp(24px, 2.2vw, 28px); font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.facilities-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; color: #475569; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.facilities-detail-meta > span { min-width: 0; }
+.facilities-detail-meta strong { font-weight: 600; color: #334155; }
+.facilities-detail-risk-label { display: inline-flex; align-items: center; gap: 8px; }
+.facilities-detail-heading > p { margin: 12px 0 0; max-width: 75ch; color: #475569; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.facilities-detail-panel { overflow: hidden; }
+.facilities-detail-tabs { display: flex; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 16px 0; border-bottom: 1px solid #dbe3ef; scrollbar-color: #94a3b8 #f1f5f9; }
+.facilities-detail-tabs [role="tab"] { flex-shrink: 0; min-height: 52px; padding: 12px 16px; border-bottom: 2px solid transparent; color: #475569; font-size: 14px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
+.facilities-detail-tabs [role="tab"]:hover { color: #0d3b6e; background: #f8fafc; }
+.facilities-detail-tabs [role="tab"][aria-selected="true"] { border-bottom-color: #0d3b6e; color: #0d3b6e; font-weight: 700; }
+.facilities-detail-tabs [role="tab"]:focus-visible { outline-offset: -4px; border-radius: 4px; }
+.facilities-detail-tab-content:focus-visible { outline: 2px solid #2563eb; outline-offset: -4px; }
+.facilities-detail-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; padding: 24px; }
+.facilities-detail-column { min-width: 0; }
+.facilities-detail-group + .facilities-detail-group { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e2e8f0; }
+.facilities-detail-group h3 { margin: 0 0 16px; color: #0d3b6e; font-size: 16px; line-height: 1.5; font-weight: 700; }
+.facilities-detail-fields { margin: 0; display: grid; gap: 14px; }
+.facilities-detail-fields > div { display: grid; grid-template-columns: minmax(100px, 0.9fr) minmax(0, 1.3fr); gap: 12px; align-items: baseline; font-size: 14px; line-height: 1.6; }
+.facilities-detail-fields dt { color: #475569; }
+.facilities-detail-fields dd { margin: 0; min-width: 0; color: #0f172a; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.facilities-detail-note { margin: 16px 0 0; color: #475569; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.facilities-detail-history { margin-top: 24px; }
+.facilities-detail-history h4 { margin: 0 0 12px; color: #334155; font-size: 13px; font-weight: 600; }
+.facilities-detail-history ol { margin: 0; padding: 0; list-style: none; }
+.facilities-detail-history li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.facilities-detail-history-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.facilities-detail-history p { margin: 6px 0 0; color: #475569; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.facilities-detail-placeholder { min-height: 280px; padding: 40px 24px; }
+.facilities-detail-placeholder h2 { margin: 0 0 12px; color: #0d3b6e; font-size: 20px; font-weight: 600; line-height: 1.5; }
+.facilities-detail-placeholder p { margin: 8px 0 0; color: #475569; font-size: 14px; line-height: 1.7; }
+@media (max-width: 1199px) {
+  .facilities-detail-columns { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .facilities-detail-column + .facilities-detail-column { padding-top: 24px; border-top: 1px solid #e2e8f0; }
+}
+@media (max-width: 639px) {
+  .facilities-detail-columns { padding: 20px 16px; }
+  .facilities-detail-fields > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .facilities-detail-tabs { padding-inline: 4px; }
+  .facilities-detail-tabs [role="tab"] { padding-inline: 14px; }
+  .facilities-detail-placeholder { padding: 28px 16px; min-height: 240px; }
+}
