@@ -62,7 +62,7 @@
 | **1. Loại hình & Tính chất hoạt động** | **30 điểm** | Kho hóa chất/xăng dầu: `30đ`; Nhà xưởng sản xuất: `22đ`; Karaoke, Chợ, TTTM: `20đ`; Chung cư, Trường học, Bệnh viện: `12đ`; Văn phòng nhỏ: `5đ`. |
 | **2. Quy mô diện tích & Số tầng** | **20 điểm** | Diện tích < 300 m²: `5đ`; Từ 300–1.000 m²: `10đ`; Từ 1.000–5.000 m²: `15đ`; Trên 5.000 m² hoặc >= 7 tầng: `20đ`. |
 | **3. Tình trạng Thiết bị PCCC** | **25 điểm** | Tính theo tỷ lệ thiếu thiết bị bắt buộc hoặc thiết bị hết hạn/hư hỏng nhân với 25 (Tối đa `25đ`). |
-| **4. Lịch sử Vi phạm & Sự cố (12 tháng)** | **25 điểm** | Mỗi vi phạm nghiêm trọng: `+8đ`; Vi phạm thường: `+3đ`; Sự cố cháy nổ: `+10đ` (Cộng dồn tối đa `25đ`). |
+| **4. Vi phạm chưa khắc phục & Sự cố (12 tháng)** | **25 điểm** | Chỉ tính các vi phạm **đang mở (chưa `RESOLVED`)** trong 12 tháng: Vi phạm nặng/nghiêm trọng (`MAJOR`/`CRITICAL`): `+8đ`; Vi phạm thường (`MINOR`): `+3đ`; Sự cố cháy nổ: `+10đ` (Cộng dồn tối đa `25đ`). |
 
 * **Ngưỡng phân loại tự động:** `0 – 34 điểm`: **Thấp (`LOW` - Xanh)** · `35 – 64 điểm`: **Trung bình (`MEDIUM` - Vàng)** · `65 – 100 điểm`: **Cao (`HIGH` - Đỏ)**.
 * *(Lưu ý: Cơ sở pháp lý đối chiếu theo **Luật PCCC & CNCH 55/2024/QH15**, **Nghị định 105/2025/NĐ-CP**, **Nghị định 106/2025/NĐ-CP**, **Nghị định 69/2026/NĐ-CP** và **Nghị định 347/2026/NĐ-CP** [thay thế NĐ 136/2020/NĐ-CP]; bảng điểm FR-03 và khung phạt tham chiếu là quy tắc cấu hình nội bộ phục vụ demo và xác nhận với GTel OTS).*
@@ -176,14 +176,14 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 
 Để chứng minh tính nhất quán giữa **Yêu cầu nghiệp vụ ↔ CSDL Schema ↔ Giao diện Prototype** (và thống nhất dữ liệu dùng chung cho cả 2 nhánh kiểm thử ở Tháng 2 theo góp ý của Thầy Long), hệ thống thiết lập kịch bản thực tế khép kín trên **cùng một cơ sở, một biên bản PC03 và một vi phạm**:
 
-* **Đối tượng chuẩn dùng chung:** Cơ sở *"Công ty Cổ phần Sản xuất Nhựa Duy Tân"* (Mã: `CS-HCM-BTA-001`, Địa chỉ: 298 Hồ Học Lãm, phường An Lạc, quận Bình Tân, Loại hình: Nhà máy sản xuất, Điểm rủi ro ban đầu: `40/100` - Mức `MEDIUM`).
-* **Hành vi vi phạm mẫu:** *"02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ)"* (Vi phạm Tiêu chí TC-07/TC-08, tham chiếu Nghị định 106/2025/NĐ-CP).
+* **Đối tượng chuẩn dùng chung:** Cơ sở *"Công ty Cổ phần Sản xuất Nhựa Duy Tân"* (Mã: `CS-HCM-BTA-001`, Địa chỉ: 298 Hồ Học Lãm, phường An Lạc, quận Bình Tân, Loại hình: Nhà máy sản xuất, Điểm rủi ro ban đầu: `58/100` - Mức `MEDIUM`).
+* **Hành vi vi phạm mẫu:** *"02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ)"* (Mức độ `MAJOR`, Vi phạm Tiêu chí TC-07/TC-08, tham chiếu Nghị định 106/2025/NĐ-CP).
 
 ```text
 [BƯỚC 1: LẬP & DUYỆT PC03] ──> [BƯỚC 2: CHỦ CƠ SỞ NỘP ẢNH] ──> [BƯỚC 3: NGHIỆM THU ĐẠT] ──> [BƯỚC 4: HỆ THỐNG GIẢM ĐIỂM]
- Cán bộ lập, Lãnh đạo duyệt        Chủ cơ sở gửi ảnh bình mới          Cán bộ xác nhận hoàn thành         Điểm rủi ro hạ từ 70đ
- Vi phạm chuyển OPEN               Vi phạm chuyển FIXING             Vi phạm chuyển RESOLVED            về 40đ (MEDIUM)
- Điểm rủi ro tăng 40đ -> 70đ (HIGH) File lưu MinIO + Metadata         Lưu vết AuditLog                   Ghi RiskScoreHistory
+ Cán bộ lập, Lãnh đạo duyệt        Chủ cơ sở gửi ảnh bình mới          Cán bộ xác nhận hoàn thành         Điểm rủi ro hạ từ 66đ
+ Vi phạm chuyển OPEN               Vi phạm chuyển FIXING             Vi phạm chuyển RESOLVED            về 58đ (MEDIUM)
+ Điểm rủi ro tăng 58đ -> 66đ (HIGH) File lưu MinIO + Metadata         Lưu vết AuditLog                   Ghi RiskScoreHistory
 ```
 
 ### Chi tiết 4 Bước Thực thi:
@@ -191,9 +191,9 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
    * *Ai thao tác:* Cán bộ PCCC (`INSPECTOR`) lập biên bản PC03 tại hiện trường → Lãnh đạo (`LEADER`) bấm duyệt.
    * *Dữ liệu thay đổi:* 
      - Bản ghi `Inspection` chuyển `status: "APPROVED"`.
-     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `status: "OPEN"`, `inspectionId: ins-001`, `deadline: +7 ngày`).
-     - Hệ thống kích hoạt Engine tính điểm FR-03: Điểm phạt vi phạm `+30đ`. Cập nhật `Facility.riskScore = 70` (Mức rủi ro chuyển thành `HIGH` - Báo động đỏ).
-     - Ghi nhận 1 bản ghi vào `RiskScoreHistory` thể hiện rõ trên hồ sơ cơ sở: `scoreBefore: 40`, `scoreAfter: 70`, `inspectionId: "ins-001"` (biên bản căn cứ), `changeReason: "Duyệt Biên bản PC03 phát hiện vi phạm bình chữa cháy"` (quy tắc tính).
+     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `severity: "MAJOR"`, `status: "OPEN"`, `inspectionId: ins-001`, `deadline: +7 ngày`).
+     - Hệ thống kích hoạt Engine tính lại toàn bộ 4 nhóm điểm FR-03: 1 vi phạm `MAJOR` chưa `RESOLVED` cộng `+8đ` vào Nhóm 4. Cập nhật `Facility.riskScore = 66` (Mức rủi ro chuyển thành `HIGH` - Báo động đỏ).
+     - Lưu snapshot 4 nhóm điểm vào `RiskAssessment` và ghi 1 bản ghi vào `RiskScoreHistory`: `scoreBefore: 58`, `scoreAfter: 66`, `inspectionId: "ins-001"`, `changeReason: "Duyệt Biên bản PC03 phát hiện 01 vi phạm MAJOR (+8đ)"`.
    * *Quy tắc áp dụng:* Quy tắc kích hoạt FR-03 (Trigger Event on `Inspection.APPROVED`).
 
 2. **Bước 2: Chủ cơ sở nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp**
@@ -214,9 +214,9 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 4. **Bước 4: Hệ thống tự động cập nhật giảm điểm rủi ro**
    * *Ai thao tác:* Hệ thống chạy tự động ngầm (Trigger FR-03).
    * *Dữ liệu thay đổi:*
-     - Thuật toán trừ `30đ` điểm phạt của vi phạm đã giải quyết.
-     - Điểm số cơ sở hạ từ `70đ` về `40đ` → Mức rủi ro tự động chuyển từ `HIGH` (Đỏ) xuống `MEDIUM` (Vàng).
-     - Ghi bản ghi vào `RiskScoreHistory`: `scoreBefore: 70`, `scoreAfter: 40`, `inspectionId: "ins-001"`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm vio-001"`.
+     - Engine `calculateRiskScoreAndLevel` tính lại toàn bộ 4 nhóm từ đầu (vi phạm `vio-001` đã `RESOLVED` nên không còn bị cộng `+8đ` ở Nhóm 4).
+     - Điểm số cơ sở hạ từ `66đ` về `58đ` → Mức rủi ro tự động chuyển từ `HIGH` (Đỏ) xuống `MEDIUM` (Vàng).
+     - Lưu snapshot vào `RiskAssessment` và ghi bản ghi vào `RiskScoreHistory`: `scoreBefore: 66`, `scoreAfter: 58`, `inspectionId: "ins-001"`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm vio-001 (-8đ)"`.
      - Cập nhật màu Marker cơ sở `CS-HCM-BTA-001` trên Bản đồ số GIS (FR-09) chuyển từ Đỏ sang Vàng.
 
 ---

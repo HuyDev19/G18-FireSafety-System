@@ -199,7 +199,7 @@ sequenceDiagram
         BE->>+DB: Cập nhật Inspection (status: APPROVED, approvedAt: NOW())
         BE->>DB: Tự động sinh bản ghi Violation (status: OPEN, deadline: +10 ngày)
         BE->>DB: Kích hoạt Trigger FR-03: Cộng 30đ phạt vi phạm -> Facility.riskScore = 70 (HIGH)
-        BE->>DB: Lưu RiskScoreHistory (scoreBefore: 40, scoreAfter: 70, trigger: INSPECTION_APPROVED)
+        BE->>DB: Lưu RiskScoreHistory (scoreBefore: 58, scoreAfter: 66, trigger: INSPECTION_APPROVED)
         BE->>DB: Ghi nhật ký AuditLog
         DB-->>-BE: Transaction thành công
         BE-->>-FE: Cập nhật cơ sở sang chấm đỏ (HIGH) trên Bản đồ số GIS
@@ -234,7 +234,7 @@ sequenceDiagram
         
         Note over BE,DB: BƯỚC 4: KÍCH HOẠT TRIGGER GIẢM ĐIỂM TỰ ĐỘNG
         BE->>DB: Thuật toán tự trừ 30đ phạt -> Facility.riskScore = 40 (MEDIUM - Vàng)
-        BE->>DB: Ghi bản ghi RiskScoreHistory (scoreBefore: 70, scoreAfter: 40, trigger: VIOLATION_RESOLVED)
+        BE->>DB: Ghi bản ghi RiskScoreHistory (scoreBefore: 66, scoreAfter: 58, trigger: VIOLATION_RESOLVED)
         BE->>DB: Ghi nhận AuditLog hoàn tất nghiệm thu
         DB-->>-BE: Transaction hoàn tất
         BE-->>-FE: Thông báo nghiệm thu thành công! Điểm rủi ro cơ sở hạ về 40đ (An toàn)
