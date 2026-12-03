@@ -889,7 +889,7 @@ async function main() {
       ownerEmail: 'chucoso@anlac.vn',
       lat: 10.721726054904853,
       lng: 106.61202838586914,
-      riskScore: 65,
+      riskScore: 70,
       riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
@@ -1232,6 +1232,124 @@ async function main() {
     }
   }
 
+
+    // ========================================================================
+    // 6. DỮ LIỆU DÙNG CHUNG CHO KỊCH BẢN E2E THÁNG 2
+    //    1 Cơ sở (CS-HCM-BTA-001) + 1 Lịch + 1 Biên bản PC03 + Vi phạm xuyên suốt
+    //    Idempotent: chạy lại nhiều lần không tạo trùng, kể cả khi Neon DB đã có
+    //    Vi phạm từ lần seed trước (inspectionId đang null).
+    // ========================================================================
+    if (duyTanFacility) {
+      const pc03PlannedDate = new Date('2026-11-19T08:30:00+07:00');
+      const pc03StartedAt = new Date('2026-11-19T08:30:00+07:00');
+      const pc03FinishedAt = new Date('2026-11-19T11:30:00+07:00');
+      const pc03ApprovedAt = new Date('2026-11-19T15:00:00+07:00');
+
+      // 6.1. Lịch kiểm tra mẫu (COMPLETED) - kiểm tra tồn tại trước khi tạo
+      let pc03Schedule = await prisma.inspectionSchedule.findFirst({
+        where: {
+          facilityId: duyTanFacility.id,
+          inspectionType: 'PERIODIC',
+          status: 'COMPLETED',
+          plannedDate: pc03PlannedDate,
+        },
+      });
+      if (!pc03Schedule) {
+        pc03Schedule = await prisma.inspectionSchedule.create({
+          data: {
+            facilityId: duyTanFacility.id,
+            inspectorId: inspectorUser.id,
+            inspectionType: 'PERIODIC',
+            plannedDate: pc03PlannedDate,
+            status: 'COMPLETED',
+          },
+        });
+      }
+
+      // 6.2. Biên bản PC03 mẫu - upsert theo scheduleId (@unique) nên không bao giờ trùng
+      const pc03Data = {
+        facilityId: duyTanFacility.id,
+        inspectorId: inspectorUser.id,
+        startedAt: pc03StartedAt,
+        submittedAt: pc03FinishedAt,
+        finishedAt: pc03FinishedAt,
+        score: 78,
+        result: 'FAILED',
+        status: 'APPROVED',
+        approvedById: leaderUser.id,
+        approvedAt: pc03ApprovedAt,
+        attendees: [
+          'Ông NGUYỄN VĂN A - Đội trưởng – Trưởng đoàn kiểm tra',
+          'Bà TRẦN THỊ B - Cán bộ Đội Công tác PCCC',
+        ],
+        representativeName: 'LÊ VĂN C',
+        representativeTitle: 'Tổng Giám đốc',
+        parentAgencyName: 'CÔNG AN TP. HỒ CHÍ MINH',
+        inspectingAgencyName: 'PHÒNG CẢNH SÁT PCCC VÀ CNCH',
+        facilityStatement:
+          'Đại diện Công ty (Ông LÊ VĂN C - Tổng Giám đốc; Bà PHẠM THỊ D - Trưởng phòng Hành chính – An toàn) trình bày tóm tắt việc thực hiện quy định PCCC tại cơ sở.',
+        previousRemedyResult:
+          'Các kiến nghị của lần kiểm tra trước đã được cơ sở khắc phục xong, không còn tồn tại chuyển tiếp.',
+        conclusion:
+          'Hệ thống báo cháy tự động, họng nước vách tường, lối thoát nạn và khoảng cách ngăn cháy: ĐẠT. Tồn tại vi phạm: 02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ); lối thoát nạn khu nhà xưởng bị chiếm dụng chứa pallet, thành phẩm.',
+        recommendation:
+          'Yêu cầu người đứng đầu cơ sở nạp sạc lại hoặc thay mới 02 bình chữa cháy MFZ4, di dời vật cản khôi phục lối thoát nạn; hoàn thành trước ngày 26/11/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.',
+        remediationDeadline: new Date('2026-11-26T17:00:00+07:00'),
+      };
+
+      const pc03Inspection = await prisma.inspection.upsert({
+        where: { scheduleId: pc03Schedule.id },
+        update: pc03Data,
+        create: { scheduleId: pc03Schedule.id, ...pc03Data },
+      });
+
+      // 6.3. Gắn Vi phạm 1 (MFZ4) và Vi phạm 2 (lối thoát nạn) vào PC03.
+      //      Chỉ update bản ghi đang inspectionId = null (đã tồn tại trên Neon từ lần seed trước
+      //      hoặc vừa được tạo ở khối trên) -> không tạo trùng.
+      const linkedV1 = await prisma.violation.updateMany({
+        where: {
+          facilityId: duyTanFacility.id,
+          inspectionId: null,
+          description: { contains: 'MFZ4' },
+        },
+        data: { inspectionId: pc03Inspection.id },
+      });
+      const linkedV2 = await prisma.violation.updateMany({
+        where: {
+          facilityId: duyTanFacility.id,
+          inspectionId: null,
+          description: { contains: 'Lối thoát nạn' },
+        },
+        data: { inspectionId: pc03Inspection.id },
+      });
+
+      // 6.4. Lưu vết điểm rủi ro trước/sau duyệt PC03: 40 (MEDIUM) -> 70 (HIGH)
+      const existingRiskHistory = await prisma.riskScoreHistory.findFirst({
+        where: {
+          facilityId: duyTanFacility.id,
+          inspectionId: pc03Inspection.id,
+          triggerEvent: 'INSPECTION_APPROVED',
+        },
+      });
+      if (!existingRiskHistory) {
+        await prisma.riskScoreHistory.create({
+          data: {
+            facilityId: duyTanFacility.id,
+            inspectionId: pc03Inspection.id,
+            scoreBefore: 40,
+            scoreAfter: 70,
+            triggerEvent: 'INSPECTION_APPROVED',
+            changeReason: 'Duyệt Biên bản PC03 phát hiện vi phạm bình chữa cháy',
+            recordedAt: pc03ApprovedAt,
+          },
+        });
+      }
+
+      console.log(
+        `   ✅ PC03 Nhựa Duy Tân: Schedule ${pc03Schedule.id} | Inspection ${pc03Inspection.id} | gắn Vi phạm 1: ${linkedV1.count}, Vi phạm 2: ${linkedV2.count}`,
+      );
+    }
+
   } // Kết thúc hàm seedFacilities()
 
   await seedFacilities();
@@ -1251,4 +1369,3 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
-
