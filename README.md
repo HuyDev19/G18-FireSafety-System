@@ -1,135 +1,160 @@
 # HỆ THỐNG QUẢN LÝ AN TOÀN PHÒNG CHÁY CHỮA CHÁY (G1.8 PCCC)
 
-> **Đơn vị đặt hàng đề tài:** GTel OTS (Hợp tác UTH – GTel OTS)  
-> **Kiến trúc:** Modular Monolith (Frontend React 18 + Vite, Backend NestJS + Prisma ORM + Cloud PostgreSQL 16 PostGIS)  
-> **Quy mô:** Cấp Tỉnh/Thành phố (Dữ liệu demo: 40 cơ sở tọa độ thật tại TP.HCM; thiết kế chịu tải $\ge 1.000$ cơ sở)  
-> **Repository:** [https://github.com/HuyDev19/G18-FireSafety-System.git](https://github.com/HuyDev19/G18-FireSafety-System.git)
+> **Chương trình:** Học kỳ Doanh nghiệp (HKDN) Trường ĐH Giao thông vận tải TP.HCM (UTH) – GTel OTS  
+> **Cơ quan đối chiếu nghiệp vụ:** Phòng Cảnh sát PCCC & CNCH (PC07) – Công an TP.HCM  
+> **Kiến trúc:** Modular Monolith (React 18 + Vite Frontend | NestJS + Prisma ORM + Cloud PostgreSQL 16 PostGIS Backend)  
+> **CSDL & Hạ tầng:** Neon Serverless Postgres (**16 bảng Prisma**), MinIO S3 (`pccc-documents` Private), GitHub Actions CI  
+> **Dữ liệu chuẩn:** 40 cơ sở PCCC thực tế tại 9 khu vực TP.HCM (tọa độ GPS xác minh, thiết kế chịu tải ≥ 1.000 cơ sở)  
+> **Repository:** https://github.com/HuyDev19/G18-FireSafety-System
 
 ---
 
-## 1. Giới thiệu Đề tài
+## 1. Giới thiệu Đề tài & Cơ sở Pháp lý
 
-Hệ thống Quản lý An toàn Phòng cháy Chữa cháy (PCCC) G1.8 là nền tảng số hóa quản lý công tác an toàn PCCC toàn diện cho các cơ sở thuộc diện quản lý, bao gồm chuỗi nghiệp vụ số hóa khép kín:
-- **Bản đồ số PCCC GIS (FR-09):** Trực quan hóa mức độ nguy hiểm cháy nổ theo phân vùng, Marker Clustering gom cụm điểm, lớp Heatmap rủi ro và bộ lọc thông minh (MapLibre GL JS).
-- **Quản lý Cơ sở & Thiết bị (FR-02, FR-04):** Quản lý chi tiết cơ sở 7 tabs dữ liệu, hồ sơ điện tử pháp lý, quản lý thiết bị PCCC và tự động đánh dấu cảnh báo sắp hết hạn ($\le 30$ ngày) / đã hết hạn kiểm định.
-- **Đánh giá Nguy cơ Rủi ro Tự động (FR-03):** Tự động tính điểm nguy cơ cháy nổ (0–100 điểm) theo 4 nhóm tiêu chí (*Loại hình, Quy mô, Thiết bị, Lịch sử 12 tháng*) và phân 3 mức: **Thấp (`LOW` - Xanh)**, **Trung bình (`MEDIUM` - Vàng)**, **Cao (`HIGH` - Đỏ)**.
-- **Kiểm tra Hiện trường & Biên bản Điện tử (FR-06, FR-15):** Checklist kiểm tra hiện trường tự lưu nháp `localStorage` chống mất dữ liệu, tự động sinh Vi phạm khi tiêu chí `FAIL`, phê duyệt biên bản và xuất PDF có mã QR xác thực.
-- **Quản lý Vi phạm 2 Bước & Sự cố (FR-07):** Luồng xử lý vi phạm chuẩn BA: Chủ cơ sở nộp ảnh báo khắc phục (`report-fix`) $\rightarrow$ Cán bộ nghiệm thu (`verify-resolve`) và tự động hạ điểm rủi ro.
-- **Dashboard & Báo cáo Thống kê (FR-10, FR-11):** Thẻ số liệu KPI, biểu đồ xu hướng ECharts và 7 báo cáo chuẩn xuất file Excel tiếng Việt có dấu (`.xlsx`).
-- **Cổng Tra cứu Công khai (FR-16):** Cho phép người dân tra cứu mức độ đáp ứng PCCC của cơ sở tại `/tra-cuu` không cần đăng nhập, có Rate Limit và ẩn tuyệt đối dữ liệu nhạy cảm.
+**Hệ thống Quản lý An toàn PCCC (G1.8)** là nền tảng GovTech số hóa khép kín quy trình quản lý nhà nước về an toàn PCCC từ khâu lập hồ sơ cơ sở, lập lịch kiểm tra, đánh giá hiện trường theo biểu mẫu pháp lý, theo dõi khắc phục vi phạm đến giám sát trực quan trên Bản đồ số GIS và cổng tra cứu công khai cho người dân.
+
+### Cơ sở pháp lý tham chiếu
+* **Luật PCCC và CNCH số 55/2024/QH15**
+* **Nghị định 105/2025/NĐ-CP** (sửa đổi bởi **NĐ 347/2026/NĐ-CP**): Danh mục cơ sở thuộc diện quản lý, hồ sơ PCCC, quy trình kiểm tra và 3 biểu mẫu cốt lõi Phụ lục VIII (**PC01** Phiếu thông tin cơ sở, **PC02** Biên bản tự kiểm tra, **PC03** Biên bản kiểm tra của cơ quan Công an).
+* **Nghị định 106/2025/NĐ-CP** (sửa đổi bởi **NĐ 69/2026/NĐ-CP**): Căn cứ hành vi vi phạm và biện pháp khắc phục.
+
+### Các phân hệ chức năng cốt lõi (FR-01 → FR-16)
+* **FR-01 & FR-12 — Bảo mật 3 Cổng tách biệt, MFA & Audit Log:** Tách biệt Cổng Nội bộ (`/admin-portal/login` kèm MFA TOTP 2FA), Cổng Doanh nghiệp (`/doanh-nghiep/login`, cấm tự đăng ký — cấp phát tập trung qua `provision-owner`, bắt buộc đổi mật khẩu lần đầu), khóa tạm 15 phút sau 5 lần sai, chống IDOR theo `areaCode`/`ownerUserId` và lưu nhật ký bất biến `AuditLog`.
+* **FR-02, FR-04 & FR-13 — Quản lý Cơ sở, Thiết bị & Import Excel:** Hồ sơ cơ sở 7 Tabs, đối chiếu thiết bị PCCC bắt buộc theo loại hình, cảnh báo thiết bị sắp hết hạn (≤ 30 ngày) và nhập hàng loạt từ Excel có preview lỗi.
+* **FR-03 — Engine Chấm điểm Nguy hiểm Cháy nổ Tự động (0–100đ):** Tính lại toàn bộ 4 nhóm tiêu chí (*Loại hình ≤ 30đ · Quy mô ≤ 20đ · Thiết bị ≤ 25đ · Vi phạm chưa `RESOLVED` & Sự cố 12 tháng ≤ 25đ*, trong đó `MINOR` +3đ, `MAJOR`/`CRITICAL` +8đ, sự cố +10đ). Phân loại tự động: **Thấp (`LOW` 0–34đ - Xanh)** · **Trung bình (`MEDIUM` 35–64đ - Vàng)** · **Cao (`HIGH` 65–100đ - Đỏ)**. Lưu snapshot cấu thành vào `RiskAssessment` và chuỗi biến thiên vào `RiskScoreHistory`.
+* **FR-05, FR-06, FR-15 — Lập lịch, Kiểm tra PC03 & In PDF có QR:** Lịch định kỳ (báo trước ≥ 3 ngày làm việc theo Điều 14 NĐ 105/2025, gợi ý chu kỳ 3/6/12 tháng), Checklist 16 tiêu chí tự lưu nháp `localStorage`, tự sinh `Violation` khi `FAIL`, Lãnh đạo phê duyệt và in PDF chuẩn 16 vị trí Mẫu PC03 kèm mã QR SHA-256.
+* **FR-07 & FR-08 — Xử lý Vi phạm 2 bước & Hồ sơ MinIO S3:** Chủ cơ sở nộp ảnh khắc phục (`ViolationEvidence` lưu đủ `violationId`, `uploadedById`, `uploadedByRole`, `createdAt`, `accessLevel`) lên bucket Private `pccc-documents` (xem qua Presigned URL 5 phút) → Cán bộ/Lãnh đạo nghiệm thu `verify-resolve` → Tự động tính giảm lại điểm rủi ro.
+* **FR-09 — Bản đồ số PCCC (GIS):** Hiển thị 40+ cơ sở TP.HCM theo màu mức độ rủi ro, popup trạng thái vi phạm, bộ lọc đa tiêu chí, Marker Clustering và lớp Heatmap rủi ro.
+* **FR-10, FR-11, FR-14 & FR-16 — Dashboard, Báo cáo, Cronjob & Tra cứu Công khai:** Dashboard ECharts, xuất 7 báo cáo Excel (`.xlsx`), Cronjob 06:00 sáng hàng ngày quét cảnh báo và Cổng tra cứu dân sự `/tra-cuu` ẩn tuyệt đối dữ liệu nhạy cảm.
 
 ---
 
 ## 2. Công nghệ Sử dụng (Tech Stack)
 
-* **Frontend Client:** React 18, Vite, TypeScript (Strict), Tailwind CSS, Shadcn/UI, Lucide-react, Zustand (Auth/Map state), TanStack React Query (Server state), Axios, MapLibre GL JS, Apache ECharts.
-* **Backend API:** Node.js 20/22 LTS, NestJS, TypeScript, Prisma ORM, Passport JWT, bcrypt, class-validator, `@nestjs/swagger`, `@nestjs/schedule` (Cronjob 06:00).
-* **Cơ sở Dữ liệu & Lưu trữ:**
-  * **Database:** Cloud PostgreSQL 16 + PostGIS (kết nối trực tiếp Supabase / Neon dùng chung cho cả 5 roles).
-  * **Object Storage:** MinIO / S3 Cloud Storage (bucket `pccc-files` lưu PDF hồ sơ và ảnh minh chứng $\le 10\text{MB}$).
-* **CI/CD & Quản lý:** GitHub Actions (`.github/workflows/ci.yml`), Gitflow chuẩn Conventional Commits.
+* **Frontend (`frontend-web/`):** React 18, Vite 5, TypeScript (Strict), Tailwind CSS, Lucide-react, Zustand (`useAuthStore`), TanStack React Query, Axios (`apiClient`), Leaflet / MapLibre GL JS, Apache ECharts.
+* **Backend (`backend-api/`):** Node.js 20 LTS, NestJS 10, TypeScript, Prisma ORM 5, Passport JWT, `otplib` (MFA TOTP), `bcrypt`, `helmet`, `class-validator`, `@nestjs/swagger`, Jest (Unit Testing).
+* **CSDL & Lưu trữ:**
+  * **Cloud Database:** Neon Serverless PostgreSQL 16 + PostGIS (`sslmode=require`) — **16 bảng Prisma** dùng chung cho cả 5 thành viên.
+  * **Object Storage:** MinIO / S3 tương thích chuẩn S3 — bucket **`pccc-documents`** (chế độ `PRIVATE`, cấp Presigned URL thời hạn 5 phút).
+* **CI/CD & Quy trình:** GitHub Actions (`.github/workflows/ci.yml` tự động chạy `prisma generate`, `tsc`, `jest`, `build` cho cả BE & FE trên mọi PR/Push vào `develop`/`main`).
 
 ---
 
-## 3. Bảng Phân công 5 Role & Thư mục Code Độc quyền (Anti-Conflict)
+## 3. Thành viên Nhóm, Phân công 5 Role & Ranh giới Thư mục (Anti-Conflict)
 
-Mỗi thành viên phụ trách độc quyền các thư mục riêng nhằm triệt tiêu xung đột mã nguồn:
+Mỗi thành viên sở hữu thư mục code độc quyền để phát triển song song, triệt tiêu xung đột Git:
 
-| Role | Vai trò | Module phụ trách | Thư mục Code Độc quyền |
-| :--- | :--- | :--- | :--- |
-| **ROLE 1**<br>*(Leader)* | **Team Leader, GIS & Public Portal Architect** | FR-09, FR-16 (FE), Kiến trúc, SRS | `frontend-web/src/features/gis-map/`<br>`frontend-web/src/features/public-lookup/`<br>Quản lý Router `App.tsx`, `stores/`, `services/`, `types/` |
-| **ROLE 2** | **Frontend 1 (Core Management UI)** | FR-01, 02, 04, 05, 08, 13 (FE) | `frontend-web/src/layouts/`<br>`frontend-web/src/features/auth/`<br>`frontend-web/src/features/facilities/`<br>`frontend-web/src/features/equipments/`<br>`frontend-web/src/features/schedules/` |
-| **ROLE 3** | **Backend 1 (Cloud DB, Auth, Risk & Audit)** | FR-01, 02, 03, 04, 12, 13 (BE) | `backend-api/prisma/schema.prisma`<br>`backend-api/src/common/`<br>`backend-api/src/modules/auth/`, `users/`, `facilities/`, `equipments/`, `audit/` |
-| **ROLE 4** | **Backend 2 (Inspection, Files, Public & CI/CD)** | FR-05, 06, 07, 08, 14, 16 (BE) | `.github/workflows/ci.yml`<br>`backend-api/src/modules/schedules/`, `inspections/`, `violations/`, `documents/`, `public/`, `jobs/` |
-| **ROLE 5** | **Fullstack 2 (Inspection UI, Dashboard, Report & QA)** | FR-06, 07, 10, 11, 15 + Seed/QA | `backend-api/prisma/seed.ts`<br>`backend-api/src/modules/reports/`<br>`frontend-web/src/features/inspections/`<br>`frontend-web/src/features/dashboard/` |
-
----
-
-## 4. Bộ Tài liệu Kỹ thuật Dự án (Thư mục `/docs`)
-
-1. [docs/01_TongQuan_DeTai.md](docs/01_TongQuan_DeTai.md): Tổng quan nghiệp vụ, 5 nhóm Actors, 16 Module (FR-01 $\rightarrow$ FR-16), công thức chấm điểm rủi ro 0–100đ.
-2. [docs/02_KIEN_TRUC_VA_CONG_NGHE.md](docs/02_KIEN_TRUC_VA_CONG_NGHE.md): Sơ đồ kiến trúc 4 tầng, cấu trúc Monorepo, hướng dẫn kết nối Cloud DB và hàm `riskCalculator.ts`.
-3. [docs/03_CSDL_PRISMA_VA_TYPES.md](docs/03_CSDL_PRISMA_VA_TYPES.md): Thiết kế CSDL 14 bảng Prisma, enum, quy tắc xóa mềm (`deletedAt`) và TypeScript interfaces.
-4. [docs/04_PHAN_CONG_TASK_VA_GITFLOW.md](docs/04_PHAN_CONG_TASK_VA_GITFLOW.md): Bảng phân công 5 Role, danh mục 27 Task Jira, lộ trình 16 tuần và cơ chế báo cáo UTH.
-5. [docs/05_HOP_DONG_API_VA_BAO_MAT.md](docs/05_HOP_DONG_API_VA_BAO_MAT.md): Hợp đồng RESTful API, ma trận RBAC, chống IDOR, bảo vệ dữ liệu công khai và kịch bản Demo 10 phút.
-6. [docs/06_SO_DO_HE_THONG.md](docs/06_SO_DO_HE_THONG.md): Bộ 5 sơ đồ Mermaid (Kiến trúc 4 tầng, Use Case RBAC, Sequence Diagram kiểm tra hiện trường, Flowchart tính điểm rủi ro, ERD 14 bảng).
+| Role | Thành viên | Vai trò & Phân hệ (FR) | Thư mục Code Độc quyền |
+| :---: | :--- | :--- | :--- |
+| **ROLE 1**<br>*(Leader)* | **Huỳnh Nhất Huy** | Team Leader, GIS & Public Portal<br>*(FR-09, FR-16 FE, Kiến trúc & SRS)* | `frontend-web/src/features/gis-map/`<br>`frontend-web/src/features/public-lookup/`<br>File dùng chung: `App.tsx`, `stores/`, `services/`, `types/`, `utils/` |
+| **ROLE 2** | **Nguyễn Minh Trí** | Frontend 1 (Core Management UI)<br>*(FR-01, 02, 04, 05, 07, 08, 13 FE)* | `frontend-web/src/layouts/`<br>`frontend-web/src/features/auth/`<br>`frontend-web/src/features/facilities/`<br>`frontend-web/src/features/equipments/`<br>`frontend-web/src/features/schedules/` |
+| **ROLE 3** | **Bùi Văn Ý** | Backend 1 (Cloud DB, Auth, Risk & Audit)<br>*(FR-01, 02, 03, 04, 12, 13 BE)* | `backend-api/prisma/schema.prisma`<br>`backend-api/src/main.ts`, `src/common/`<br>`src/modules/auth/`, `users/`, `facilities/`, `equipments/`, `audit/` |
+| **ROLE 4** | **Vũ Mạnh Huynh** | Backend 2 (Schedules, Inspections, S3, CI/CD)<br>*(FR-05, 06, 07, 08, 14, 16 BE)* | `.github/workflows/ci.yml`<br>`src/modules/schedules/`, `inspections/`, `violations/`, `documents/`, `public/`, `src/jobs/` |
+| **ROLE 5** | **Nguyễn Tiến Đức** | Fullstack 2 (Checklist UI, Reports, Seed & QA)<br>*(FR-06, 07, 10, 11, 15 + Seed/QA)* | `backend-api/prisma/seed.ts`, `src/modules/reports/`<br>`frontend-web/src/features/inspections/`<br>`frontend-web/src/features/dashboard/` |
 
 ---
 
-## 5. Hướng dẫn Cài đặt & Khởi chạy Nhanh
+## 4. Lộ trình Triển khai (16 Tuần Kỹ thuật / 18 Tuần Học phần UTH)
 
-### 5.1. Yêu cầu Môi trường
-- **Node.js:** Phiên bản LTS >= 18 (khuyên dùng v20 hoặc v22).
-- **Cloud Database:** PostgreSQL 16 + PostGIS (Supabase hoặc Neon).
-  * *Lưu ý:* Cần chạy câu lệnh `CREATE EXTENSION IF NOT EXISTS postgis;` trên SQL Editor của Cloud DB trước khi migrate.
+* **Mốc 16 tuần làm việc kỹ thuật (Technical Sprint):** 4 giai đoạn M0–M4 phát triển sản phẩm cùng Mentor GTel OTS (đã trừ 02 tuần nghỉ Tết Nguyên Đán Tuần 14–15: `01/02 – 14/02/2027`).
+* **Mốc 18 tuần học phần UTH:** Bao gồm **Tuần 17** (Đánh giá chéo giữa các nhóm) và **Tuần 18** (Nghiệm thu & bảo vệ trước Hội đồng UTH – GTel OTS ngày `07/03/2027`).
 
-### 5.2. Cấu hình Biến Môi trường
-Tạo tệp `.env` cho Backend và Frontend:
-- **Backend:** Sao chép `backend-api/.env.example` $\rightarrow$ `backend-api/.env` và điền `DATABASE_URL` Cloud PostgreSQL chung do Role 3 cung cấp:
+| Giai đoạn | Thời gian | Mục tiêu & Sản phẩm chính | Trạng thái |
+| :--- | :---: | :--- | :---: |
+| **M0: Khởi tạo & Hạ tầng** | Tuần 1–4 (`02/11 – 29/11/2026`) | Monorepo, Neon DB 16 bảng, MinIO S3, Auth 2 cổng + MFA + RBAC, UI `/admin/users`, 40 cơ sở thực tế, GitHub Actions CI. | **Hoàn thành 100%** |
+| **M1: Core & Nghiệp vụ (Tăng tốc song song)** | Tuần 5–8 (`30/11 – 27/12/2026`) | CRUD Cơ sở & Risk Engine, UI 7 Tabs, Thiết bị, Excel, Lập lịch FR-05, Kiểm tra PC03 & In PDF QR, Upload MinIO, Bản đồ GIS, E2E kịch bản chuẩn `CS-HCM-BTA-001` (`58đ → 66đ → 58đ`). | **Đang triển khai** |
+| **M2–M3: Giữa kỳ & Mở rộng** | Tuần 9–12 (`28/12/2026 – 24/01/2027`) | Đánh giá chéo Giữa kỳ (Tuần 9), tối ưu sau góp ý, Cronjob 06:00 (FR-14), Dashboard ECharts & 7 Báo cáo Excel (FR-10, 11). | Kế hoạch |
+| **M4–M5: Tinh chỉnh & Bàn giao** | Tuần 13–18 (`25/01 – 07/03/2027`) | Kiểm thử toàn hệ thống, nghỉ Tết (Tuần 14–15), Cổng tra cứu `/tra-cuu` (FR-16), Đánh giá chéo cuối kỳ & Bảo vệ đồ án. | Kế hoạch |
+
+---
+
+## 5. Bộ Tài liệu Kỹ thuật Chuẩn hóa (`/docs`)
+
+1. [docs/01_TongQuan_DeTai.md](docs/01_TongQuan_DeTai.md) — Tổng quan nghiệp vụ, 16 FR, công thức FR-03, bóc tách PC01–PC03 (16 vị trí), kịch bản E2E 4 bước (`CS-HCM-BTA-001`) và phân nhóm A–E.
+2. [docs/02_KIEN_TRUC_VA_CONG_NGHE.md](docs/02_KIEN_TRUC_VA_CONG_NGHE.md) — Kiến trúc 4 tầng, cấu trúc Monorepo, hướng dẫn kết nối Neon Cloud DB và thuật toán `riskCalculator.ts`.
+3. [docs/03_CSDL_PRISMA_VA_TYPES.md](docs/03_CSDL_PRISMA_VA_TYPES.md) — Thiết kế CSDL **16 bảng Prisma** (bao gồm `RiskScoreHistory`, `ViolationEvidence`, 6 trường mở rộng PC03 của `Inspection`) và TypeScript Interfaces.
+4. [docs/04_PHAN_CONG_TASK_VA_GITFLOW.md](docs/04_PHAN_CONG_TASK_VA_GITFLOW.md) — Phân công 5 Role, ranh giới file dùng chung, lộ trình chi tiết 16–18 tuần và quy chế báo cáo UTH – GTel OTS.
+5. [docs/05_HOP_DONG_API_VA_BAO_MAT.md](docs/05_HOP_DONG_API_VA_BAO_MAT.md) — Hợp đồng RESTful API, ma trận RBAC, checklist bảo mật GovTech, ma trận Trigger FR-03 và quy chế file minh chứng `ViolationEvidence`.
+6. [docs/06_SO_DO_HE_THONG.md](docs/06_SO_DO_HE_THONG.md) — Bộ 5 sơ đồ Mermaid (Kiến trúc 4 tầng, Use Case RBAC, Sequence Diagram 4 bước `58 → 66 → 58`, Flowchart FR-03, ERD 16 bảng).
+
+---
+
+## 6. Hướng dẫn Cài đặt & Khởi chạy Nhanh
+
+### 6.1. Yêu cầu Môi trường
+* **Node.js:** v20 LTS (khuyến nghị)
+* **Cloud Database:** Neon Serverless PostgreSQL 16 + PostGIS (`sslmode=require`)
+* **Object Storage (Local dev):** MinIO qua Docker (bucket `pccc-documents`)
+
+### 6.2. Cấu hình Biến Môi trường (`.env`)
+* **Backend:** Sao chép `backend-api/.env.example` → `backend-api/.env` và điền `DATABASE_URL` (Neon Cloud DB), `JWT_SECRET`, `JWT_REFRESH_SECRET` (khóa ngẫu nhiên ≥ 32 bytes), cấu hình `MINIO_*`.
+* **Frontend:** Sao chép `frontend-web/.env.example` → `frontend-web/.env`:
   ```env
-  DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres?sslmode=require"
-  JWT_SECRET="g18_pccc_jwt_secret_key_change_me_in_production"
-  PORT=3000
-  ```
-- **Frontend:** Sao chép `frontend-web/.env.example` $\rightarrow$ `frontend-web/.env`:
-  ```env
-  VITE_API_BASE_URL="http://localhost:3000/api"
+  VITE_API_BASE_URL=http://localhost:3000/api
+  VITE_FACILITY_DEMO_MODE=true
+  # Bật nút "Tài khoản demo nhanh" ở trang Login (chỉ dùng cho môi trường dev)
+  VITE_PUBLIC_DEMO_ENABLED=true
+  VITE_PUBLIC_DEMO_OFFICER_EMAIL=admin@pccc.gov.vn
+  VITE_PUBLIC_DEMO_OFFICER_PASSWORD=password123
+  VITE_PUBLIC_DEMO_OWNER_EMAIL=chu_coso@pccc.gov.vn
+  VITE_PUBLIC_DEMO_OWNER_PASSWORD=password123
   ```
 
-### 5.3. Khởi chạy Backend & Nạp Dữ liệu Mẫu (Cloud DB)
+### 6.3. Khởi chạy Backend (`backend-api`)
 ```bash
 cd backend-api
 npm install
 
-# Sinh Prisma Client
-npx prisma generate
+# Sinh Prisma Client & đồng bộ 16 bảng lên Neon Cloud DB
+npm run prisma:generate
+npm run prisma:push
 
-# Đồng bộ 14 bảng lên Cloud DB
-npx prisma db push
+# Nạp dữ liệu mẫu Idempotent (4 tài khoản, 9 loại hình, 16 tiêu chí, 40 cơ sở TP.HCM)
+npm run prisma:seed
 
-# Nạp 4 tài khoản vai trò & 40 cơ sở mẫu tọa độ thực tại TP.HCM
-npm run seed
+# Chạy Unit Test & khởi chạy server dev
+npm test
+npm run start:dev
 ```
 
-> **Tài khoản mặc định nạp sẵn từ script seed (Mật khẩu: `password123`):**
-> * Admin: `admin@pccc.gov.vn` (Toàn quyền quản trị)
-> * Lãnh đạo: `lanhdao@pccc.gov.vn` (Duyệt biên bản kiểm tra, phân công lịch, xem báo cáo)
-> * Cán bộ: `canbo@pccc.gov.vn` (Kiểm tra checklist hiện trường Quận 1, Quận 3)
-> * Chủ cơ sở: `chu_coso@pccc.gov.vn` (Xem hồ sơ cơ sở, gửi ảnh báo khắc phục vi phạm)
+> **4 Tài khoản mẫu mặc định từ `prisma/seed.ts` (Mật khẩu chung: `password123`, mã OTP dev: `123456`):**
+> * **ADMIN:** `admin@pccc.gov.vn` (Quản trị toàn hệ thống)
+> * **LEADER:** `lanhdao@pccc.gov.vn` (Lãnh đạo PCCC TP.HCM — duyệt biên bản, lập lịch)
+> * **INSPECTOR:** `canbo@pccc.gov.vn` (Cán bộ kiểm tra — địa bàn `Quận 1, Quận 3`)
+> * **OWNER:** `chu_coso@pccc.gov.vn` (Chủ cơ sở — Cổng Doanh nghiệp)
 
-### 5.4. Khởi chạy Frontend Web Client
+### 6.4. Khởi chạy Frontend (`frontend-web`)
 ```bash
 cd frontend-web
 npm install
 npm run dev
 ```
-* **Frontend Web:** Mở trình duyệt tại [http://localhost:5173](http://localhost:5173)
-* **Trang tra cứu công khai (không cần login):** [http://localhost:5173/tra-cuu](http://localhost:5173/tra-cuu)
-* **Backend API Docs (Swagger UI):** [http://localhost:3000/api/docs](http://localhost:3000/api/docs)
+
+* **Cổng đăng nhập 2 cổng:** http://localhost:5173/login (`/admin-portal/login` · `/doanh-nghiep/login`)
+* **Quản trị người dùng (Admin/Leader):** http://localhost:5173/admin/users
+* **Bản đồ số PCCC (GIS):** http://localhost:5173/map
+* **Cổng tra cứu công khai:** http://localhost:5173/tra-cuu
+* **Tài liệu API Swagger UI:** http://localhost:3000/api/docs
 
 ---
 
-## 6. Quy trình Gitflow Hàng ngày
-
-Mọi thành viên phát triển tính năng phải tuân thủ nghiêm ngặt 5 bước:
+## 7. Quy trình Gitflow & Kiểm soát Chất lượng
 
 ```bash
-# 1. Luôn cập nhật code mới nhất từ develop
+# 1. Cập nhật code mới nhất từ develop
 git checkout develop && git pull origin develop
 
 # 2. Tạo nhánh tính năng theo mã task Jira
-git checkout -b feature/G18-xx-ten-tinh-nang
+git checkout -b feature/G18-xx-ten-ngan-gon
 
-# 3. Code xong trong thư mục độc quyền của Role mình, kiểm tra build không lỗi:
-# Tại frontend-web: npm run build
-# Tại backend-api: npm run build
+# 3. Code đúng trong thư mục độc quyền của Role mình và kiểm tra build/test trước khi push:
+# Backend: cd backend-api && npx prisma generate && npx tsc --noEmit && npm test && npm run build
+# Frontend: cd frontend-web && npm run build
 
-# 4. Commit theo chuẩn Conventional Commits
+# 4. Commit theo chuẩn Conventional Commits & đẩy nhánh
 git add .
-git commit -m "feat(G18-xx): mo ta ngan gon noi dung da lam"
-
-# 5. Kéo code develop và đẩy nhánh lên GitHub
-git pull origin develop
-git push -u origin feature/G18-xx-ten-tinh-nang
+git commit -m "feat(G18-xx): mo ta ngan gon"
+git push -u origin feature/G18-xx-ten-ngan-gon
 ```
-Sau đó tạo **Pull Request (PR)** vào nhánh `develop` để Team Leader review và merge.
+
+Mọi nhánh tính năng bắt buộc mở **Pull Request vào nhánh `develop`** (tuyệt đối không push trực tiếp lên `develop` hoặc tạo PR nhầm vào `main`), vượt qua kiểm tra **GitHub Actions CI** và được Team Leader review trước khi Merge.
