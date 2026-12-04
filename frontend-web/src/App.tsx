@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AppLayout } from './layouts/AppLayout';
 import { LoginPage } from './features/auth/LoginPage';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { AUTH_ROUTE_ROLES } from './features/auth/authRouting';
@@ -27,21 +28,25 @@ export default function App() {
 
         {/* Các phân hệ nội bộ chỉ dành cho Cán bộ PCCC (ADMIN, LEADER, INSPECTOR) */}
         <Route element={<ProtectedRoute allowedRoles={AUTH_ROUTE_ROLES.internal} portal="internal" />}>
-          <Route path="/dashboard" element={<DashboardReportPage />} />
-          <Route path="/map" element={<GisMapPage />} />
-          <Route path="/schedules" element={<ScheduleManagementPage />} />
-          <Route path="/inspections/:scheduleId" element={<InspectionExecutionPage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/dashboard" element={<DashboardReportPage />} />
+            <Route path="/map" element={<GisMapPage />} />
+            <Route path="/schedules" element={<ScheduleManagementPage />} />
+            <Route path="/inspections/:scheduleId" element={<InspectionExecutionPage />} />
+          </Route>
         </Route>
 
         {/* Các phân hệ dùng chung cho Cán bộ PCCC và Chủ cơ sở (OWNER) */}
         <Route element={<ProtectedRoute allowedRoles={AUTH_ROUTE_ROLES.facilities} />}>
-          <Route path="/facilities" element={<FacilityListPage />} />
-          <Route path="/facilities/:id" element={<FacilityDetailPage />} />
-          <Route path="/equipments" element={<EquipmentManagementPage />} />
-          <Route path="/violations-incidents" element={<ViolationIncidentPage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/facilities" element={<FacilityListPage />} />
+            <Route path="/facilities/:id" element={<FacilityDetailPage />} />
+            <Route path="/equipments" element={<EquipmentManagementPage />} />
+            <Route path="/violations-incidents" element={<ViolationIncidentPage />} />
+          </Route>
         </Route>
 
-        {/* Quản trị người dùng (Chỉ ADMIN và LEADER) */}
+        {/* Quản trị người dùng (Chỉ ADMIN và LEADER) — tạm giữ ngoài AppLayout cho đến khi Role 2 gỡ Sidebar/Header cũ */}
         <Route element={<ProtectedRoute allowedRoles={AUTH_ROUTE_ROLES.userManagement} portal="internal" />}>
           <Route path="/admin/users" element={<UserManagementPage />} />
         </Route>
