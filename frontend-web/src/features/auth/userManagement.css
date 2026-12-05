@@ -1,3 +1,14 @@
+.user-management-page {
+  @apply mx-auto w-full min-w-0 max-w-[1440px] bg-[#f4f7fb] px-5 py-6 font-sans text-slate-900;
+}
+
+@media (min-width: 640px) {
+  .user-management-page { padding-inline: 2rem; }
+}
+
+/* The shared layout already provides the page gutter. */
+.app-layout-content > .user-management-page { padding: 0; }
+
 .page-title {
   @apply text-[28px] font-bold leading-9 tracking-[-0.02em] text-slate-950;
 }
@@ -42,29 +53,14 @@
   @apply inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50;
 }
 
-.sidebar-tooltip {
-  @apply pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-md bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg;
+/* Keep contrast changes local to User Management. */
+.user-management-page .page-description { @apply text-slate-600; }
+.user-management-page .field-control::placeholder {
+  @apply text-slate-500;
+  opacity: 1;
 }
-
-.sidebar-active-marker {
-  @apply absolute bottom-2 left-0 top-2 w-1 rounded-r-full bg-cyan-300;
-}
-
-.brand-toggle-icon {
-  @apply absolute inset-0 hidden items-center justify-center rounded-2xl bg-white text-[#0d3b6e] shadow-sm;
-}
-
-.group\/sidebar-item:hover .sidebar-tooltip,
-.group\/sidebar-item:focus-visible .sidebar-tooltip,
-.group\/brand-toggle:hover .sidebar-tooltip,
-.group\/brand-toggle:focus-visible .sidebar-tooltip {
-  display: block;
-}
-
-.group\/brand-toggle:hover .brand-toggle-icon,
-.group\/brand-toggle:focus-visible .brand-toggle-icon {
-  display: flex;
-}
+.user-management-page .icon-button { @apply text-slate-600; }
+.user-management-page .icon-button:is(:hover, :focus-visible) { @apply text-blue-700; }
 
 input[type='password']::-ms-reveal,
 input[type='password']::-ms-clear {
