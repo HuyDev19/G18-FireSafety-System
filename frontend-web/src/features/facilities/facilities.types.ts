@@ -129,3 +129,24 @@ export type FacilitiesErrorCode =
   | 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'RATE_LIMITED'
   | 'SERVER_ERROR' | 'NETWORK_ERROR' | 'TIMEOUT' | 'CANCELED'
   | 'MALFORMED_RESPONSE' | 'API_ERROR' | 'UNKNOWN';
+
+/** Linked checklist score is separate from the facility risk score. */
+export interface FacilityRiskHistoryInspection {
+  id: string;
+  score: number;
+  result: string;
+  submittedAt: string | null;
+  approvedAt: string | null;
+}
+
+export interface FacilityRiskHistory {
+  id: string;
+  facilityId: string;
+  inspectionId: string | null;
+  scoreBefore: number;
+  scoreAfter: number;
+  triggerEvent: string;
+  changeReason: string | null;
+  recordedAt: string;
+  inspection: FacilityRiskHistoryInspection | null;
+}

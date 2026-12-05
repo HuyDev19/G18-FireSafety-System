@@ -128,3 +128,34 @@
   .facilities-detail-tabs [role="tab"] { padding-inline: 14px; }
   .facilities-detail-placeholder { padding: 28px 16px; min-height: 240px; }
 }
+
+/* Risk history is a full-width section within the existing general-information panel. */
+.facilities-risk-history { min-width: 0; padding: 24px; border-top: 1px solid #e2e8f0; }
+.facilities-risk-history h3 { margin: 0 0 12px; color: #0d3b6e; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.facilities-risk-history-hint { margin: 0 0 16px; color: #475569; font-size: 13px; line-height: 1.7; }
+.facilities-risk-history-scroll:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.facilities-risk-history-table { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 14px; line-height: 1.65; }
+.facilities-risk-history-table th { padding: 12px; background: #f8fafc; color: #475569; font-size: 12px; font-weight: 600; }
+.facilities-risk-history-table td { padding: 16px 12px; border-top: 1px solid #e2e8f0; vertical-align: top; overflow-wrap: anywhere; }
+.facilities-risk-history-table th:nth-child(1) { width: 14%; }
+.facilities-risk-history-table th:nth-child(2) { width: 19%; }
+.facilities-risk-history-table th:nth-child(3), .facilities-risk-history-table th:nth-child(4) { width: 8%; }
+.facilities-risk-history-table th:nth-child(5) { width: 17%; }
+.facilities-risk-history-table th:nth-child(6) { width: 34%; }
+.facilities-risk-history-table tbody tr:hover { background: #f8fbff; }
+.facilities-risk-history-time, .facilities-risk-history-score, .facilities-risk-history-delta { font-variant-numeric: tabular-nums; }
+.facilities-risk-history-score { font-weight: 600; }
+.facilities-risk-history-delta { font-weight: 600; }
+.facilities-risk-history-increase { color: #991b1b; }
+.facilities-risk-history-decrease { color: #065f46; }
+.facilities-risk-history-unchanged { color: #475569; }
+.facilities-risk-history-reason p { margin: 0; white-space: pre-wrap; }
+.facilities-risk-history-reason .facilities-risk-history-reference { margin-top: 8px; color: #475569; font-size: 12px; line-height: 1.7; }
+.facilities-risk-history-state { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 16px 0; }
+.facilities-risk-history-state p { max-width: 70ch; margin: 0; color: #991b1b; font-size: 14px; line-height: 1.7; }
+.facilities-risk-history-empty { margin: 0; padding: 16px 0; color: #475569; font-size: 14px; line-height: 1.7; }
+.facilities-risk-history-skeleton { display: grid; gap: 12px; padding: 16px 0; }
+.facilities-risk-history-skeleton span { display: block; height: 36px; border-radius: 4px; background: #e2e8f0; }
+@media (max-width: 639px) {
+  .facilities-risk-history { padding: 20px 16px; }
+}

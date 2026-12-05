@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react';
 import type { FacilityDetail } from './facilities.types';
 import { useFacilityDetail } from './useFacilityDetail';
+import { useFacilityRiskHistory } from './useFacilityRiskHistory';
+import { FacilityRiskHistoryPanel } from './FacilityRiskHistoryPanel';
 import './facilities.css';
 
 const tabs = [
@@ -109,7 +111,8 @@ function GeneralInformation({ facility: f }: { facility: FacilityDetail }) {
   </div>;
 }
 
-function DetailContent({ facility }: { facility: FacilityDetail }) {
+function DetailContent({ facility, navigationKey }: { facility: FacilityDetail; navigationKey: string }) {
+  const { history, retry } = useFacilityRiskHistory(facility.id, navigationKey);
   const [active, setActive] = useState(0);
   const instanceId = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -146,7 +149,7 @@ function DetailContent({ facility }: { facility: FacilityDetail }) {
       </div>
       {tabs.map((tab, index) => <div key={tab.id} id={panelId(index)} role="tabpanel" aria-labelledby={tabId(index)}
         hidden={active !== index} tabIndex={0} className="facilities-detail-tab-content">
-        {active === index && (index === 0 ? <><h2 className="facilities-sr-only">Thông tin chung</h2><GeneralInformation facility={facility} /></> :
+        {active === index && (index === 0 ? <><h2 className="facilities-sr-only">Thông tin chung</h2><GeneralInformation facility={facility} /><FacilityRiskHistoryPanel history={history} onRetry={retry} /></> :
           <section className="facilities-detail-placeholder">
             <h2>{tab.label}</h2><p>Chức năng đang được tích hợp.</p>
             <p>Nội dung chi tiết của phân hệ sẽ được bổ sung tại đây.</p>
@@ -168,7 +171,7 @@ export function FacilityDetailPage() {
     : error?.code === 'BAD_REQUEST' ? 'Mã định danh cơ sở không hợp lệ' : 'Chưa thể tải hồ sơ cơ sở';
   return <section className="facilities-page facilities-detail-page" aria-labelledby="facility-detail-title">
     <Link className="facilities-detail-back" to={listReturnPath(location.state)}><ArrowLeft size={17} aria-hidden="true" />Quay lại danh sách cơ sở</Link>
-    {detail.status === 'success' && detail.data ? <DetailContent key={id + ':' + location.key} facility={detail.data} /> : <>
+    {detail.status === 'success' && detail.data ? <DetailContent key={id + ':' + location.key} facility={detail.data} navigationKey={location.key} /> : <>
       <header className="facilities-page-heading"><h1 id="facility-detail-title">Chi tiết cơ sở PCCC</h1></header>
       <div className="facilities-panel" aria-busy={detail.status === 'loading'}>
         {detail.status === 'loading' ? <div className="facilities-state" role="status"><Loader2 size={26} aria-hidden="true" className="facilities-loading-icon" /><h2>Đang tải hồ sơ cơ sở…</h2><p>Vui lòng chờ trong giây lát.</p></div>
