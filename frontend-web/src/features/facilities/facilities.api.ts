@@ -1,9 +1,10 @@
 import axios from 'axios';
+import { parseFacilityRiskHistory } from './facilities.riskHistory.parser';
 import { apiClient } from '../../services/apiClient';
 import type {
   FacilitiesApiResult, FacilitiesErrorCode, FacilitiesPage, FacilitiesPagination, FacilitiesQuery,
   FacilityDetail, FacilityInspector, FacilityListItem, FacilityOwner, FacilityRecord,
-  FacilityRiskAssessment, FacilityType, JsonValue,
+  FacilityRiskAssessment, FacilityRiskHistory, FacilityType, JsonValue,
 } from './facilities.types';
 
 const errorMessages: Record<FacilitiesErrorCode, string> = {
@@ -267,5 +268,20 @@ export async function getFacilityById(id: string, signal?: AbortSignal): Promise
     const data = parseDetail(envelope(response).data);
     if (data.id.toLowerCase() !== facilityId.toLowerCase()) return malformed();
     return { data };
+  }, signal);
+}
+
+export async function getFacilityRiskHistory(
+  id: string, signal?: AbortSignal,
+): Promise<FacilitiesApiResult<FacilityRiskHistory[]>> {
+  if (typeof id !== 'string' || !uuidPattern.test(id.trim())) return badQuery();
+  const facilityId = id.trim();
+  return request(`/facilities/${encodeURIComponent(facilityId)}/risk-history`, (response) => {
+    const result = envelope(response);
+    try {
+      return { data: parseFacilityRiskHistory(result.data, facilityId) };
+    } catch {
+      return malformed();
+    }
   }, signal);
 }
