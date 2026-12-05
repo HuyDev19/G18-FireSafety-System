@@ -46,9 +46,11 @@ export default function App() {
           </Route>
         </Route>
 
-        {/* Quản trị người dùng (Chỉ ADMIN và LEADER) — tạm giữ ngoài AppLayout cho đến khi Role 2 gỡ Sidebar/Header cũ */}
+        {/* Quản trị người dùng (Chỉ ADMIN và LEADER) */}
         <Route element={<ProtectedRoute allowedRoles={AUTH_ROUTE_ROLES.userManagement} portal="internal" />}>
-          <Route path="/admin/users" element={<UserManagementPage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/admin/users" element={<UserManagementPage />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/login" replace />} />
