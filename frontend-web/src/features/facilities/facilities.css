@@ -159,3 +159,83 @@
 @media (max-width: 639px) {
   .facilities-risk-history { padding: 20px 16px; }
 }
+
+/* Facility List polish: all overrides are scoped; Detail and Risk History keep their styles. */
+.facilities-list-page { container: facilities-list / inline-size; }
+.facilities-list-page .facilities-page-heading { margin-bottom: 16px; }
+.facilities-list-page .facilities-page-heading h1 { font-size: 24px; line-height: 32px; }
+.facilities-list-page .facilities-page-heading p { margin-top: 4px; font-size: 14px; line-height: 20px; }
+.facilities-list-page .facilities-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 12px;
+  padding: 12px;
+}
+.facilities-list-page .facilities-search-field { grid-column: 1 / -1; margin: 0; max-width: none; }
+.facilities-list-page .facilities-district-field, .facilities-list-page .facilities-reset { grid-column: 1 / -1; }
+.facilities-list-page .facilities-reset { justify-self: stretch; width: auto; }
+.facilities-list-page label { margin-bottom: 4px; line-height: 20px; }
+.facilities-list-page .facilities-filter-help, .facilities-list-page .facilities-type-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.facilities-list-page .facilities-search-control,
+.facilities-list-page .facilities-field :is(input, select),
+.facilities-list-page .facilities-button { border-color: #7c8da3; }
+.facilities-list-page .facilities-search-control:focus-within,
+.facilities-list-page .facilities-field :is(input, select):focus { border-color: #2563eb; }
+.facilities-list-page .facilities-button:hover:not(:disabled) { border-color: #64748b; }
+.facilities-list-page .facilities-list-summary {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 20px;
+}
+.facilities-list-page .facilities-table thead th { padding-block: 12px; color: #334155; line-height: 20px; }
+.facilities-list-page .facilities-table tbody :is(td, th) { padding-block: 12px; }
+.facilities-list-page .facilities-status-active { padding-inline: 0; background: transparent; color: #475569; font-weight: 500; }
+.facilities-list-page .facilities-state { min-height: 240px; padding: 32px 16px; }
+.facilities-list-page .facilities-pagination { padding: 12px 16px; }
+@container facilities-list (min-width: 560px) {
+  .facilities-list-page .facilities-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; }
+  .facilities-list-page .facilities-district-field, .facilities-list-page .facilities-reset { grid-column: auto; }
+}
+@container facilities-list (min-width: 960px) {
+  .facilities-list-page .facilities-filters { grid-template-columns: minmax(240px, 1.65fr) repeat(3, minmax(0, 1fr)) auto; }
+  .facilities-list-page .facilities-search-field { grid-column: auto; }
+}
+
+/* Give long type and inspector names room; keep short columns compact. */
+.facilities-list-page .facilities-search-control { gap: 8px; }
+.facilities-list-page .facilities-search-control:focus-within,
+.facilities-list-page .facilities-field :is(input, select):focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.facilities-list-page .facilities-table { min-width: 1152px; table-layout: fixed; }
+.facilities-list-page .facilities-table thead th,
+.facilities-list-page .facilities-table tbody :is(td, th) { padding-inline: 12px; }
+.facilities-list-page .facilities-table :is(th, td):first-child { padding-left: 16px; }
+.facilities-list-page .facilities-table thead th:nth-child(1) { width: 17%; }
+.facilities-list-page .facilities-table thead th:nth-child(2) { width: 15%; }
+.facilities-list-page .facilities-table :is(th, td):nth-child(2) { min-width: 0; }
+.facilities-list-page .facilities-table thead th:nth-child(4) { width: 160px; }
+.facilities-list-page .facilities-table :is(th, td):nth-child(n+5) { padding-inline: 8px; }
+.facilities-list-page .facilities-table :is(th, td):last-child { padding-right: 16px; }
+.facilities-list-page .facilities-table thead th:nth-child(5) { width: 106px; }
+.facilities-list-page .facilities-table thead th:nth-child(6) { width: 134px; }
+.facilities-list-page .facilities-table thead th:nth-child(7) { width: 100px; white-space: nowrap; }
+.facilities-list-page .facilities-table thead th:nth-child(8) { width: 108px; }
+.facilities-list-page .facilities-identity, .facilities-list-page .facilities-address { min-width: 0; max-width: none; }
+.facilities-list-page .facilities-inspector { color: #334155; font-weight: 500; word-break: normal; overflow-wrap: break-word; }
+.facilities-list-page .facilities-area-label { font-weight: 600; }
+.facilities-list-page .facilities-status-dot { color: #047857; background: currentColor; }
+.facilities-list-page .facilities-detail-link > svg { flex-shrink: 0; }
+/* Facility identity first; identifiers and scope stay secondary. */
+.facilities-list-page .facilities-name { display: block; font-weight: 600; }
+.facilities-list-page .facilities-code { margin: 4px 0 0; overflow-wrap: anywhere; }
+.facilities-list-page .facilities-list-total { color: #0d3b6e; font-weight: 600; white-space: nowrap; }
