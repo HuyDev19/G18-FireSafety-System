@@ -5,9 +5,11 @@ import { useAuthStore } from '../../stores/useAuthStore';
 import { isScheduleDate, isScheduleRangeValid } from './scheduleDates';
 import { ScheduleFilters, type ScheduleFilterValues } from './ScheduleFilters';
 import { ScheduleList } from './ScheduleList';
-import { isScheduleStatus, scheduleNumberFormat } from './schedules.presentation';
-import type { SchedulesQuery } from './schedules.types';
+import { isInspectionType, isScheduleStatus, scheduleNumberFormat } from './schedules.presentation';
+import { SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE, type SchedulesQuery } from './schedules.types';
 import { useSchedules } from './useSchedules';
+import { ScheduleCalendar } from './ScheduleCalendar';
+import { isCalendarAnchor, scheduleToday } from './scheduleDates';
 import './schedules.css';
 
 function positive(value: string | null, fallback: number, maximum = Number.MAX_SAFE_INTEGER) {
@@ -16,18 +18,23 @@ function positive(value: string | null, fallback: number, maximum = Number.MAX_S
 }
 function readFilters(params: URLSearchParams) {
   const status = params.get('status') ?? '', fromDate = params.get('fromDate') ?? '', toDate = params.get('toDate') ?? '';
-  const duplicate = ['status', 'fromDate', 'toDate', 'page', 'limit'].some((key) => params.getAll(key).length > 1);
+  const inspectionType = params.get('inspectionType') ?? '';
+  const duplicate = ['inspectionType', 'status', 'fromDate', 'toDate', 'page', 'limit'].some((key) => params.getAll(key).length > 1);
   const validStatus = !status || isScheduleStatus(status);
+  const validType = !inspectionType || isInspectionType(inspectionType);
   const validDates = (!fromDate || isScheduleDate(fromDate)) && (!toDate || isScheduleDate(toDate));
   const error = duplicate ? 'Bộ lọc trên đường dẫn bị lặp. Vui lòng đặt lại bộ lọc.'
     : !validStatus ? 'Trạng thái trên đường dẫn không hợp lệ. Vui lòng chọn lại.'
+    : !validType ? 'Loại kiểm tra trên đường dẫn không hợp lệ. Vui lòng chọn lại.'
+    : inspectionType && !SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE ? 'Bộ lọc loại kiểm tra chưa khả dụng trên Backend hiện tại. Vui lòng đặt lại bộ lọc.'
     : !validDates ? 'Ngày trên đường dẫn không hợp lệ. Vui lòng chọn lại hoặc đặt lại bộ lọc.'
     : !isScheduleRangeValid(fromDate, toDate) ? 'Từ ngày không được sau Đến ngày.' : null;
   const query: SchedulesQuery = {
     page: positive(params.get('page'), 1), limit: positive(params.get('limit'), 20, 100),
+    ...(isInspectionType(inspectionType) ? { inspectionType } : {}),
     ...(isScheduleStatus(status) ? { status } : {}), ...(fromDate ? { fromDate } : {}), ...(toDate ? { toDate } : {}),
   };
-  return { query, error, status, fromDate, toDate };
+  return { query, error, status, inspectionType, fromDate, toDate };
 }
 
 export function ScheduleManagementPage() {
@@ -36,16 +43,20 @@ export function ScheduleManagementPage() {
   const focusResults = useRef(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const rawView = searchParams.get('view');
+  const view = rawView === 'month' || rawView === 'week' ? rawView : 'list';
+  const rawAnchor = searchParams.get('date') ?? '';
+  const anchorDate = isCalendarAnchor(rawAnchor) ? rawAnchor : scheduleToday();
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
   const { query } = filters;
-  const { resource, retry, authorized } = useSchedules(query, !filters.error, location.key);
-  const result = !filters.error && authorized ? resource.data : null;
+  const { resource, retry, authorized } = useSchedules(query, !filters.error && view === 'list', location.key);
+  const result = !filters.error && authorized && view === 'list' ? resource.data : null;
   const targetPage = result ? Math.max(1, Math.min(result.meta.page, result.meta.totalPages)) : query.page ?? 1;
   const correctingPage = !!result && query.page !== targetPage;
   const data = correctingPage ? null : result;
   const loading = !filters.error && authorized && (correctingPage || resource.status === 'loading');
   const error = filters.error || !authorized ? null : resource.error;
-  const filtered = !!(filters.status || filters.fromDate || filters.toDate);
+  const filtered = !!(filters.status || filters.inspectionType || filters.fromDate || filters.toDate);
   const canReset = filtered || !!filters.error;
 
   useEffect(() => {
@@ -78,7 +89,7 @@ export function ScheduleManagementPage() {
     focusResults.current = false;
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
-      for (const key of ['status', 'fromDate', 'toDate'] as const) {
+      for (const key of ['status', 'inspectionType', 'fromDate', 'toDate'] as const) {
         const value = patch[key];
         if (value !== undefined) { if (value) next.set(key, value); else next.delete(key); }
       }
@@ -90,7 +101,7 @@ export function ScheduleManagementPage() {
     focusResults.current = false;
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
-      for (const key of ['status', 'fromDate', 'toDate', 'page']) next.delete(key);
+      for (const key of ['status', 'inspectionType', 'fromDate', 'toDate', 'page']) next.delete(key);
       // A reset also recovers duplicate/invalid pagination parameters from an edited URL.
       if (next.getAll('limit').length > 1) next.set('limit', String(query.limit));
       return next;
@@ -117,15 +128,23 @@ export function ScheduleManagementPage() {
         {data && <p className="schedules-total"><strong>{scheduleNumberFormat.format(data.meta.total)}</strong> lịch{filtered ? ' phù hợp' : ' trong phạm vi truy cập'}</p>}
       </header>
       <div className="schedules-panel">
-        <ScheduleFilters status={filters.status} fromDate={filters.fromDate} toDate={filters.toDate}
+        <div className="schedules-view-switcher" role="group" aria-label="Chế độ hiển thị lịch kiểm tra">
+          {(['list', 'month', 'week'] as const).map((value) => <button type="button" className="schedules-button" key={value} aria-pressed={view === value} onClick={() => setSearchParams((previous) => {
+            const next = new URLSearchParams(previous); if (value === 'list') next.delete('view'); else next.set('view', value); return next;
+          })}>{value === 'list' ? 'Danh sách' : value === 'month' ? 'Lịch tháng' : 'Lịch tuần'}</button>)}
+        </div>
+        <ScheduleFilters inspectionType={filters.inspectionType} status={filters.status} fromDate={filters.fromDate} toDate={filters.toDate}
           error={filters.error} canReset={canReset} onChange={changeFilters} onReset={resetFilters} />
-        <div ref={resultsRef} className="schedules-results" tabIndex={-1} aria-label="K?t qu? l?ch ki?m tra" role="group" aria-busy={loading}>
+        {view !== 'list' ? <ScheduleCalendar view={view} anchorDate={anchorDate} filters={query} filterError={filters.error} navigationKey={location.key} onNavigate={(day) => setSearchParams((previous) => {
+          const next = new URLSearchParams(previous); next.set('date', day); return next;
+        })} /> : <>
+        <div ref={resultsRef} className="schedules-results" tabIndex={-1} aria-label="Kết quả lịch kiểm tra" role="group" aria-busy={loading}>
           {!authorized ? <div className="schedules-state" role="alert"><AlertCircle size={24} aria-hidden="true" /><h2>Không thể truy cập lịch kiểm tra</h2><p>Vui lòng đăng nhập bằng tài khoản cán bộ có quyền truy cập.</p></div>
             : filters.error ? <div className="schedules-state"><CalendarDays size={24} aria-hidden="true" /><h2>Kiểm tra lại bộ lọc</h2><p>Điều chỉnh khoảng ngày hoặc đặt lại bộ lọc để tiếp tục xem lịch.</p></div>
             : error ? <div className="schedules-state schedules-error" role="alert"><AlertCircle size={24} aria-hidden="true" /><h2>Không thể tải lịch kiểm tra</h2><p>{error.message}</p>{retryable && <button className="schedules-button" type="button" onClick={() => { focusResults.current = true; retry(); }}><RefreshCw size={16} aria-hidden="true" />Thử lại</button>}</div>
             : loading ? <div className="schedules-state" role="status"><span className="schedules-loading-lines" aria-hidden="true"><span /><span /><span /></span><p>Đang tải lịch kiểm tra…</p></div>
             : data && data.data.length > 0 ? <ScheduleList schedules={data.data} />
-            : data ? <div className="schedules-state" role="status"><CalendarDays size={28} aria-hidden="true" /><h2>{filtered ? 'Không tìm thấy lịch phù hợp' : 'Chưa có lịch kiểm tra'}</h2><p>{filtered ? 'Thử thay đổi trạng thái hoặc khoảng ngày để tìm lịch kiểm tra.' : 'Lịch kiểm tra trong phạm vi được cấp quyền sẽ hiển thị tại đây.'}</p>{filtered && <button className="schedules-button" type="button" onClick={resetFilters}>Đặt lại bộ lọc</button>}</div> : null}
+            : data ? <div className="schedules-state" role="status"><CalendarDays size={28} aria-hidden="true" /><h2>{filtered ? 'Không tìm thấy lịch phù hợp' : 'Chưa có lịch kiểm tra'}</h2><p>{filtered ? 'Thử thay đổi trạng thái, loại kiểm tra hoặc khoảng ngày để tìm lịch kiểm tra.' : 'Lịch kiểm tra trong phạm vi được cấp quyền sẽ hiển thị tại đây.'}</p>{filtered && <button className="schedules-button" type="button" onClick={resetFilters}>Đặt lại bộ lọc</button>}</div> : null}
         </div>
         {data && <footer className="schedules-pagination">
           <p>Hiển thị <strong>{scheduleNumberFormat.format(rowStart)}–{scheduleNumberFormat.format(rowEnd)}</strong> / {scheduleNumberFormat.format(data.meta.total)} lịch</p>
@@ -146,6 +165,7 @@ export function ScheduleManagementPage() {
             </nav>
           </div>
         </footer>}
+        </>}
       </div>
     </section>
   );

@@ -1,17 +1,18 @@
 import { RotateCcw } from 'lucide-react';
 import { isScheduleRangeValid } from './scheduleDates';
-import { isScheduleStatus, scheduleStatusLabels } from './schedules.presentation';
-import { SCHEDULE_STATUSES, type ScheduleStatus } from './schedules.types';
+import { isInspectionType, isScheduleStatus, inspectionTypeLabels, scheduleStatusLabels } from './schedules.presentation';
+import { INSPECTION_TYPES, SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE, SCHEDULE_STATUSES, type ScheduleStatus } from './schedules.types';
 
-export interface ScheduleFilterValues { status: string; fromDate: string; toDate: string }
+export interface ScheduleFilterValues { status: string; inspectionType: string; fromDate: string; toDate: string }
 interface Props extends ScheduleFilterValues {
   error: string | null;
   canReset: boolean;
   onChange: (patch: Partial<ScheduleFilterValues>) => void;
   onReset: () => void;
 }
-export function ScheduleFilters({ status, fromDate, toDate, error, canReset, onChange, onReset }: Props) {
+export function ScheduleFilters({ status, inspectionType, fromDate, toDate, error, canReset, onChange, onReset }: Props) {
   function changeStatus(value: ScheduleStatus | '') { onChange({ status: value }); }
+  const invalidType = !!inspectionType && !isInspectionType(inspectionType);
   const invalidStatus = !!status && !isScheduleStatus(status);
   const invalidDates = !isScheduleRangeValid(fromDate || undefined, toDate || undefined);
   return (
@@ -40,8 +41,12 @@ export function ScheduleFilters({ status, fromDate, toDate, error, canReset, onC
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-type">Loại kiểm tra</label>
-          <select id="schedule-type" disabled aria-describedby="schedule-type-help">
-            <option>Chưa khả dụng</option>
+          <select id="schedule-type" value={inspectionType} disabled={!SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE}
+            aria-invalid={invalidType || undefined} aria-describedby={invalidType ? 'schedule-filter-error schedule-type-help' : 'schedule-type-help'}
+            onChange={(event) => { const value = event.target.value; if (value === '' || isInspectionType(value)) onChange({ inspectionType: value }); }}>
+            <option value="">Tất cả loại kiểm tra</option>
+            {invalidType && <option value={inspectionType}>Loại kiểm tra không hợp lệ</option>}
+            {INSPECTION_TYPES.map((value) => <option key={value} value={value}>{inspectionTypeLabels[value]}</option>)}
           </select>
         </div>
         <button type="button" className="schedules-button schedules-reset" onClick={onReset} disabled={!canReset}>
@@ -49,8 +54,10 @@ export function ScheduleFilters({ status, fromDate, toDate, error, canReset, onC
         </button>
       </div>
       <div className="schedules-filter-notes">
-        <p id="schedule-date-help">Ngày dự kiến hiển thị theo UTC, thống nhất với ngày dùng để lọc.</p>
-        <p id="schedule-type-help">Bộ lọc loại kiểm tra chưa khả dụng.</p>
+        <p id="schedule-date-help">Ngày lọc và ngày dự kiến tính theo UTC. Lịch mới dùng 08:30 giờ Việt Nam (01:30 UTC).</p>
+        <p id="schedule-type-help">{SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE
+          ? 'Lọc loại kiểm tra trên toàn bộ kết quả từ máy chủ.'
+          : 'Bộ lọc loại kiểm tra chưa khả dụng, đang chờ Backend hỗ trợ.'}</p>
       </div>
       {error && <p id="schedule-filter-error" className="schedules-filter-error" role="alert">{error}</p>}
     </div>

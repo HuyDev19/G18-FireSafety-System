@@ -1,4 +1,4 @@
-import { SCHEDULE_STATUSES, type InspectionType, type ScheduleStatus } from './schedules.types';
+import { INSPECTION_TYPES, SCHEDULE_STATUSES, type InspectionType, type ScheduleStatus } from './schedules.types';
 
 export const scheduleStatusLabels: Record<ScheduleStatus, string> = {
   PLANNED: 'Đã lập lịch', IN_PROGRESS: 'Đang kiểm tra', COMPLETED: 'Hoàn thành',
@@ -9,5 +9,8 @@ export const inspectionTypeLabels: Record<InspectionType, string> = {
 };
 export function isScheduleStatus(value: string): value is ScheduleStatus {
   return SCHEDULE_STATUSES.some((status) => status === value);
+}
+export function isInspectionType(value: string): value is InspectionType {
+  return INSPECTION_TYPES.some((type) => type === value);
 }
 export const scheduleNumberFormat = new Intl.NumberFormat('vi-VN');

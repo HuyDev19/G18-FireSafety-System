@@ -1,13 +1,13 @@
 import axios from 'axios';
 import { apiClient } from '../../services/apiClient';
-import { scheduleQueryDay, isScheduleTimestamp } from './scheduleDates';
-import { isScheduleStatus } from './schedules.presentation';
+import { scheduleQueryDay, serializeScheduleDateBoundary, isScheduleTimestamp } from './scheduleDates';
+import { isInspectionType, isScheduleStatus } from './schedules.presentation';
 import { INSPECTION_TYPES, type InspectionType, type Schedule, type SchedulesPage, type SchedulesQuery } from './schedules.types';
 
 export type SchedulesErrorCode = 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND'
-  | 'CONFLICT' | 'RATE_LIMITED' | 'SERVER_ERROR' | 'NETWORK_ERROR' | 'TIMEOUT' | 'MALFORMED_RESPONSE' | 'CANCELED' | 'UNKNOWN';
+  | 'CONFLICT' | 'RATE_LIMITED' | 'SERVER_ERROR' | 'NETWORK_ERROR' | 'TIMEOUT' | 'MALFORMED_RESPONSE' | 'INCOMPLETE_DATA' | 'CANCELED' | 'UNKNOWN';
 const messages: Record<SchedulesErrorCode, string> = {
-  BAD_REQUEST: 'Bộ lọc không hợp lệ. Vui lòng kiểm tra trạng thái và khoảng ngày.',
+  BAD_REQUEST: 'Bộ lọc không hợp lệ. Vui lòng kiểm tra trạng thái, loại kiểm tra và khoảng ngày.',
   UNAUTHORIZED: 'Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.',
   FORBIDDEN: 'Bạn không có quyền xem danh sách lịch kiểm tra này.',
   NOT_FOUND: 'Không tìm thấy danh sách lịch kiểm tra. Vui lòng thử lại sau.',
@@ -17,6 +17,7 @@ const messages: Record<SchedulesErrorCode, string> = {
   NETWORK_ERROR: 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng.',
   TIMEOUT: 'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại.',
   MALFORMED_RESPONSE: 'Dữ liệu lịch kiểm tra không hợp lệ. Vui lòng tải lại hoặc liên hệ quản trị viên.',
+  INCOMPLETE_DATA: 'Chưa thể xác minh dữ liệu lịch đầy đủ. Vui lòng thu hẹp khoảng ngày hoặc thử lại.',
   CANCELED: 'Yêu cầu đã được hủy.', UNKNOWN: 'Không thể tải lịch kiểm tra. Vui lòng thử lại.',
 };
 export class SchedulesApiError extends Error {
@@ -79,6 +80,7 @@ function parsePage(value: unknown, query: SchedulesQuery): SchedulesPage {
   const data = envelope.data.map(parseSchedule);
   if (data.length > meta.limit || data.length > meta.total || new Set(data.map((row) => row.id.toLowerCase())).size !== data.length) return malformed();
   if (meta.page > meta.totalPages && data.length > 0) return malformed();
+  if (query.inspectionType && data.some((row) => row.inspectionType !== query.inspectionType)) return malformed();
   return { data, meta };
 }
 function buildParams(query: SchedulesQuery): Record<string, string | number> {
@@ -92,9 +94,17 @@ function buildParams(query: SchedulesQuery): Record<string, string | number> {
     if (!isScheduleStatus(query.status)) return badQuery();
     params.status = query.status;
   }
+  if (query.inspectionType !== undefined) {
+    if (!isInspectionType(query.inspectionType)) return badQuery();
+    params.inspectionType = query.inspectionType;
+  }
   for (const key of ['fromDate', 'toDate'] as const) {
     const value = query[key];
-    if (value !== undefined) { if (!scheduleQueryDay(value)) return badQuery(); params[key] = value; }
+    if (value !== undefined) {
+      const boundary = serializeScheduleDateBoundary(value, key === 'fromDate' ? 'from' : 'to');
+      if (!boundary) return badQuery();
+      params[key] = boundary;
+    }
   }
   if (query.fromDate && query.toDate && (scheduleQueryDay(query.fromDate) ?? '') > (scheduleQueryDay(query.toDate) ?? '')) return badQuery();
   for (const key of ['facilityId', 'inspectorId'] as const) {

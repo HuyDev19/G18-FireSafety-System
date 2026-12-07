@@ -5,6 +5,9 @@ export const INSPECTION_TYPES = ['PERIODIC', 'SURPRISE', 'REINSPECTION'] as cons
 export type ScheduleStatus = typeof SCHEDULE_STATUSES[number];
 export type InspectionType = typeof INSPECTION_TYPES[number];
 
+// Leader confirmed 2026-12-07. Enable only after Role 4 merges BOTH query DTO and service filtering.
+export const SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE: boolean = false;
+
 export interface Schedule {
   id: string;
   facilityId: string;
@@ -23,6 +26,7 @@ export interface SchedulesQuery {
   page?: number;
   limit?: number;
   status?: ScheduleStatus;
+  inspectionType?: InspectionType;
   fromDate?: string;
   toDate?: string;
   facilityId?: string;
@@ -34,7 +38,12 @@ export interface SchedulesPage {
   meta: { page: number; limit: number; total: number; totalPages: number };
 }
 
-// Contract preparation only. No mutation request is implemented in S04.
+// Contract preparation only; no mutations in S05.1. Leader confirmed 2026-12-07:
+// S06: eligible inspector = INSPECTOR + isActive, no mandatory facility areaCode match.
+// PERIODIC working days/holidays/weekends are validated by Backend, not this UI.
+// S07: COMPLETED/CANCELLED are terminal; OVERDUE -> PLANNED needs a new valid
+// plannedDate and rescheduleNote. Never set COMPLETED directly. Navigation rights
+// do not imply PATCH rights; Inspection read-only integration remains out of scope.
 export interface CreateSchedulePayload {
   facilityId: string;
   inspectorId: string;
