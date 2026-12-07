@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AlertCircle, Check, Copy } from 'lucide-react';
 import type { FacilitiesErrorCode, FacilityRiskHistory } from './facilities.types';
 import type { FacilityRiskHistoryResource } from './useFacilityRiskHistory';
 
@@ -27,30 +28,97 @@ const timeFormat = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   timeZone: 'Asia/Ho_Chi_Minh',
 });
-function Time({ value }: { value: string }) {
-  return <time dateTime={value}>{timeFormat.format(new Date(value))}</time>;
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+const clockFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+function Time({ value, stacked = false }: { value: string; stacked?: boolean }) {
+  const time = new Date(value);
+  return <time dateTime={value} className={stacked ? 'facilities-risk-history-timestamp' : undefined}>
+    {stacked ? <><span>{dateFormat.format(time)}</span>{' '}<span>{clockFormat.format(time)}</span></> : timeFormat.format(time)}
+  </time>;
 }
+// Prisma stores these documented inspection outcomes as strings; unknown values stay visible.
+const inspectionResultLabels = new Map<string, string>([
+  ['PASSED', 'Đạt'], ['CONDITIONAL', 'Đạt có điều kiện'], ['FAILED', 'Không đạt'],
+]);
 function Delta({ before, after }: { before: number; after: number }) {
   const difference = after - before;
   const direction = difference > 0 ? 'increase' : difference < 0 ? 'decrease' : 'unchanged';
-  const label = difference > 0 ? '+' + difference + ' — Tăng ' + difference + ' điểm'
-    : difference < 0 ? '−' + Math.abs(difference) + ' — Giảm ' + Math.abs(difference) + ' điểm' : '0 — Không đổi';
-  return <span className={'facilities-risk-history-delta facilities-risk-history-' + direction}>{label}</span>;
+  const label = difference > 0 ? '+' + difference + ' điểm'
+    : difference < 0 ? '−' + Math.abs(difference) + ' điểm' : '0 điểm';
+  const description = difference > 0 ? 'Tăng ' + difference + ' điểm'
+    : difference < 0 ? 'Giảm ' + Math.abs(difference) + ' điểm' : 'Không thay đổi điểm';
+  return <span className={'facilities-risk-history-delta facilities-risk-history-' + direction}>
+    <span aria-hidden="true">{label}</span><span className="facilities-sr-only">{description}</span>
+  </span>;
+}
+type CopyFeedback = { text: string; kind: 'idle' | 'pending' | 'success' | 'error' };
+function CopyReference({ value }: { value: string }) {
+  const [feedback, setFeedback] = useState<CopyFeedback>({ text: '', kind: 'idle' });
+  const feedbackId = useId();
+  const tailStart = Math.max(0, value.length - 8);
+  const attempt = useRef(0);
+  const pending = useRef(false);
+  const copying = feedback.kind === 'pending';
+  useEffect(() => {
+    pending.current = false;
+    setFeedback(previous => previous.kind === 'idle' ? previous : { text: '', kind: 'idle' });
+    return () => { attempt.current += 1; };
+  }, [value]);
+  async function copy() {
+    if (pending.current) return;
+    pending.current = true;
+    const current = ++attempt.current;
+    setFeedback({ text: 'Đang sao chép mã PC03…', kind: 'pending' });
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(value);
+      if (current === attempt.current) setFeedback({ text: 'Đã sao chép mã PC03.', kind: 'success' });
+    } catch {
+      if (current === attempt.current) setFeedback({ text: 'Không thể sao chép. Vui lòng chọn mã và sao chép thủ công.', kind: 'error' });
+    } finally {
+      if (current === attempt.current) pending.current = false;
+    }
+  }
+  return <p className="facilities-risk-history-reference">
+    Mã liên kết PC03: <span className="facilities-risk-history-reference-code">
+      <span className="facilities-risk-history-reference-id">{value.slice(0, tailStart)}<span className="facilities-risk-history-reference-tail">{value.slice(tailStart)}
+      <button type="button" className="facilities-risk-history-copy" onClick={copy} aria-disabled={copying}
+        aria-label={'Sao chép mã liên kết PC03 ' + value} aria-describedby={feedbackId}
+        title={feedback.text || 'Sao chép mã PC03'} data-state={feedback.kind}>
+        {feedback.kind === 'success' ? <Check size={16} aria-hidden="true" />
+          : feedback.kind === 'error' ? <AlertCircle size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+      </button></span></span>
+    </span>
+    <span id={feedbackId} className="facilities-sr-only facilities-risk-history-copy-status" role="status" aria-atomic="true">{feedback.text}</span>
+  </p>;
+}
+function InspectionResult({ result }: { result: string }) {
+  const state = result === 'FAILED' ? 'failed' : result === 'PASSED' ? 'passed' : result === 'CONDITIONAL' ? 'conditional' : 'unknown';
+  return <span className={'facilities-risk-history-result facilities-risk-history-result-' + state}>{inspectionResultLabels.get(result) ?? result}</span>;
 }
 function HistoryRow({ entry }: { entry: FacilityRiskHistory }) {
-  return <tr>
-    <td className="facilities-risk-history-time"><Time value={entry.recordedAt} /></td>
-    <td>{eventLabels.get(entry.triggerEvent) ?? entry.triggerEvent}</td>
-    <td className="facilities-risk-history-score">{entry.scoreBefore}</td>
-    <td className="facilities-risk-history-score">{entry.scoreAfter}</td>
-    <td><Delta before={entry.scoreBefore} after={entry.scoreAfter} /></td>
-    <td className="facilities-risk-history-reason">
+  return <tr role="row">
+    <td role="cell" className="facilities-risk-history-time"><Time value={entry.recordedAt} stacked /></td>
+    <td role="cell" className="facilities-risk-history-event">{eventLabels.get(entry.triggerEvent) ?? entry.triggerEvent}</td>
+    <td role="cell" className="facilities-risk-history-change">
+      <div className="facilities-risk-history-change-content">
+      <div className="facilities-risk-history-score-pair">
+        <div className="facilities-risk-history-before"><span className="facilities-risk-history-score-label">Trước</span><span className="facilities-risk-history-score">{entry.scoreBefore}</span></div>
+        <span className="facilities-risk-history-arrow" aria-hidden="true">→</span>
+        <div className="facilities-risk-history-after"><span className="facilities-risk-history-score-label">Sau</span><strong className="facilities-risk-history-score">{entry.scoreAfter}</strong></div>
+      </div>
+      <Delta before={entry.scoreBefore} after={entry.scoreAfter} />
+      </div>
+    </td>
+    <td role="cell" className="facilities-risk-history-reason">
+      <span className="facilities-risk-history-mobile-label" aria-hidden="true">Lý do và căn cứ</span>
       <p>{entry.changeReason?.trim() ? entry.changeReason : 'Chưa có lý do được ghi nhận.'}</p>
-      {entry.inspectionId
-        ? <p className="facilities-risk-history-reference">Mã liên kết PC03: <span>{entry.inspectionId}</span></p>
+      {entry.inspectionId ? <CopyReference value={entry.inspectionId} />
         : <p className="facilities-risk-history-reference">Không có liên kết biên bản.</p>}
-      {entry.inspection?.result.trim() && <p className="facilities-risk-history-reference">Kết quả: {entry.inspection.result}</p>}
-      {entry.inspection?.approvedAt && <p className="facilities-risk-history-reference">Duyệt lúc: <Time value={entry.inspection.approvedAt} /></p>}
+      {(entry.inspection?.result.trim() || entry.inspection?.approvedAt) && <div className="facilities-risk-history-inspection-meta">
+        {entry.inspection?.result.trim() && <p className="facilities-risk-history-reference">Kết quả: <InspectionResult result={entry.inspection.result} /></p>}
+        {entry.inspection?.approvedAt && <p className="facilities-risk-history-reference">Duyệt lúc: <Time value={entry.inspection.approvedAt} /></p>}
+      </div>}
     </td>
   </tr>;
 }
@@ -61,6 +129,28 @@ export function FacilityRiskHistoryPanel({ history, onRetry }: {
   const id = useId();
   const headingId = 'risk-history-heading-' + id;
   const hintId = 'risk-history-hint-' + id;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScroll, setCanScroll] = useState(false);
+  const hasRows = history.status === 'success' && history.data.length > 0;
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || !hasRows) return;
+    function measure() {
+      if (!scroll) return;
+      const next = scroll.scrollWidth > scroll.clientWidth + 1;
+      setCanScroll(previous => previous === next ? previous : next);
+    }
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroll);
+    const table = scroll.querySelector('table');
+    if (table) observer.observe(table);
+    return () => observer.disconnect();
+  }, [hasRows]);
   const busy = history.status === 'loading';
   const canRetry = history.status === 'error'
     && !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'].includes(history.error.code);
@@ -82,13 +172,13 @@ export function FacilityRiskHistoryPanel({ history, onRetry }: {
         <button type="button" className="facilities-button" onClick={onRetry}>Tải lại lịch sử</button>
       </div>}
       {history.status === 'success' && (history.data.length ? <>
-        <p id={hintId} className="facilities-risk-history-hint">Theo thứ tự thời gian từ cũ đến mới · Giờ Việt Nam. Cuộn ngang để xem đầy đủ nếu cần.</p>
-        <div className="facilities-table-scroll facilities-risk-history-scroll" role="region" tabIndex={0}
+        <p id={hintId} className="facilities-risk-history-hint">Theo thứ tự thời gian từ cũ đến mới · Giờ Việt Nam.{canScroll && <span> Cuộn ngang để xem đầy đủ.</span>}</p>
+        <div ref={scrollRef} className="facilities-table-scroll facilities-risk-history-scroll" role="region" tabIndex={canScroll ? 0 : -1}
           aria-labelledby={headingId} aria-describedby={hintId}>
-          <table className="facilities-risk-history-table">
+          <table className="facilities-risk-history-table" role="table">
             <caption className="facilities-sr-only">Các lần biến động điểm rủi ro, lý do và mã liên kết biên bản PC03</caption>
-            <thead><tr>{['Thời điểm', 'Sự kiện', 'Điểm trước', 'Điểm sau', 'Biến động', 'Lý do và căn cứ'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
-            <tbody>{history.data.map((entry) => <HistoryRow key={entry.id} entry={entry} />)}</tbody>
+            <thead role="rowgroup"><tr role="row">{['Thời điểm', 'Sự kiện', 'Thay đổi điểm', 'Lý do và căn cứ'].map((label) => <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
+            <tbody role="rowgroup">{history.data.map((entry) => <HistoryRow key={entry.id} entry={entry} />)}</tbody>
           </table>
         </div>
       </> : <p className="facilities-risk-history-empty">Chưa có lịch sử biến động điểm rủi ro.</p>)}

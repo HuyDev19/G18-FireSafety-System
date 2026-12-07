@@ -278,3 +278,55 @@
   .facilities-detail-page .facilities-detail-columns { padding: 16px; }
   .facilities-detail-page .facilities-detail-fields > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+
+/* Risk History: related scores stay together in the same desktop/mobile record. */
+.facilities-risk-history { container: risk-history / inline-size; }
+.facilities-risk-history h3 { font-weight: 600; }
+.facilities-risk-history .facilities-risk-history-table { min-width: 880px; }
+.facilities-risk-history .facilities-risk-history-table th { padding-block: 12px; color: #334155; line-height: 20px; }
+.facilities-risk-history .facilities-risk-history-table td { padding-block: 12px; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(1) { width: 128px; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(2) { width: 23%; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(3) { width: 192px; white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(4) { width: auto; }
+.facilities-risk-history .facilities-risk-history-timestamp > span { display: block; white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-timestamp > span:first-child { font-weight: 600; }
+.facilities-risk-history .facilities-risk-history-timestamp > span:last-child { color: #475569; font-size: 13px; }
+.facilities-risk-history .facilities-risk-history-change-content { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 12px; }
+.facilities-risk-history .facilities-risk-history-score-pair { display: flex; align-items: end; gap: 12px; }
+.facilities-risk-history .facilities-risk-history-score-label { display: block; margin-bottom: 4px; color: #475569; font-size: 13px; line-height: 20px; font-weight: 400; }
+.facilities-risk-history .facilities-risk-history-score { font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.facilities-risk-history .facilities-risk-history-before { color: #475569; font-weight: 500; }
+.facilities-risk-history .facilities-risk-history-after strong { color: #0f172a; font-weight: 700; }
+.facilities-risk-history .facilities-risk-history-arrow { color: #64748b; line-height: 24px; }
+.facilities-risk-history .facilities-risk-history-delta { display: inline-block; white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-reference { margin-top: 4px; color: #475569; font-size: 13px; line-height: 22px; }
+.facilities-risk-history .facilities-risk-history-reference-code,
+.facilities-risk-history .facilities-risk-history-reference-id { overflow-wrap: anywhere; }
+.facilities-risk-history .facilities-risk-history-reference-tail { white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-copy { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; margin-inline-start: 2px; border: 0; border-radius: 6px; color: #0d3b6e; background: transparent; vertical-align: middle; }
+.facilities-risk-history .facilities-risk-history-copy:hover:not([aria-disabled="true"]) { background: #f1f5f9; }
+.facilities-risk-history .facilities-risk-history-copy[aria-disabled="true"] { cursor: wait; }
+.facilities-risk-history .facilities-risk-history-copy[data-state="success"] { color: #047857; }
+.facilities-risk-history .facilities-risk-history-copy[data-state="error"] { color: #b91c1c; }
+.facilities-risk-history .facilities-risk-history-copy:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.facilities-risk-history .facilities-risk-history-inspection-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 4px; }
+.facilities-risk-history .facilities-risk-history-inspection-meta .facilities-risk-history-reference { margin: 0; }
+.facilities-risk-history .facilities-risk-history-result { display: inline-block; max-width: 100%; padding: 1px 6px; border-radius: 4px; font-weight: 600; overflow-wrap: anywhere; }
+.facilities-risk-history .facilities-risk-history-result-failed { color: #991b1b; background: #fef2f2; }
+.facilities-risk-history .facilities-risk-history-result-passed { color: #065f46; background: #ecfdf5; }
+.facilities-risk-history .facilities-risk-history-result-conditional { color: #92400e; background: #fffbeb; }
+.facilities-risk-history .facilities-risk-history-result-unknown { color: #334155; background: #f1f5f9; }
+.facilities-risk-history .facilities-risk-history-mobile-label { display: none; }
+@container risk-history (max-width: 839px) {
+  .facilities-risk-history .facilities-risk-history-table { display: block; min-width: 0; }
+  .facilities-risk-history .facilities-risk-history-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .facilities-risk-history .facilities-risk-history-table tbody { display: block; }
+  .facilities-risk-history .facilities-risk-history-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 16px; border-top: 1px solid #e2e8f0; }
+  .facilities-risk-history .facilities-risk-history-table tbody tr:hover { background: transparent; }
+  .facilities-risk-history .facilities-risk-history-table td { min-width: 0; padding: 0; border: 0; text-align: left; }
+  .facilities-risk-history .facilities-risk-history-timestamp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .facilities-risk-history .facilities-risk-history-event { color: #0f172a; font-weight: 600; }
+  .facilities-risk-history .facilities-risk-history-mobile-label { display: block; margin-bottom: 4px; color: #475569; font-size: 13px; line-height: 20px; font-weight: 400; }
+  .facilities-risk-history .facilities-risk-history-inspection-meta { flex-direction: column; gap: 4px; }
+}
