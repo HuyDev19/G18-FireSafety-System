@@ -1,0 +1,29 @@
+import type { Schedule } from './schedules.types';
+
+export type ScheduleAction = 'reschedule' | 'cancel' | 'start';
+export interface ScheduleActor { id: string; role: string }
+const active = new Set(['PLANNED', 'IN_PROGRESS', 'OVERDUE']);
+
+// Navigation and status mutation are separate permissions. Backend remains authoritative.
+export function canUpdateSchedule(schedule: Schedule, action: ScheduleAction, actor: ScheduleActor | null): boolean {
+  if (!actor || !active.has(schedule.status)) return false;
+  if (actor.role === 'ADMIN' || actor.role === 'LEADER') {
+    return action === 'reschedule' || action === 'cancel'
+      || (action === 'start' && (schedule.status === 'PLANNED' || schedule.status === 'OVERDUE'));
+  }
+  return actor.role === 'INSPECTOR' && actor.id === schedule.inspectorId
+    && action === 'start' && schedule.status === 'PLANNED';
+}
+
+export function scheduleInspectionAccess(schedule: Schedule, actor: ScheduleActor | null) {
+  if (!actor) return null;
+  if ((actor.role === 'ADMIN' || (actor.role === 'INSPECTOR' && actor.id === schedule.inspectorId)) && active.has(schedule.status)) {
+    return { label: 'Thực hiện kiểm tra', enabled: true, explanation: actor.role === 'INSPECTOR' && schedule.status === 'OVERDUE'
+      ? 'Mở biểu mẫu kiểm tra; Backend hiện chưa hỗ trợ cán bộ chuyển lịch quá hạn sang đang kiểm tra.' : '' };
+  }
+  if ((actor.role === 'LEADER' && ['IN_PROGRESS', 'COMPLETED'].includes(schedule.status))
+    || (actor.role === 'ADMIN' && schedule.status === 'COMPLETED')) {
+    return { label: 'Xem biên bản', enabled: false, explanation: 'Chưa khả dụng: trang biên bản hiện chưa có chế độ chỉ đọc được bảo vệ.' };
+  }
+  return null;
+}

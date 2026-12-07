@@ -1,3 +1,4 @@
+import { ScheduleActions } from './ScheduleActions';
 import { Link } from 'react-router-dom';
 import { formatScheduleDay, scheduleQueryDay } from './scheduleDates';
 import { inspectionTypeLabels, scheduleStatusLabels } from './schedules.presentation';
@@ -21,6 +22,7 @@ export function ScheduleAgenda({ days, schedules, selected, today, onSelect }: P
         <p className="schedules-agenda-meta">{inspectionTypeLabels[row.inspectionType]} · Cán bộ: {row.inspector.fullName}</p>
         <span className={`schedules-badge schedules-status-${row.status.toLowerCase()}`}><span aria-hidden="true" />{scheduleStatusLabels[row.status]}</span>
         {row.rescheduleNote?.trim() && <p className="schedules-note">Lý do dời / hủy: {row.rescheduleNote}</p>}
+        <ScheduleActions schedule={row} />
       </li>)}</ul> : <p className="schedules-day-empty">Không có lịch trong ngày này theo bộ lọc hiện tại.</p>}
     </section>)}
   </div>;

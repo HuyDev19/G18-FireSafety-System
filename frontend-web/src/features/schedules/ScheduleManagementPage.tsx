@@ -12,6 +12,11 @@ import { ScheduleCalendar } from './ScheduleCalendar';
 import { isCalendarAnchor, scheduleToday, getScheduleDays, scheduleQueryDay, formatScheduleDate } from './scheduleDates';
 import { CreateScheduleModal, canCreateSchedule, type ScheduleCreationSession } from './CreateScheduleModal';
 import type { CreatedSchedule } from './schedules.types';
+import { ScheduleActionsContext } from './ScheduleActions';
+import { UpdateScheduleModal } from './UpdateScheduleModal';
+import { canUpdateSchedule, type ScheduleAction } from './schedulePermissions';
+import type { Schedule } from './schedules.types';
+import { hasAuthenticatedSession } from '../auth/authRouting';
 import './schedules.css';
 
 function positive(value: string | null, fallback: number, maximum = Number.MAX_SAFE_INTEGER) {
@@ -43,15 +48,17 @@ export function ScheduleManagementPage() {
   const user = useAuthStore((state) => state.user);
   const token = useAuthStore((state) => state.token), mfa = useAuthStore((state) => state.isMfaAuthenticated);
   const [creation, setCreation] = useState<ScheduleCreationSession | null>(null);
+  const [update, setUpdate] = useState<{ schedule: Schedule; action: ScheduleAction; session: ScheduleCreationSession; navigationKey: string } | null>(null);
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState<{ user: typeof user; token: typeof token; mfa: boolean; text: string } | null>(null);
   const canCreate = canCreateSchedule({ user, token, isMfaAuthenticated: mfa });
   const creationCurrent = creation && creation.user === user && creation.token === token && creation.isMfaAuthenticated === mfa && canCreate;
-  useEffect(() => { setCreation(null); setNotice(null); }, [user, token, mfa]);
+  useEffect(() => { setCreation(null); setUpdate(null); setNotice(null); }, [user, token, mfa]);
   const resultsRef = useRef<HTMLDivElement>(null);
   const focusResults = useRef(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  useEffect(() => { setUpdate(null); }, [location.key]);
   const rawView = searchParams.get('view');
   const view = rawView === 'month' || rawView === 'week' ? rawView : 'list';
   const rawAnchor = searchParams.get('date') ?? '';
@@ -140,22 +147,45 @@ export function ScheduleManagementPage() {
       setNotice({ user, token, mfa, text: 'Chưa xác nhận kết quả tạo lịch. Đang tải lại danh sách; hãy kiểm tra trước khi thử tạo lại.' });
     }
   }
+  function openUpdate(schedule: Schedule, action: ScheduleAction) {
+    const current = useAuthStore.getState();
+    if (!hasAuthenticatedSession(current) || !canUpdateSchedule(schedule, action, current.user)) return;
+    setCreation(null);
+    setUpdate({ schedule, action, session: { user: current.user, token: current.token, isMfaAuthenticated: current.isMfaAuthenticated }, navigationKey: location.key });
+  }
+  function updated(schedule: Schedule, action: ScheduleAction) {
+    setUpdate(null); setRevision((value) => value + 1);
+    setNotice({ user, token, mfa, text: action === 'cancel' ? 'Đã hủy lịch. Đang tải lại theo bộ lọc hiện tại.'
+      : action === 'start' ? 'Đã chuyển lịch sang Đang kiểm tra. Đang tải lại dữ liệu.'
+      : `Đã dời lịch sang ngày ${formatScheduleDate(schedule.plannedDate)}. Đang tải lại theo bộ lọc hiện tại.` });
+  }
+  function closeUpdate(refresh: boolean) {
+    setUpdate(null);
+    if (refresh) {
+      setRevision((value) => value + 1);
+      setNotice({ user, token, mfa, text: 'Cần kiểm tra lại lịch trước khi gửi yêu cầu khác. Đang tải lại dữ liệu.' });
+    }
+  }
+  const updateCurrent = update && update.navigationKey === location.key && update.session.user === user && update.session.token === token
+    && update.session.isMfaAuthenticated === mfa && hasAuthenticatedSession({ user, token, isMfaAuthenticated: mfa }) && canUpdateSchedule(update.schedule, update.action, user);
   const rowStart = data?.data.length ? (data.meta.page - 1) * data.meta.limit + 1 : 0;
   const rowEnd = data?.data.length ? rowStart + data.data.length - 1 : 0;
   const retryable = error && !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN'].includes(error.code);
 
   return (
+    <ScheduleActionsContext.Provider value={{ actor: authorized ? user : null, onAction: openUpdate }}>
     <section className="schedules-page" aria-labelledby="schedules-title">
       <header className="schedules-page-heading">
-        <div><h1 id="schedules-title">Quản lý lịch kiểm tra</h1>
+        <div><h1 id="schedules-title" tabIndex={-1}>Quản lý lịch kiểm tra</h1>
           <p>{user?.role === 'INSPECTOR' ? 'Theo dõi lịch được phân công và tiến độ kiểm tra tại các cơ sở.' : 'Theo dõi kế hoạch và tiến độ kiểm tra PCCC trong phạm vi quản lý.'}</p>
         </div>
-        <div className="schedules-heading-actions">{canCreate && <button type="button" className="schedules-button schedules-primary" onClick={() => { const current = useAuthStore.getState(); if (canCreateSchedule(current)) setCreation({ user: current.user, token: current.token, isMfaAuthenticated: current.isMfaAuthenticated }); }}><Plus size={18} aria-hidden="true" />Tạo lịch kiểm tra</button>}
+        <div className="schedules-heading-actions">{canCreate && <button type="button" className="schedules-button schedules-primary" onClick={() => { const current = useAuthStore.getState(); if (canCreateSchedule(current)) { setUpdate(null); setCreation({ user: current.user, token: current.token, isMfaAuthenticated: current.isMfaAuthenticated }); } }}><Plus size={18} aria-hidden="true" />Tạo lịch kiểm tra</button>}
         {data && <p className="schedules-total"><strong>{scheduleNumberFormat.format(data.meta.total)}</strong> lịch{filtered ? ' phù hợp' : ' trong phạm vi truy cập'}</p>}
         </div>
       </header>
       {notice && notice.user === user && notice.token === token && notice.mfa === mfa && <p className="schedules-notice" role="status">{notice.text}</p>}
       {creationCurrent && <CreateScheduleModal session={creation} onClose={closeCreation} onCreated={created} />}
+      {updateCurrent && <UpdateScheduleModal schedule={update.schedule} action={update.action} session={update.session} onClose={closeUpdate} onUpdated={updated} />}
       <div className="schedules-panel">
         <div className="schedules-view-switcher" role="group" aria-label="Chế độ hiển thị lịch kiểm tra">
           {(['list', 'month', 'week'] as const).map((value) => <button type="button" className="schedules-button" key={value} aria-pressed={view === value} onClick={() => setSearchParams((previous) => {
@@ -197,5 +227,6 @@ export function ScheduleManagementPage() {
         </>}
       </div>
     </section>
+    </ScheduleActionsContext.Provider>
   );
 }
