@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, RefreshCw, Plus } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { isScheduleDate, isScheduleRangeValid } from './scheduleDates';
@@ -9,7 +9,9 @@ import { isInspectionType, isScheduleStatus, scheduleNumberFormat } from './sche
 import { SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE, type SchedulesQuery } from './schedules.types';
 import { useSchedules } from './useSchedules';
 import { ScheduleCalendar } from './ScheduleCalendar';
-import { isCalendarAnchor, scheduleToday } from './scheduleDates';
+import { isCalendarAnchor, scheduleToday, getScheduleDays, scheduleQueryDay, formatScheduleDate } from './scheduleDates';
+import { CreateScheduleModal, canCreateSchedule, type ScheduleCreationSession } from './CreateScheduleModal';
+import type { CreatedSchedule } from './schedules.types';
 import './schedules.css';
 
 function positive(value: string | null, fallback: number, maximum = Number.MAX_SAFE_INTEGER) {
@@ -39,6 +41,13 @@ function readFilters(params: URLSearchParams) {
 
 export function ScheduleManagementPage() {
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token), mfa = useAuthStore((state) => state.isMfaAuthenticated);
+  const [creation, setCreation] = useState<ScheduleCreationSession | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState<{ user: typeof user; token: typeof token; mfa: boolean; text: string } | null>(null);
+  const canCreate = canCreateSchedule({ user, token, isMfaAuthenticated: mfa });
+  const creationCurrent = creation && creation.user === user && creation.token === token && creation.isMfaAuthenticated === mfa && canCreate;
+  useEffect(() => { setCreation(null); setNotice(null); }, [user, token, mfa]);
   const resultsRef = useRef<HTMLDivElement>(null);
   const focusResults = useRef(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -49,7 +58,7 @@ export function ScheduleManagementPage() {
   const anchorDate = isCalendarAnchor(rawAnchor) ? rawAnchor : scheduleToday();
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
   const { query } = filters;
-  const { resource, retry, authorized } = useSchedules(query, !filters.error && view === 'list', location.key);
+  const { resource, retry, authorized } = useSchedules(query, !filters.error && view === 'list', `${location.key}:${revision}`);
   const result = !filters.error && authorized && view === 'list' ? resource.data : null;
   const targetPage = result ? Math.max(1, Math.min(result.meta.page, result.meta.totalPages)) : query.page ?? 1;
   const correctingPage = !!result && query.page !== targetPage;
@@ -115,6 +124,22 @@ export function ScheduleManagementPage() {
       return next;
     });
   }
+  function created(schedule: CreatedSchedule) {
+    setCreation(null); setRevision((value) => value + 1);
+    const day = scheduleQueryDay(schedule.plannedDate) ?? '';
+    const outside = !!filters.error || (query.status && query.status !== schedule.status) || (query.inspectionType && query.inspectionType !== schedule.inspectionType)
+      || (query.fromDate && day < query.fromDate) || (query.toDate && day > query.toDate)
+      || (view !== 'list' && !getScheduleDays(anchorDate, view).includes(day));
+    const text = `Đã tạo lịch kiểm tra ngày ${formatScheduleDate(schedule.plannedDate)}. ${outside ? 'Lịch mới nằm ngoài bộ lọc hoặc khoảng đang xem.' : 'Đang tải lại kết quả theo bộ lọc hiện tại.'} Máy chủ gợi ý chu kỳ ${schedule.recurrenceMonths} tháng, ngày tiếp theo ${formatScheduleDate(schedule.suggestedNextDate)}.`;
+    setNotice({ user, token, mfa, text });
+  }
+  function closeCreation(uncertain: boolean) {
+    setCreation(null);
+    if (uncertain) {
+      setRevision((value) => value + 1);
+      setNotice({ user, token, mfa, text: 'Chưa xác nhận kết quả tạo lịch. Đang tải lại danh sách; hãy kiểm tra trước khi thử tạo lại.' });
+    }
+  }
   const rowStart = data?.data.length ? (data.meta.page - 1) * data.meta.limit + 1 : 0;
   const rowEnd = data?.data.length ? rowStart + data.data.length - 1 : 0;
   const retryable = error && !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN'].includes(error.code);
@@ -125,8 +150,12 @@ export function ScheduleManagementPage() {
         <div><h1 id="schedules-title">Quản lý lịch kiểm tra</h1>
           <p>{user?.role === 'INSPECTOR' ? 'Theo dõi lịch được phân công và tiến độ kiểm tra tại các cơ sở.' : 'Theo dõi kế hoạch và tiến độ kiểm tra PCCC trong phạm vi quản lý.'}</p>
         </div>
+        <div className="schedules-heading-actions">{canCreate && <button type="button" className="schedules-button schedules-primary" onClick={() => { const current = useAuthStore.getState(); if (canCreateSchedule(current)) setCreation({ user: current.user, token: current.token, isMfaAuthenticated: current.isMfaAuthenticated }); }}><Plus size={18} aria-hidden="true" />Tạo lịch kiểm tra</button>}
         {data && <p className="schedules-total"><strong>{scheduleNumberFormat.format(data.meta.total)}</strong> lịch{filtered ? ' phù hợp' : ' trong phạm vi truy cập'}</p>}
+        </div>
       </header>
+      {notice && notice.user === user && notice.token === token && notice.mfa === mfa && <p className="schedules-notice" role="status">{notice.text}</p>}
+      {creationCurrent && <CreateScheduleModal session={creation} onClose={closeCreation} onCreated={created} />}
       <div className="schedules-panel">
         <div className="schedules-view-switcher" role="group" aria-label="Chế độ hiển thị lịch kiểm tra">
           {(['list', 'month', 'week'] as const).map((value) => <button type="button" className="schedules-button" key={value} aria-pressed={view === value} onClick={() => setSearchParams((previous) => {
@@ -135,7 +164,7 @@ export function ScheduleManagementPage() {
         </div>
         <ScheduleFilters inspectionType={filters.inspectionType} status={filters.status} fromDate={filters.fromDate} toDate={filters.toDate}
           error={filters.error} canReset={canReset} onChange={changeFilters} onReset={resetFilters} />
-        {view !== 'list' ? <ScheduleCalendar view={view} anchorDate={anchorDate} filters={query} filterError={filters.error} navigationKey={location.key} onNavigate={(day) => setSearchParams((previous) => {
+        {view !== 'list' ? <ScheduleCalendar view={view} anchorDate={anchorDate} filters={query} filterError={filters.error} navigationKey={`${location.key}:${revision}`} onNavigate={(day) => setSearchParams((previous) => {
           const next = new URLSearchParams(previous); next.set('date', day); return next;
         })} /> : <>
         <div ref={resultsRef} className="schedules-results" tabIndex={-1} aria-label="Kết quả lịch kiểm tra" role="group" aria-busy={loading}>

@@ -48,7 +48,7 @@ export interface CreateSchedulePayload {
   facilityId: string;
   inspectorId: string;
   plannedDate: string;
-  inspectionType?: InspectionType;
+  inspectionType: InspectionType;
 }
 export interface UpdateScheduleStatusPayload {
   status: ScheduleStatus;

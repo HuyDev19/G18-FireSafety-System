@@ -50,7 +50,7 @@ function inspectionType(value: unknown): InspectionType {
   for (const type of INSPECTION_TYPES) if (value === type) return type;
   return malformed();
 }
-function parseSchedule(value: unknown): Schedule {
+export function parseSchedule(value: unknown): Schedule {
   const row = object(value), facility = object(row.facility), inspector = object(row.inspector);
   const facilityId = id(row.facilityId), inspectorId = id(row.inspectorId);
   const nestedFacilityId = id(facility.id), nestedInspectorId = id(inspector.id);
@@ -113,7 +113,7 @@ function buildParams(query: SchedulesQuery): Record<string, string | number> {
   }
   return params;
 }
-function normalizeError(error: unknown): SchedulesApiError {
+export function normalizeSchedulesError(error: unknown): SchedulesApiError {
   if (error instanceof SchedulesApiError) return error;
   if (axios.isCancel(error) || (error instanceof Error && error.name === 'AbortError')) return new SchedulesApiError('CANCELED');
   if (axios.isAxiosError(error)) {
@@ -137,6 +137,6 @@ export async function getSchedules(query: SchedulesQuery = {}, signal?: AbortSig
     if (signal?.aborted) throw new SchedulesApiError('CANCELED');
     return parsePage(response, query);
   } catch (error: unknown) {
-    throw signal?.aborted ? new SchedulesApiError('CANCELED') : normalizeError(error);
+    throw signal?.aborted ? new SchedulesApiError('CANCELED') : normalizeSchedulesError(error);
   }
 }
