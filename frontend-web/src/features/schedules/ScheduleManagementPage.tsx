@@ -1,3 +1,152 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useAuthStore } from '../../stores/useAuthStore';
+import { isScheduleDate, isScheduleRangeValid } from './scheduleDates';
+import { ScheduleFilters, type ScheduleFilterValues } from './ScheduleFilters';
+import { ScheduleList } from './ScheduleList';
+import { isScheduleStatus, scheduleNumberFormat } from './schedules.presentation';
+import type { SchedulesQuery } from './schedules.types';
+import { useSchedules } from './useSchedules';
+import './schedules.css';
+
+function positive(value: string | null, fallback: number, maximum = Number.MAX_SAFE_INTEGER) {
+  const parsed = value && /^\d+$/.test(value) ? Number(value) : NaN;
+  return Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= maximum ? parsed : fallback;
+}
+function readFilters(params: URLSearchParams) {
+  const status = params.get('status') ?? '', fromDate = params.get('fromDate') ?? '', toDate = params.get('toDate') ?? '';
+  const duplicate = ['status', 'fromDate', 'toDate', 'page', 'limit'].some((key) => params.getAll(key).length > 1);
+  const validStatus = !status || isScheduleStatus(status);
+  const validDates = (!fromDate || isScheduleDate(fromDate)) && (!toDate || isScheduleDate(toDate));
+  const error = duplicate ? 'Bộ lọc trên đường dẫn bị lặp. Vui lòng đặt lại bộ lọc.'
+    : !validStatus ? 'Trạng thái trên đường dẫn không hợp lệ. Vui lòng chọn lại.'
+    : !validDates ? 'Ngày trên đường dẫn không hợp lệ. Vui lòng chọn lại hoặc đặt lại bộ lọc.'
+    : !isScheduleRangeValid(fromDate, toDate) ? 'Từ ngày không được sau Đến ngày.' : null;
+  const query: SchedulesQuery = {
+    page: positive(params.get('page'), 1), limit: positive(params.get('limit'), 20, 100),
+    ...(isScheduleStatus(status) ? { status } : {}), ...(fromDate ? { fromDate } : {}), ...(toDate ? { toDate } : {}),
+  };
+  return { query, error, status, fromDate, toDate };
+}
+
 export function ScheduleManagementPage() {
-  return <div>Quản lý lịch kiểm tra PCCC</div>;
+  const user = useAuthStore((state) => state.user);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const focusResults = useRef(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const filters = useMemo(() => readFilters(searchParams), [searchParams]);
+  const { query } = filters;
+  const { resource, retry, authorized } = useSchedules(query, !filters.error, location.key);
+  const result = !filters.error && authorized ? resource.data : null;
+  const targetPage = result ? Math.max(1, Math.min(result.meta.page, result.meta.totalPages)) : query.page ?? 1;
+  const correctingPage = !!result && query.page !== targetPage;
+  const data = correctingPage ? null : result;
+  const loading = !filters.error && authorized && (correctingPage || resource.status === 'loading');
+  const error = filters.error || !authorized ? null : resource.error;
+  const filtered = !!(filters.status || filters.fromDate || filters.toDate);
+  const canReset = filtered || !!filters.error;
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Quản lý lịch kiểm tra | QUẢN LÝ CƠ SỞ PCCC';
+    return () => { if (document.title === 'Quản lý lịch kiểm tra | QUẢN LÝ CƠ SỞ PCCC') document.title = previous; };
+  }, []);
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    let changed = false;
+    for (const [key, value] of [['page', correctingPage ? targetPage : query.page], ['limit', query.limit]] as const) {
+      if ((key === 'page' && correctingPage) || (next.has(key) && next.get(key) !== String(value))) {
+        if (key === 'page' && value === 1) next.delete(key); else next.set(key, String(value));
+        changed = true;
+      }
+    }
+    if (changed) setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, query.page, query.limit, correctingPage, targetPage]);
+
+  // Pagination/retry replace their initiating controls while loading. Restore focus to the new result.
+  useEffect(() => { focusResults.current = false; }, [user]);
+  useEffect(() => {
+    if (focusResults.current && !loading && (data || error)) {
+      focusResults.current = false;
+      resultsRef.current?.focus();
+    }
+  }, [loading, data, error]);
+
+  function changeFilters(patch: Partial<ScheduleFilterValues>) {
+    focusResults.current = false;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      for (const key of ['status', 'fromDate', 'toDate'] as const) {
+        const value = patch[key];
+        if (value !== undefined) { if (value) next.set(key, value); else next.delete(key); }
+      }
+      next.delete('page');
+      return next;
+    });
+  }
+  function resetFilters() {
+    focusResults.current = false;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      for (const key of ['status', 'fromDate', 'toDate', 'page']) next.delete(key);
+      // A reset also recovers duplicate/invalid pagination parameters from an edited URL.
+      if (next.getAll('limit').length > 1) next.set('limit', String(query.limit));
+      return next;
+    });
+  }
+  function changePage(page: number) {
+    focusResults.current = true;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (page > 1) next.set('page', String(page)); else next.delete('page');
+      return next;
+    });
+  }
+  const rowStart = data?.data.length ? (data.meta.page - 1) * data.meta.limit + 1 : 0;
+  const rowEnd = data?.data.length ? rowStart + data.data.length - 1 : 0;
+  const retryable = error && !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN'].includes(error.code);
+
+  return (
+    <section className="schedules-page" aria-labelledby="schedules-title">
+      <header className="schedules-page-heading">
+        <div><h1 id="schedules-title">Quản lý lịch kiểm tra</h1>
+          <p>{user?.role === 'INSPECTOR' ? 'Theo dõi lịch được phân công và tiến độ kiểm tra tại các cơ sở.' : 'Theo dõi kế hoạch và tiến độ kiểm tra PCCC trong phạm vi quản lý.'}</p>
+        </div>
+        {data && <p className="schedules-total"><strong>{scheduleNumberFormat.format(data.meta.total)}</strong> lịch{filtered ? ' phù hợp' : ' trong phạm vi truy cập'}</p>}
+      </header>
+      <div className="schedules-panel">
+        <ScheduleFilters status={filters.status} fromDate={filters.fromDate} toDate={filters.toDate}
+          error={filters.error} canReset={canReset} onChange={changeFilters} onReset={resetFilters} />
+        <div ref={resultsRef} className="schedules-results" tabIndex={-1} aria-label="K?t qu? l?ch ki?m tra" role="group" aria-busy={loading}>
+          {!authorized ? <div className="schedules-state" role="alert"><AlertCircle size={24} aria-hidden="true" /><h2>Không thể truy cập lịch kiểm tra</h2><p>Vui lòng đăng nhập bằng tài khoản cán bộ có quyền truy cập.</p></div>
+            : filters.error ? <div className="schedules-state"><CalendarDays size={24} aria-hidden="true" /><h2>Kiểm tra lại bộ lọc</h2><p>Điều chỉnh khoảng ngày hoặc đặt lại bộ lọc để tiếp tục xem lịch.</p></div>
+            : error ? <div className="schedules-state schedules-error" role="alert"><AlertCircle size={24} aria-hidden="true" /><h2>Không thể tải lịch kiểm tra</h2><p>{error.message}</p>{retryable && <button className="schedules-button" type="button" onClick={() => { focusResults.current = true; retry(); }}><RefreshCw size={16} aria-hidden="true" />Thử lại</button>}</div>
+            : loading ? <div className="schedules-state" role="status"><span className="schedules-loading-lines" aria-hidden="true"><span /><span /><span /></span><p>Đang tải lịch kiểm tra…</p></div>
+            : data && data.data.length > 0 ? <ScheduleList schedules={data.data} />
+            : data ? <div className="schedules-state" role="status"><CalendarDays size={28} aria-hidden="true" /><h2>{filtered ? 'Không tìm thấy lịch phù hợp' : 'Chưa có lịch kiểm tra'}</h2><p>{filtered ? 'Thử thay đổi trạng thái hoặc khoảng ngày để tìm lịch kiểm tra.' : 'Lịch kiểm tra trong phạm vi được cấp quyền sẽ hiển thị tại đây.'}</p>{filtered && <button className="schedules-button" type="button" onClick={resetFilters}>Đặt lại bộ lọc</button>}</div> : null}
+        </div>
+        {data && <footer className="schedules-pagination">
+          <p>Hiển thị <strong>{scheduleNumberFormat.format(rowStart)}–{scheduleNumberFormat.format(rowEnd)}</strong> / {scheduleNumberFormat.format(data.meta.total)} lịch</p>
+          <div className="schedules-pagination-controls">
+            <label htmlFor="schedule-limit">Số dòng</label>
+            <select id="schedule-limit" value={query.limit} onChange={(event) => {
+              const limit = Number(event.target.value);
+              focusResults.current = true;
+              setSearchParams((previous) => { const next = new URLSearchParams(previous); next.set('limit', String(limit)); next.delete('page'); return next; });
+            }}>
+              {![10, 20, 50, 100].includes(query.limit ?? 20) && <option value={query.limit}>{query.limit}</option>}
+              {[10, 20, 50, 100].map((limit) => <option key={limit} value={limit}>{limit}</option>)}
+            </select>
+            <nav aria-label="Phân trang lịch kiểm tra">
+              <button type="button" className="schedules-button schedules-page-button" aria-label="Trang trước" disabled={data.meta.page <= 1 || data.meta.totalPages === 0} onClick={() => changePage(data.meta.page - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+              <span className="schedules-page-position" aria-live="polite">{data.meta.totalPages ? `Trang ${scheduleNumberFormat.format(data.meta.page)} / ${scheduleNumberFormat.format(data.meta.totalPages)}` : 'Chưa có trang kết quả'}</span>
+              <button type="button" className="schedules-button schedules-page-button" aria-label="Trang sau" disabled={data.meta.page >= data.meta.totalPages} onClick={() => changePage(data.meta.page + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
+            </nav>
+          </div>
+        </footer>}
+      </div>
+    </section>
+  );
 }
