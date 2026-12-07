@@ -129,6 +129,7 @@ input[type='password']::-ms-clear {
 .user-management-page ~ [role="presentation"] [role="dialog"] form > * + * { margin-top: 16px; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .form-label { font-size: 14px; font-weight: 500; line-height: 20px; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .field-control { min-height: 44px; border-color: #cbd5e1; padding-block: 10px; line-height: 22px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] input.field-control:where(#current-password, #new-password, #confirm-password):not(:disabled):not([aria-invalid="true"]) { border-color: #8795a5; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .field-control::placeholder { color: #64748b; opacity: 1; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .field-control[aria-invalid="true"] { border-color: #b91c1c; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .caption-copy { font-size: 13px; line-height: 20px; }
