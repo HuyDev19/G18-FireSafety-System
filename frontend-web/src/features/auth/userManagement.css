@@ -66,3 +66,105 @@ input[type='password']::-ms-reveal,
 input[type='password']::-ms-clear {
   display: none;
 }
+/* P05: compact User Management; shared primitives above remain unchanged. */
+.user-management-page { container: users-page / inline-size; }
+.user-management-page .users-page-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 20px; }
+.user-management-page .users-page-heading > div:first-child { min-width: 0; flex: 1 1 320px; }
+.user-management-page .page-title { margin: 0; font-size: 24px; line-height: 32px; letter-spacing: -0.02em; }
+.user-management-page .page-description { margin-top: 6px; font-size: 14px; line-height: 22px; }
+.user-management-page .users-page-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
+.user-management-page :is(.button-primary, .button-secondary) { min-height: 44px; box-shadow: none; }
+.user-management-page .users-statistics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 20px; border: 1px solid #dbe3ef; border-radius: 12px; background: #fff; }
+.user-management-page .users-statistic { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 20px; }
+.user-management-page .users-statistic + .users-statistic { border-inline-start: 1px solid #e2e8f0; }
+.user-management-page .users-statistic-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 8px; }
+.user-management-page .users-statistic-label { margin: 0; color: #475569; font-size: 13px; line-height: 20px; }
+.user-management-page .users-statistic > div { display: flex; flex-direction: column; align-self: stretch; min-width: 0; }
+.user-management-page .users-statistic-value { margin: auto 0 0; padding-top: 2px; color: #0f172a; font-size: 24px; font-weight: 700; line-height: 30px; font-variant-numeric: tabular-nums; }
+.user-management-page .users-panel { min-width: 0; overflow: hidden; border: 1px solid #dbe3ef; border-radius: 12px; background: #fff; }
+.user-management-page .users-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px; border-bottom: 1px solid #e2e8f0; }
+.user-management-page .users-filter-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.user-management-page :is(.users-search-field, .users-filter-field) { min-width: 0; }
+.user-management-page .users-toolbar .form-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.user-management-page :is(.field-control, .filter-control) { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border-color: #cbd5e1; line-height: 22px; }
+.user-management-page .filter-control { padding-right: 28px; }
+.user-management-page .users-search-control { position: relative; }
+.user-management-page .users-search-control input { padding-left: 44px; }
+.user-management-page .users-search-focus { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 7px; color: #475569; }
+.user-management-page .users-search-focus:hover { color: #0d3b6e; background: #f1f5f9; }
+.user-management-page .users-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #94a3b8 #f1f5f9; }
+.user-management-page .users-table { width: 100%; min-width: 800px; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 14px; line-height: 22px; }
+.user-management-page .users-table--admin { min-width: 904px; }
+.user-management-page .users-column-role { width: 150px; }
+.user-management-page .users-column-contact { width: 150px; }
+.user-management-page .users-column-status { width: 146px; }
+.user-management-page .users-column-date { width: 112px; }
+.user-management-page .users-column-actions { width: 104px; }
+.user-management-page .users-table th { padding: 12px 16px; color: #475569; font-size: 12px; font-weight: 600; line-height: 20px; letter-spacing: normal; text-transform: none; }
+.user-management-page .users-table td { padding: 10px 16px; vertical-align: middle; overflow-wrap: anywhere; }
+.user-management-page .users-table td:nth-child(5) { white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
+.user-management-page .users-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.user-management-page .users-identity > div { min-width: 0; }
+.user-management-page .users-avatar { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: #f1f5f9; color: #475569; font-size: 13px; font-weight: 600; }
+.user-management-page .users-name { margin: 0; color: #0d3b6e; font-size: 14px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.user-management-page .users-email { margin: 2px 0 0; color: #475569; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.user-management-page .users-role-badge { display: inline-block; max-width: 100%; padding: 2px 6px; border-radius: 4px; background: #eff6ff; color: #0d3b6e; font-size: 12px; font-weight: 600; line-height: 20px; }
+.user-management-page .users-row-actions { display: flex; justify-content: flex-end; }
+.user-management-page .icon-button { width: 44px; height: 44px; flex-shrink: 0; }
+.user-management-page .users-table td:last-child:has(.users-row-actions) { padding-inline: 8px; }
+.user-management-page .users-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-top: 1px solid #e2e8f0; color: #475569; font-size: 13px; line-height: 20px; }
+.user-management-page .users-pagination nav button { min-width: 44px; height: 44px; }
+.user-management-page :is(button, input, select, [tabindex]):focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.user-management-page ::selection { background: #dbeafe; color: #0d3b6e; }
+
+/* Only dialogs rendered as siblings by UserManagementPage; no shared modal edits. */
+.user-management-page ~ [role="presentation"] { padding: 16px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] { max-height: calc(100dvh - 32px); border-radius: 12px; box-shadow: 0 16px 48px rgb(15 23 42 / 16%); }
+.user-management-page ~ [role="presentation"] [role="dialog"] > div:first-child { gap: 12px; padding: 20px 24px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] > div:first-child > div { min-width: 0; }
+.user-management-page ~ [role="presentation"] [role="dialog"] h2 { font-size: 18px; font-weight: 600; line-height: 26px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .body-copy { font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
+.user-management-page ~ [role="presentation"] [role="dialog"] [class~="text-slate-500"] { color: #475569; }
+.user-management-page ~ [role="presentation"] [role="dialog"] form { padding: 20px 24px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] form > * + * { margin-top: 16px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .form-label { font-size: 14px; font-weight: 500; line-height: 20px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .field-control { min-height: 44px; border-color: #cbd5e1; padding-block: 10px; line-height: 22px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] input.field-control:where(#current-password, #new-password, #confirm-password):not(:disabled):not([aria-invalid="true"]) { border-color: #8795a5; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .field-control::placeholder { color: #64748b; opacity: 1; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .field-control[aria-invalid="true"] { border-color: #b91c1c; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .caption-copy { font-size: 13px; line-height: 20px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] :is(.button-primary, .button-secondary) { min-height: 44px; box-shadow: none; }
+.user-management-page ~ [role="presentation"] [role="dialog"] button[aria-label] { border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; color: #475569; }
+.user-management-page ~ [role="presentation"] [role="dialog"] button[aria-pressed] { right: 0; background: transparent; }
+.user-management-page ~ [role="presentation"] [role="dialog"] input:has(+ button[aria-pressed]) { padding-right: 48px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] button[aria-label]:hover { color: #0d3b6e; background: #f8fafc; }
+/* Keep one clear focus indicator instead of a Tailwind ring plus outline. */
+.user-management-page ~ [role="presentation"] [role="dialog"] :is(button, input, [tabindex]):focus { box-shadow: none; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .form-label > .field-control { display: block; margin-top: 8px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] form > div.body-copy { padding: 8px 12px; border-radius: 8px; background: #f8fafc; color: #475569; }
+.user-management-page ~ [role="presentation"] [role="dialog"] :is(button, input, [tabindex]):focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] form > div:last-child { flex-wrap: wrap; gap: 8px; padding-top: 16px; }
+
+@container users-page (min-width: 880px) {
+  .user-management-page .users-toolbar { grid-template-columns: minmax(0, 1fr) minmax(340px, 0.85fr); align-items: end; gap: 16px; }
+}
+@container users-page (max-width: 559px) {
+  .user-management-page .users-statistic { align-items: flex-start; padding: 12px; }
+  .user-management-page .users-statistic-icon { display: none; }
+  .user-management-page .users-statistic-value { font-size: 22px; line-height: 28px; }
+  .user-management-page .users-toolbar { padding: 16px; }
+  .user-management-page .users-filter-fields { grid-template-columns: minmax(0, 1fr); }
+  .user-management-page .users-page-actions { width: 100%; }
+  .user-management-page .users-page-actions button { flex: 1 1 auto; }
+}
+@media (max-width: 479px) {
+  .user-management-page ~ [role="presentation"] { padding: 12px; }
+  .user-management-page ~ [role="presentation"] [role="dialog"] { max-height: calc(100dvh - 24px); }
+  .user-management-page ~ [role="presentation"] [role="dialog"] > div:first-child { padding: 16px; }
+  .user-management-page ~ [role="presentation"] [role="dialog"] form { padding: 16px; }
+  .user-management-page ~ [role="presentation"] [role="dialog"] form > div:last-child > button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .user-management-page .animate-spin,
+  .user-management-page ~ [role="presentation"] [role="dialog"] .animate-spin { animation: none; }
+}

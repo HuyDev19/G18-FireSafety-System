@@ -29,11 +29,11 @@ function date(value: string | null, withTime = false) {
   if (!value || !Number.isFinite(Date.parse(value))) return missing;
   return <time dateTime={value}>{(withTime ? timeFormat : dayFormat).format(new Date(value))}</time>;
 }
-function RiskBadge({ level }: { level: FacilityDetail['riskLevel'] }) {
-  return <span className={'facilities-badge facilities-risk-' + level.toLowerCase()}><span aria-hidden="true" />{riskLabels[level]}</span>;
+function RiskBadge({ level, descriptive = false }: { level: FacilityDetail['riskLevel']; descriptive?: boolean }) {
+  return <span className={'facilities-badge facilities-risk-' + level.toLowerCase()}><span aria-hidden="true" />{descriptive ? 'Rủi ro ' + riskLabels[level].toLocaleLowerCase('vi-VN') : riskLabels[level]}</span>;
 }
 function StatusBadge({ status }: { status: FacilityDetail['status'] }) {
-  return <span className={'facilities-badge facilities-status-' + status.toLowerCase()}>{statusLabels[status]}</span>;
+  return <span className={'facilities-badge facilities-status-' + status.toLowerCase()}>{status === 'ACTIVE' && <span className="facilities-status-dot" aria-hidden="true" />}{statusLabels[status]}</span>;
 }
 function InfoGroup({ title, fields, children }: {
   title: string; fields: [string, ReactNode][]; children?: ReactNode;
@@ -42,7 +42,7 @@ function InfoGroup({ title, fields, children }: {
   return <section className="facilities-detail-group" aria-labelledby={id}>
     <h3 id={id}>{title}</h3>
     <dl className="facilities-detail-fields">{fields.map(([label, value]) => (
-      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+      <div key={label}><dt>{label}</dt><dd className={value === missing ? 'facilities-detail-missing' : undefined}>{value}</dd></div>
     ))}</dl>
     {children}
   </section>;
@@ -78,16 +78,19 @@ function GeneralInformation({ facility: f }: { facility: FacilityDetail }) {
       ]} />
       <InfoGroup title="Chủ cơ sở" fields={[
         ['Tên liên hệ', text(f.ownerName)], ['Điện thoại', text(f.ownerPhone)], ['Email', text(f.ownerEmail)],
-        ['Tài khoản OWNER liên kết', f.ownerUser ? (f.ownerUser.isActive ? 'Đã liên kết · Hoạt động' : 'Đã liên kết · Đã khóa') : 'Chưa liên kết'],
-      ]}><p className="facilities-detail-note">Thông tin liên hệ của cơ sở được trình bày riêng với trạng thái tài khoản OWNER liên kết.</p></InfoGroup>
+        ['Tài khoản chủ cơ sở', f.ownerUser ? (f.ownerUser.isActive ? 'Đã liên kết · Hoạt động' : 'Đã liên kết · Đã khóa') : 'Chưa liên kết'],
+      ]}><p className="facilities-detail-note">Thông tin liên hệ của cơ sở được trình bày riêng với trạng thái tài khoản đăng nhập của chủ cơ sở.</p></InfoGroup>
       <InfoGroup title="Cán bộ phụ trách" fields={f.assignedInspector ? [
         ['Họ tên', text(f.assignedInspector.fullName)], ['Điện thoại', text(f.assignedInspector.phone)], ['Email', text(f.assignedInspector.email)],
       ] : [['Phân công', 'Chưa phân công']]} />
     </div>
     <div className="facilities-detail-column">
       <InfoGroup title="Đánh giá rủi ro" fields={[
-        ['Mức độ rủi ro', <RiskBadge level={f.riskLevel} />], ['Điểm rủi ro', number(f.riskScore) + ' / 100'],
-        ['Ghi đè thủ công', f.riskOverridden ? 'Có ghi đè thủ công' : 'Không ghi đè thủ công'],
+        ['Điểm rủi ro hiện tại', <div className="facilities-detail-current-risk">
+          <span className="facilities-detail-score"><strong>{number(f.riskScore)}</strong><span> / 100</span></span>
+          <span className="facilities-detail-risk-label"><span className="facilities-sr-only">Mức độ rủi ro: </span><RiskBadge level={f.riskLevel} descriptive /></span>
+        </div>],
+        ['Ghi đè thủ công', f.riskOverridden ? <strong className="facilities-detail-override">Có ghi đè thủ công</strong> : 'Không ghi đè thủ công'],
       ]}>
         <div className="facilities-detail-history">
           <h4>Đánh giá gần nhất</h4>
@@ -135,11 +138,13 @@ function DetailContent({ facility, navigationKey }: { facility: FacilityDetail; 
       <h1 id="facility-detail-title">{text(facility.name)}</h1>
       <div className="facilities-detail-meta">
         <span>Mã cơ sở: <strong>{text(facility.code)}</strong></span>
+        <span className="facilities-detail-statuses">
+          <span className="facilities-detail-risk-label"><span className="facilities-sr-only">Mức độ rủi ro: </span><RiskBadge level={facility.riskLevel} descriptive /></span>
+          <StatusBadge status={facility.status} />
+        </span>
         <span>{text(facility.facilityTypeName)}</span>
-        <StatusBadge status={facility.status} />
-        <span className="facilities-detail-risk-label">Rủi ro <RiskBadge level={facility.riskLevel} /></span>
       </div>
-      <p>{[facility.address, facility.ward, facility.district, facility.province].filter((part) => part?.trim()).join(', ') || missing}</p>
+      <p>{text(facility.address)}</p>
     </header>
     <div className="facilities-panel facilities-detail-panel">
       <div className="facilities-detail-tabs" role="tablist" aria-label="Thông tin cơ sở">

@@ -27,17 +27,17 @@ function FacilityRow({ facility, returnTo }: { facility: FacilityListItem; retur
   return (
     <tr>
       <th scope="row" className="facilities-identity">
-        <span className="facilities-code">{display(facility.code)}</span>
         <Link to={detailPath} state={{ from: returnTo }} className="facilities-name">{display(facility.name)}</Link>
+        <span className="facilities-code">{display(facility.code)}</span>
       </th>
       <td>{display(facility.facilityTypeName)}</td>
       <td className="facilities-address">
         <span>{display(facility.address)}</span>
-        <span className="facilities-secondary">{[facility.ward, facility.district, facility.province].filter((part) => part?.trim()).join(', ') || 'Chưa cập nhật'}</span>
+        <span className="facilities-secondary"><span className="facilities-area-label">Địa bàn: </span>{[facility.ward, facility.district, facility.province].filter((part) => part?.trim()).join(', ') || 'Chưa cập nhật'}</span>
       </td>
-      <td>{display(facility.assignedInspector?.fullName)}</td>
+      <td className="facilities-inspector">{display(facility.assignedInspector?.fullName)}</td>
       <td><span className={`facilities-badge facilities-risk-${facility.riskLevel.toLowerCase()}`}><span aria-hidden="true" />{riskLabels[facility.riskLevel]}</span></td>
-      <td><span className={`facilities-badge facilities-status-${facility.status.toLowerCase()}`}>{statusLabels[facility.status]}</span></td>
+      <td><span className={`facilities-badge facilities-status-${facility.status.toLowerCase()}`}>{facility.status === 'ACTIVE' && <span className="facilities-status-dot" aria-hidden="true" />}{statusLabels[facility.status]}</span></td>
       <td className="facilities-date">{facility.nextInspectionDue ? <time dateTime={facility.nextInspectionDue}>{inspectionDate(facility.nextInspectionDue)}</time> : 'Chưa cập nhật'}</td>
       <td><Link className="facilities-detail-link" to={detailPath} state={{ from: returnTo }} aria-label={`Xem chi tiết ${facility.name}`}>
         Xem chi tiết <ArrowRight size={15} aria-hidden="true" />
@@ -141,11 +141,10 @@ export function FacilityListPage() {
   const returnTo = `${location.pathname}${location.search}`;
 
   return (
-    <section className="facilities-page" aria-labelledby="facilities-title">
+    <section className="facilities-page facilities-list-page" aria-labelledby="facilities-title">
       <header className="facilities-page-heading">
         <h1 id="facilities-title">{user?.role === 'OWNER' ? 'Cơ sở của tôi' : 'Quản lý cơ sở PCCC'}</h1>
-        <p>Theo dõi hồ sơ, mức độ rủi ro và thời hạn kiểm tra của các cơ sở được quản lý.</p>
-        <p className="facilities-scope" aria-live="polite">{data ? <><strong>{numberFormat.format(data.meta.total)}</strong> cơ sở phù hợp trong phạm vi được cấp quyền.</> : 'Danh sách và số liệu được giới hạn theo phạm vi truy cập của bạn.'}</p>
+        <p>Tra cứu hồ sơ, rủi ro và thời hạn kiểm tra.</p>
       </header>
 
       <div className="facilities-panel">
@@ -154,43 +153,48 @@ export function FacilityListPage() {
             <label htmlFor="facilities-search">Tìm kiếm cơ sở</label>
             <div className="facilities-search-control">
               <Search size={18} aria-hidden="true" />
-              <input ref={searchInput} id="facilities-search" type="search" autoComplete="off" placeholder="Mã, tên, địa chỉ hoặc chủ cơ sở"
+              <input ref={searchInput} id="facilities-search" type="search" autoComplete="off" placeholder="Mã, tên, địa chỉ, chủ cơ sở"
                 value={inputs.search} onChange={(event) => setDraft({ ...inputs, search: event.target.value })} />
               {inputs.search && <button type="button" onClick={() => { changeFilters({ search: '' }); setDraft({ ...inputs, search: '' }); searchInput.current?.focus(); }} aria-label="Xóa từ khóa tìm kiếm"><X size={18} aria-hidden="true" /></button>}
             </div>
           </div>
-          <div className="facilities-filter-grid">
-            <div className="facilities-field">
-              <label htmlFor="facilities-district">Quận/huyện</label>
-              <input id="facilities-district" type="text" placeholder="Nhập tên quận/huyện" value={inputs.district}
-                aria-describedby="facilities-district-help" onChange={(event) => setDraft({ ...inputs, district: event.target.value })} />
-            </div>
-            <div className="facilities-field">
-              <label htmlFor="facilities-type">Loại hình cơ sở</label>
-              <select id="facilities-type" value={query.facilityTypeId ?? ''} disabled={types.status === 'loading'}
-                aria-describedby={types.error ? 'facilities-type-error' : undefined}
-                onChange={(event) => changeFilters({ facilityTypeId: event.target.value })}>
-                <option value="">{types.status === 'loading' ? 'Đang tải loại hình…' : 'Tất cả loại hình'}</option>
-                {unknownSelectedType && <option value={query.facilityTypeId}>Loại hình trong bộ lọc</option>}
-                {typeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-              </select>
-            </div>
-            <div className="facilities-field">
-              <label htmlFor="facilities-risk">Mức độ rủi ro</label>
-              <select id="facilities-risk" value={parsed.rawRisk} onChange={(event) => changeFilters({ riskLevel: event.target.value })}>
-                <option value="">Tất cả mức độ</option>
-                {!parsed.validRisk && <option value={parsed.rawRisk} disabled>Giá trị không hợp lệ</option>}
-                <option value="LOW">Thấp</option><option value="MEDIUM">Trung bình</option><option value="HIGH">Cao</option>
-              </select>
-            </div>
-            <button type="button" className="facilities-button facilities-reset" disabled={!canClear} onClick={clearFilters}><RotateCcw size={16} aria-hidden="true" />Xóa bộ lọc</button>
+          <div className="facilities-field facilities-district-field">
+            <label htmlFor="facilities-district">Quận/huyện</label>
+            <input id="facilities-district" type="text" placeholder="Nhập tên quận/huyện" value={inputs.district}
+              aria-describedby="facilities-district-help" onChange={(event) => setDraft({ ...inputs, district: event.target.value })} />
           </div>
+          <div className="facilities-field">
+            <label htmlFor="facilities-type">Loại hình cơ sở</label>
+            <select id="facilities-type" value={query.facilityTypeId ?? ''} disabled={types.status === 'loading'}
+              aria-describedby={types.error ? 'facilities-type-error' : undefined}
+              onChange={(event) => changeFilters({ facilityTypeId: event.target.value })}>
+              <option value="">{types.status === 'loading' ? 'Đang tải loại hình…' : 'Tất cả'}</option>
+              {unknownSelectedType && <option value={query.facilityTypeId}>Loại hình trong bộ lọc</option>}
+              {typeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+            </select>
+          </div>
+          <div className="facilities-field">
+            <label htmlFor="facilities-risk">Mức độ rủi ro</label>
+            <select id="facilities-risk" value={parsed.rawRisk} onChange={(event) => changeFilters({ riskLevel: event.target.value })}>
+              <option value="">Tất cả</option>
+              {!parsed.validRisk && <option value={parsed.rawRisk} disabled>Giá trị không hợp lệ</option>}
+              <option value="LOW">Thấp</option><option value="MEDIUM">Trung bình</option><option value="HIGH">Cao</option>
+            </select>
+          </div>
+          <button type="button" className="facilities-button facilities-reset" disabled={!canClear} onClick={clearFilters}><RotateCcw size={16} aria-hidden="true" />Xóa bộ lọc</button>
           <p id="facilities-district-help" className="facilities-filter-help">Quận/huyện được đối chiếu theo tên chính xác trong hồ sơ cơ sở.</p>
           {types.error && <div id="facilities-type-error" className="facilities-type-error" role="alert"><span>Không thể tải loại hình. {types.error.message}</span>
             {!['UNAUTHORIZED', 'FORBIDDEN'].includes(types.error.code) && <button type="button" className="facilities-text-button" onClick={retryTypes}>Tải lại loại hình</button>}
           </div>}
           {types.status === 'canceled' && <button type="button" className="facilities-text-button" onClick={retryTypes}>Tải lại loại hình</button>}
         </form>
+
+        <p className="facilities-scope facilities-list-summary" aria-live="polite" aria-atomic="true">
+          {data ? <>
+            <span className="facilities-list-total"><strong>{numberFormat.format(data.meta.total)}</strong> cơ sở</span>{' '}
+            <span><span aria-hidden="true">· </span>Phù hợp trong phạm vi được cấp quyền</span>
+          </> : 'Danh sách và số liệu được giới hạn theo phạm vi truy cập của bạn.'}
+        </p>
 
         <div className="facilities-results" aria-busy={isLoading}>
           {isLoading ? (
