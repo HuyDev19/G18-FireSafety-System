@@ -16,9 +16,16 @@ import { CreateScheduleDto } from './dto/create-schedule.dto';
 import { QuerySchedulesDto } from './dto/query-schedules.dto';
 import { UpdateScheduleStatusDto } from './dto/update-schedule-status.dto';
 import {
-  endOfUtcDay, getRecurrenceMonths, InspectionType,
-  isAtLeastWorkingDaysAhead, MIN_NOTICE_WORKING_DAYS, ScheduleStatus,
-  startOfUtcDay, suggestNextDate, validateStatusTransition,
+  endOfUtcDay,
+  getRecurrenceMonths,
+  InspectionType,
+  isAtLeastWorkingDaysAhead,
+  isWorkingDay,
+  MIN_NOTICE_WORKING_DAYS,
+  ScheduleStatus,
+  startOfUtcDay,
+  suggestNextDate,
+  validateStatusTransition,
 } from './schedule-rules';
 
 const SCHEDULE_INCLUDE = {
@@ -57,8 +64,22 @@ export class SchedulesService {
     if ((inspectionType === InspectionType.SURPRISE || inspectionType === InspectionType.REINSPECTION) && plannedDate < startOfUtcDay(now)) {
       throw new BadRequestException('Ngày dự kiến không được nằm trong quá khứ');
     }
-    if (inspectionType === InspectionType.PERIODIC && !isAtLeastWorkingDaysAhead(plannedDate, now, MIN_NOTICE_WORKING_DAYS)) {
-      throw new BadRequestException('Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc (NĐ 105/2025 Điều 14)');
+    if (
+      inspectionType === InspectionType.PERIODIC &&
+      !isWorkingDay(plannedDate)
+    ) {
+      throw new BadRequestException(
+        'Lịch kiểm tra định kỳ không được đặt vào cuối tuần hoặc ngày lễ',
+      );
+    }
+    if (
+      inspectionType === InspectionType.PERIODIC &&
+      !isAtLeastWorkingDaysAhead(plannedDate, now, MIN_NOTICE_WORKING_DAYS)
+    ) {
+      throw new BadRequestException(
+        'Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc ' +
+          '(NĐ 105/2025 Điều 14)',
+      );
     }
     const hasDuplicate = await this.lifecycleService.findDuplicate(dto.facilityId, plannedDate);
     if (hasDuplicate) throw new ConflictException('Cơ sở đã có lịch kiểm tra chưa hoàn thành trong cùng ngày dự kiến');
@@ -87,6 +108,7 @@ export class SchedulesService {
     }
     if (query.facilityId) where.facilityId = query.facilityId;
     if (query.status) where.status = query.status;
+    if (query.inspectionType) where.inspectionType = query.inspectionType;
     if (query.fromDate || query.toDate) {
       where.plannedDate = { ...(query.fromDate ? { gte: startOfUtcDay(new Date(query.fromDate)) } : {}), ...(query.toDate ? { lte: endOfUtcDay(new Date(query.toDate)) } : {}) };
     }
