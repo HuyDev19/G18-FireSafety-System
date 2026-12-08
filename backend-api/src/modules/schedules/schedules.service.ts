@@ -147,6 +147,11 @@ export class SchedulesService {
       const newDate = new Date(dto.plannedDate);
       const todayStart = startOfUtcDay(now);
       if (newDate < todayStart) throw new BadRequestException('Ngày dự kiến mới không được sớm hơn đầu ngày hôm nay');
+      if (existing.inspectionType === InspectionType.PERIODIC && !isWorkingDay(newDate)) {
+        throw new BadRequestException(
+          'Lịch kiểm tra định kỳ không được đặt vào cuối tuần hoặc ngày lễ',
+        );
+      }
       if (existing.inspectionType === InspectionType.PERIODIC && !isAtLeastWorkingDaysAhead(newDate, now, MIN_NOTICE_WORKING_DAYS)) {
         throw new BadRequestException('Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc (NĐ 105/2025 Điều 14)');
       }
