@@ -1,3 +1,4 @@
+import { ScheduleSelect } from './ScheduleSelect';
 import { ScheduleDateInput } from './ScheduleDateInput';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
@@ -25,6 +26,7 @@ export function CreateScheduleModal({ session, onClose, onCreated }: Props) {
   const [facility, setFacility] = useState<ScheduleChoice | null>(null), [inspector, setInspector] = useState<ScheduleChoice | null>(null);
   const [inspectionType, setInspectionType] = useState<InspectionType>('PERIODIC'), [day, setDay] = useState('');
   const [busy, setBusy] = useState(false), [errors, setErrors] = useState<ScheduleCreateErrors>({});
+  const [openLookup, setOpenLookup] = useState<'facility' | 'inspector' | null>(null);
   const [failure, setFailure] = useState<ScheduleCreateError | null>(null);
   const facilities = useScheduleLookups(getScheduleFacilities), inspectors = useScheduleLookups(getScheduleInspectors);
   function ownsSession() {
@@ -98,37 +100,37 @@ export function CreateScheduleModal({ session, onClose, onCreated }: Props) {
       if (mounted.current && ownsSession()) setBusy(false);
     }
   }
-  return <dialog ref={dialog} className="schedules-create-modal" aria-labelledby="create-schedule-title" aria-describedby="create-schedule-help"
+  return <dialog ref={dialog} className="schedules-create-modal schedules-new-modal" aria-labelledby="create-schedule-title" aria-describedby="create-schedule-help"
     onKeyDown={modalKeyDown} onCancel={(event) => { event.preventDefault(); close(); }}>
     <form noValidate onSubmit={(event) => { void submit(event); }}>
       <header className="schedules-modal-header"><div><h2 id="create-schedule-title">Tạo lịch kiểm tra</h2>
-        <p id="create-schedule-help">Chọn cơ sở, phân công cán bộ và ngày dự kiến. Các trường có dấu * là bắt buộc.</p></div>
+        <p id="create-schedule-help">Các trường có dấu * là bắt buộc.</p></div>
         <button type="button" className="schedules-button schedules-modal-close" aria-label="Đóng cửa sổ tạo lịch" disabled={busy} onClick={close}><X size={20} aria-hidden="true" /></button>
       </header>
       <div className="schedules-modal-body">
         {failure && <div className="schedules-create-error" id="create-schedule-error" role="alert" tabIndex={-1}>{failure.message}</div>}
         <div className="schedules-modal-columns">
-          <ScheduleLookupField kind="facility" lookup={facilities} selected={facility} busy={busy} error={errors.facilityId}
+          <ScheduleLookupField open={openLookup === 'facility'} onOpenChange={(open) => setOpenLookup((previous) => open ? 'facility' : previous === 'facility' ? null : previous)} kind="facility" lookup={facilities} selected={facility} busy={busy} error={errors.facilityId}
             onSelect={(value) => { setFacility(value); edit('facilityId'); }} />
-          <ScheduleLookupField kind="inspector" lookup={inspectors} selected={inspector} busy={busy} error={errors.inspectorId}
+          <ScheduleLookupField open={openLookup === 'inspector'} onOpenChange={(open) => setOpenLookup((previous) => open ? 'inspector' : previous === 'inspector' ? null : previous)} kind="inspector" lookup={inspectors} selected={inspector} busy={busy} error={errors.inspectorId}
             onSelect={(value) => { setInspector(value); edit('inspectorId'); }} />
         </div>
-        {facility && <p className="schedules-risk-guidance">Mức rủi ro: <strong>{facility.riskLevel ? riskGuidance[facility.riskLevel] : 'Chưa đủ dữ liệu để gợi ý chu kỳ'}</strong>. Đây là gợi ý, không thay đổi mức rủi ro của cơ sở.</p>}
+
         <fieldset className="schedules-create-fields" disabled={busy}><legend className="schedules-visually-hidden">Thông tin lịch kiểm tra</legend>
           <div className="schedules-field"><label htmlFor="create-inspection-type">Loại kiểm tra *</label>
-            <select id="create-inspection-type" required value={inspectionType} aria-invalid={!!errors.inspectionType || undefined}
+            <ScheduleSelect id="create-inspection-type" required value={inspectionType} aria-invalid={!!errors.inspectionType || undefined}
               aria-describedby={errors.inspectionType ? 'create-type-error' : undefined} onChange={(event) => { if (isInspectionType(event.target.value)) { setInspectionType(event.target.value); edit('inspectionType'); } }}>
-              {INSPECTION_TYPES.map((type) => <option key={type} value={type}>{inspectionTypeLabels[type]}</option>)}</select>
+              {INSPECTION_TYPES.map((type) => <option key={type} value={type}>{inspectionTypeLabels[type]}</option>)}</ScheduleSelect>
             {errors.inspectionType && <p className="schedules-field-error" id="create-type-error">{errors.inspectionType}</p>}</div>
           <div className="schedules-field"><label htmlFor="create-planned-date">Ngày dự kiến *</label>
             <ScheduleDateInput id="create-planned-date" label="Ngày dự kiến" required value={day} invalid={!!errors.plannedDate}
-              describedBy={`create-date-help${errors.plannedDate ? ' create-date-error' : ''}`} onChange={(value) => { setDay(value); edit('plannedDate'); }} />
-            <p id="create-date-help" className="schedules-lookup-help">Chọn ngày dự kiến kiểm tra.</p>
+              describedBy={errors.plannedDate ? 'create-date-error' : undefined} onChange={(value) => { setDay(value); edit('plannedDate'); }} />
             {errors.plannedDate && <p className="schedules-field-error" id="create-date-error">{errors.plannedDate}</p>}</div>
         </fieldset>
+        {facility && <p className="schedules-risk-guidance">Mức rủi ro: <strong>{facility.riskLevel ? riskGuidance[facility.riskLevel] : 'Chưa đủ dữ liệu để gợi ý chu kỳ'}</strong>.</p>}
         {inspectionType === 'PERIODIC' && <p className="schedules-periodic-help">Lịch định kỳ cần báo trước tối thiểu 3 ngày làm việc.</p>}
       </div>
-      <footer className="schedules-modal-footer"><p role="status">{busy ? 'Đang gửi yêu cầu. Vui lòng chờ xác nhận trước khi đóng.' : failure?.uncertain ? 'Đóng cửa sổ để kiểm tra danh sách trước khi tạo lại.' : 'Kiểm tra thông tin trước khi tạo lịch.'}</p>
+      <footer className="schedules-modal-footer">{(busy || failure?.uncertain) && <p role="status">{busy ? 'Đang gửi yêu cầu. Vui lòng chờ xác nhận trước khi đóng.' : 'Đóng cửa sổ để kiểm tra danh sách trước khi tạo lại.'}</p>}
         <div><button type="button" className="schedules-button" disabled={busy} onClick={close}>Hủy bỏ</button>
           <button type="submit" className="schedules-button schedules-primary" disabled={busy || !!failure?.uncertain}>{busy ? 'Đang tạo lịch…' : 'Tạo lịch kiểm tra'}</button></div>
       </footer>

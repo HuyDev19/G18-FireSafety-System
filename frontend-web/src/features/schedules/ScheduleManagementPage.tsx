@@ -1,3 +1,4 @@
+import { ScheduleSelect } from './ScheduleSelect';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, RefreshCw, Plus } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router-dom';
@@ -209,14 +210,14 @@ export function ScheduleManagementPage() {
           <p>Hiển thị <strong>{scheduleNumberFormat.format(rowStart)}–{scheduleNumberFormat.format(rowEnd)}</strong> / {scheduleNumberFormat.format(data.meta.total)} lịch</p>
           <div className="schedules-pagination-controls">
             <label htmlFor="schedule-limit">Số dòng</label>
-            <select id="schedule-limit" value={query.limit} onChange={(event) => {
+            <ScheduleSelect id="schedule-limit" value={query.limit} onChange={(event) => {
               const limit = Number(event.target.value);
               focusResults.current = true;
               setSearchParams((previous) => { const next = new URLSearchParams(previous); next.set('limit', String(limit)); next.delete('page'); return next; });
             }}>
               {![10, 20, 50, 100].includes(query.limit ?? 20) && <option value={query.limit}>{query.limit}</option>}
               {[10, 20, 50, 100].map((limit) => <option key={limit} value={limit}>{limit}</option>)}
-            </select>
+            </ScheduleSelect>
             <nav aria-label="Phân trang lịch kiểm tra">
               <button type="button" className="schedules-button schedules-page-button" aria-label="Trang trước" disabled={data.meta.page <= 1 || data.meta.totalPages === 0} onClick={() => changePage(data.meta.page - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>
               <span className="schedules-page-position" aria-live="polite">{data.meta.totalPages ? `Trang ${scheduleNumberFormat.format(data.meta.page)} / ${scheduleNumberFormat.format(data.meta.totalPages)}` : 'Chưa có trang kết quả'}</span>

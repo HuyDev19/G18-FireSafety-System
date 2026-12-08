@@ -1,3 +1,4 @@
+import { ScheduleSelect } from './ScheduleSelect';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { ScheduleDateInput } from './ScheduleDateInput';
@@ -34,12 +35,12 @@ export function ScheduleFilters({ status, inspectionType, fromDate, toDate, erro
       <div className="schedules-filter-fields">
         <div className="schedules-field">
           <label htmlFor="schedule-status">Trạng thái</label>
-          <select id="schedule-status" value={status} aria-invalid={invalidStatus || undefined} aria-describedby={invalidStatus ? 'schedule-filter-error' : undefined}
+          <ScheduleSelect id="schedule-status" value={status} aria-invalid={invalidStatus || undefined} aria-describedby={invalidStatus ? 'schedule-filter-error' : undefined}
             onChange={(event) => { const value = event.target.value; if (value === '' || isScheduleStatus(value)) changeStatus(value); }}>
             <option value="">Tất cả trạng thái</option>
             {invalidStatus && <option value={status}>Trạng thái không hợp lệ</option>}
             {SCHEDULE_STATUSES.map((value) => <option key={value} value={value}>{scheduleStatusLabels[value]}</option>)}
-          </select>
+          </ScheduleSelect>
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-from">Từ ngày</label>
@@ -55,13 +56,13 @@ export function ScheduleFilters({ status, inspectionType, fromDate, toDate, erro
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-type">Loại kiểm tra</label>
-          <select id="schedule-type" value={inspectionType} disabled={!SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE}
+          <ScheduleSelect id="schedule-type" value={inspectionType} disabled={!SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE}
             aria-invalid={invalidType || undefined} aria-describedby={invalidType ? 'schedule-filter-error schedule-type-help' : 'schedule-type-help'}
             onChange={(event) => { const value = event.target.value; if (value === '' || isInspectionType(value)) onChange({ inspectionType: value }); }}>
             <option value="">Tất cả loại kiểm tra</option>
             {invalidType && <option value={inspectionType}>Loại kiểm tra không hợp lệ</option>}
             {INSPECTION_TYPES.map((value) => <option key={value} value={value}>{inspectionTypeLabels[value]}</option>)}
-          </select>
+          </ScheduleSelect>
         </div>
         <button type="button" className="schedules-button schedules-reset" onClick={() => { setResetVersion((value) => value + 1); setDrafts({ from: false, to: false }); onReset(); }} disabled={!canReset && !hasDraft}>
           <RotateCcw size={16} aria-hidden="true" />Đặt lại bộ lọc
