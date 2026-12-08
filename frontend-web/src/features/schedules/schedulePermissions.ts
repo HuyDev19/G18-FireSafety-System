@@ -9,7 +9,8 @@ export function canUpdateSchedule(schedule: Schedule, action: ScheduleAction, ac
   if (!actor || !active.has(schedule.status)) return false;
   if (actor.role === 'ADMIN' || actor.role === 'LEADER') {
     return action === 'reschedule' || action === 'cancel'
-      || (action === 'start' && (schedule.status === 'PLANNED' || schedule.status === 'OVERDUE'));
+      // Leader confirmation: LEADER plans/reviews inspections, never starts execution.
+      || (actor.role === 'ADMIN' && action === 'start' && (schedule.status === 'PLANNED' || schedule.status === 'OVERDUE'));
   }
   return actor.role === 'INSPECTOR' && actor.id === schedule.inspectorId
     && action === 'start' && schedule.status === 'PLANNED';
