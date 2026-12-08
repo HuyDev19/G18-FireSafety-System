@@ -129,7 +129,7 @@ export class InspectionDraftService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const refreshed = await this.prisma.$transaction(async (tx) => {
       const now = new Date();
 
       const inspection = await tx.inspection.upsert({
@@ -183,27 +183,27 @@ export class InspectionDraftService {
         });
       }
 
-      const refreshed = await tx.inspection.findUniqueOrThrow({
+      return tx.inspection.findUniqueOrThrow({
         where: { id: inspection.id },
         include: INSPECTION_INCLUDE,
       });
-
-      await this.auditService.createLog({
-        userId: currentUser.id,
-        action: 'UPDATE_INSPECTION_DRAFT',
-        entity: 'INSPECTION',
-        entityId: refreshed.id,
-        beforeData: existing
-          ? { status: existing.status, score: existing.score }
-          : null,
-        afterData: {
-          status: refreshed.status,
-          itemCount: dto.items ? dto.items.length : 0,
-        },
-        ipAddress,
-      });
-
-      return refreshed;
     });
+
+    await this.auditService.createLog({
+      userId: currentUser.id,
+      action: 'UPDATE_INSPECTION_DRAFT',
+      entity: 'INSPECTION',
+      entityId: refreshed.id,
+      beforeData: existing
+        ? { status: existing.status, score: existing.score }
+        : null,
+      afterData: {
+        status: refreshed.status,
+        itemCount: dto.items ? dto.items.length : 0,
+      },
+      ipAddress,
+    });
+
+    return refreshed;
   }
 }

@@ -52,11 +52,16 @@ export class InspectionApprovalService {
     }
 
     if (dto.decision === 'REJECTED') {
+      if (!dto.reviewNote?.trim()) {
+        throw new BadRequestException(
+          'Bắt buộc nhập ghi chú lý do (reviewNote) khi từ chối biên bản',
+        );
+      }
       const updatedMany = await this.prisma.inspection.updateMany({
         where: { id, status: 'SUBMITTED' },
         data: {
           status: 'REJECTED',
-          reviewNote: dto.reviewNote?.trim(),
+          reviewNote: dto.reviewNote.trim(),
         },
       });
       if (updatedMany.count === 0) {
@@ -181,7 +186,7 @@ export class InspectionApprovalService {
         approvedAt: now.toISOString(),
         facilityId: inspection.facilityId,
         scheduleId: inspection.scheduleId,
-        conclusion: dto.reviewNote ?? null,
+        conclusion: inspection.conclusion ?? null,
         items: inspection.items.map((i) => ({
           criteriaId: i.criteriaId,
           result: i.result,

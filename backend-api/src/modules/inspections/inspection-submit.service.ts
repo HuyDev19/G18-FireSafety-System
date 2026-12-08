@@ -46,6 +46,15 @@ export class InspectionSubmitService {
       );
     }
 
+    if (
+      schedule.status === 'COMPLETED' ||
+      schedule.status === 'CANCELLED'
+    ) {
+      throw new BadRequestException(
+        'Không thể nộp biên bản của lịch đã hoàn thành hoặc đã hủy',
+      );
+    }
+
     const inspection = await this.prisma.inspection.findUnique({
       where: { scheduleId },
       include: {

@@ -66,6 +66,22 @@ export class InspectionsService {
       throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     }
 
+    if (currentUser.role === RoleCode.INSPECTOR) {
+      if (schedule.inspectorId !== currentUser.id) {
+        throw new ForbiddenException(
+          'Bạn không có quyền xem biên bản kiểm tra của cán bộ khác',
+        );
+      }
+    } else if (currentUser.role === RoleCode.OWNER) {
+      if (schedule.facility.ownerUserId !== currentUser.id) {
+        throw new ForbiddenException(
+          'Chủ cơ sở chỉ được xem biên bản của chính mình',
+        );
+      }
+    } else if (currentUser.role === RoleCode.LEADER) {
+      assertFacilityInScope(currentUser, schedule.facility.district);
+    }
+
     const inspection = await this.prisma.inspection.findUnique({
       where: { scheduleId },
       include: INSPECTION_INCLUDE,
@@ -74,7 +90,11 @@ export class InspectionsService {
       throw new NotFoundException('Lịch kiểm tra này chưa có biên bản');
     }
 
-    this.assertAccess(currentUser, inspection, schedule.facility.district);
+    if (currentUser.role === RoleCode.OWNER && inspection.status !== 'APPROVED') {
+      throw new ForbiddenException(
+        'Chủ cơ sở chỉ được xem biên bản đã được duyệt của chính mình',
+      );
+    }
 
     return inspection;
   }
