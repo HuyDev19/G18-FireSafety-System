@@ -1,3 +1,4 @@
+import { ScheduleDateInput } from './ScheduleDateInput';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -120,8 +121,8 @@ export function CreateScheduleModal({ session, onClose, onCreated }: Props) {
               {INSPECTION_TYPES.map((type) => <option key={type} value={type}>{inspectionTypeLabels[type]}</option>)}</select>
             {errors.inspectionType && <p className="schedules-field-error" id="create-type-error">{errors.inspectionType}</p>}</div>
           <div className="schedules-field"><label htmlFor="create-planned-date">Ngày dự kiến *</label>
-            <input id="create-planned-date" type="date" lang="vi-VN" required value={day} aria-invalid={!!errors.plannedDate || undefined}
-              aria-describedby={`create-date-help${errors.plannedDate ? ' create-date-error' : ''}`} onChange={(event) => { setDay(event.target.value); edit('plannedDate'); }} />
+            <ScheduleDateInput id="create-planned-date" label="Ngày dự kiến" required value={day} invalid={!!errors.plannedDate}
+              describedBy={`create-date-help${errors.plannedDate ? ' create-date-error' : ''}`} onChange={(value) => { setDay(value); edit('plannedDate'); }} />
             <p id="create-date-help" className="schedules-lookup-help">Chọn ngày dự kiến kiểm tra.</p>
             {errors.plannedDate && <p className="schedules-field-error" id="create-date-error">{errors.plannedDate}</p>}</div>
         </fieldset>

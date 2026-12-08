@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigationType } from 'react-router-dom';
+import { ScheduleDateInput } from './ScheduleDateInput';
 import { RotateCcw } from 'lucide-react';
 import { isScheduleRangeValid } from './scheduleDates';
 import { isInspectionType, isScheduleStatus, inspectionTypeLabels, scheduleStatusLabels } from './schedules.presentation';
@@ -12,6 +15,17 @@ interface Props extends ScheduleFilterValues {
 }
 export function ScheduleFilters({ status, inspectionType, fromDate, toDate, error, canReset, onChange, onReset }: Props) {
   function changeStatus(value: ScheduleStatus | '') { onChange({ status: value }); }
+  const [resetVersion, setResetVersion] = useState(0);
+  const [drafts, setDrafts] = useState({ from: false, to: false });
+  const hasDraft = drafts.from || drafts.to;
+  function trackDraft(field: 'from' | 'to', dirty: boolean) {
+    setDrafts((previous) => previous[field] === dirty ? previous : { ...previous, [field]: dirty });
+  }
+  const location = useLocation(), navigationType = useNavigationType();
+  // Back/Forward restores the URL, including drafts whose committed value stayed empty.
+  useEffect(() => {
+    if (navigationType === 'POP') { setResetVersion((value) => value + 1); setDrafts({ from: false, to: false }); }
+  }, [location.key, navigationType]);
   const invalidType = !!inspectionType && !isInspectionType(inspectionType);
   const invalidStatus = !!status && !isScheduleStatus(status);
   const invalidDates = !isScheduleRangeValid(fromDate || undefined, toDate || undefined);
@@ -29,15 +43,15 @@ export function ScheduleFilters({ status, inspectionType, fromDate, toDate, erro
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-from">Từ ngày</label>
-          <input id="schedule-from" type="date" lang="vi-VN" value={fromDate} aria-invalid={invalidDates || undefined}
-            aria-describedby={invalidDates ? 'schedule-filter-error' : undefined}
-            onChange={(event) => onChange({ fromDate: event.target.value })} />
+          <ScheduleDateInput key={`from-${resetVersion}`} id="schedule-from" label="Từ ngày" commitOnBlur value={fromDate} invalid={invalidDates}
+            describedBy={invalidDates ? 'schedule-filter-error' : undefined}
+            onDraftChange={(dirty) => trackDraft('from', dirty)} onChange={(value) => onChange({ fromDate: value })} />
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-to">Đến ngày</label>
-          <input id="schedule-to" type="date" lang="vi-VN" value={toDate} aria-invalid={invalidDates || undefined}
-            aria-describedby={invalidDates ? 'schedule-filter-error' : undefined}
-            onChange={(event) => onChange({ toDate: event.target.value })} />
+          <ScheduleDateInput key={`to-${resetVersion}`} id="schedule-to" label="Đến ngày" commitOnBlur value={toDate} invalid={invalidDates}
+            describedBy={invalidDates ? 'schedule-filter-error' : undefined}
+            onDraftChange={(dirty) => trackDraft('to', dirty)} onChange={(value) => onChange({ toDate: value })} />
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-type">Loại kiểm tra</label>
@@ -49,7 +63,7 @@ export function ScheduleFilters({ status, inspectionType, fromDate, toDate, erro
             {INSPECTION_TYPES.map((value) => <option key={value} value={value}>{inspectionTypeLabels[value]}</option>)}
           </select>
         </div>
-        <button type="button" className="schedules-button schedules-reset" onClick={onReset} disabled={!canReset}>
+        <button type="button" className="schedules-button schedules-reset" onClick={() => { setResetVersion((value) => value + 1); setDrafts({ from: false, to: false }); onReset(); }} disabled={!canReset && !hasDraft}>
           <RotateCcw size={16} aria-hidden="true" />Đặt lại bộ lọc
         </button>
       </div>

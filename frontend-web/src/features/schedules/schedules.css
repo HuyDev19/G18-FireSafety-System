@@ -220,3 +220,34 @@
   .schedules-update-modal .schedules-modal-footer > div { grid-template-columns: minmax(0, 1fr); }
   .schedules-update-modal .schedules-modal-footer .schedules-button { white-space: normal; }
 }
+
+/* Localized date entry: raw draft stays editable; only valid dates are committed. */
+.schedules-date-field { min-width: 0; }
+.schedules-date-control { display: flex; position: relative; }
+.schedules-page .schedules-date-control input { height: 44px; padding-right: 48px; font-variant-numeric: tabular-nums; }
+.schedules-date-control input::placeholder { color: #64748b; opacity: 1; }
+.schedules-date-trigger { position: absolute; inset: 0 0 0 auto; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: #475569; cursor: pointer; }
+.schedules-date-trigger:hover:not(:disabled) { background: #eff6ff; color: #0d3b6e; }
+.schedules-date-trigger:disabled { color: #64748b; }
+.schedules-date-picker { width: 100%; max-width: 352px; margin-top: 8px; padding: 8px; border: 1px solid #8795a5; border-radius: 8px; background: #fff; }
+.schedules-date-picker button { display: inline-flex; justify-content: center; align-items: center; min-height: 36px; padding: 4px; border: 0; border-radius: 6px; background: #fff; color: #0d3b6e; font: inherit; cursor: pointer; }
+.schedules-date-picker button:hover:not(:disabled) { background: #eff6ff; }
+.schedules-date-picker button:disabled { color: #64748b; cursor: not-allowed; }
+.schedules-date-picker-heading, .schedules-date-picker-footer { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.schedules-date-picker-heading > button { width: 36px; flex-shrink: 0; }
+.schedules-date-picker-heading strong { color: #0f172a; font-size: 14px; text-align: center; }
+.schedules-date-picker table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.schedules-date-picker :is(th, td) { padding: 0; border: 0; text-align: center; font-size: 13px; }
+.schedules-date-picker th { height: 30px; color: #475569; font-weight: 600; }
+.schedules-date-picker td button { width: 100%; font-size: 14px; }
+.schedules-date-picker [aria-selected="true"] button { background: #0d3b6e; color: #fff; }
+.schedules-date-picker [aria-selected="true"] button:hover { background: #0d3b6e; }
+.schedules-date-picker [aria-current="date"] { text-decoration: underline; text-underline-offset: 3px; }
+.schedules-date-picker-footer { margin-top: 6px; border-top: 1px solid #dbe3ef; padding-top: 4px; }
+
+/* Validation/picker expansion must not move adjacent controls under the pointer. */
+.schedules-filter-fields { align-items: start; }
+.schedules-filter-fields > .schedules-reset { margin-top: 26px; }
+@container schedules (max-width: 999px) {
+  .schedules-filter-fields > .schedules-reset { margin-top: 0; }
+}

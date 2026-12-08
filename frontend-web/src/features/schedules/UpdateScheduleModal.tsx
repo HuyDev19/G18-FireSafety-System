@@ -1,3 +1,4 @@
+import { ScheduleDateInput } from './ScheduleDateInput';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
@@ -108,8 +109,8 @@ export function UpdateScheduleModal({ schedule, action, session, onClose, onUpda
         </dl>
         {action !== 'start' && <fieldset className="schedules-update-fields" disabled={busy || blocked}><legend className="schedules-visually-hidden">Thông tin cập nhật</legend>
           {action === 'reschedule' && <div className="schedules-field"><label htmlFor="update-schedule-day">Ngày dự kiến mới *</label>
-            <input id="update-schedule-day" type="date" lang="vi-VN" required value={day} aria-invalid={!!fields.day || undefined} aria-describedby={`update-date-help${fields.day ? ' update-date-error' : ''}`}
-              onChange={(event) => { setDay(event.target.value); edit('day'); }} />
+            <ScheduleDateInput id="update-schedule-day" label="Ngày dự kiến mới" required value={day} invalid={!!fields.day}
+              describedBy={`update-date-help${fields.day ? ' update-date-error' : ''}`} onChange={(value) => { setDay(value); edit('day'); }} />
             <p className="schedules-lookup-help" id="update-date-help">Chọn ngày mới khác ngày hiện tại.{schedule.status === 'OVERDUE' ? ` Lịch quá hạn sẽ trở về trạng thái ${scheduleStatusLabels.PLANNED}.` : ''}</p>
             {fields.day && <p className="schedules-field-error" id="update-date-error">{fields.day}</p>}</div>}
           <div className="schedules-field"><label htmlFor="update-schedule-note">{action === 'cancel' ? 'Lý do hủy lịch' : 'Lý do dời lịch'} *</label>
