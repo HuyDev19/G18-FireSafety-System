@@ -20,7 +20,7 @@ export function scheduleInspectionAccess(schedule: Schedule, actor: ScheduleActo
   if (!actor) return null;
   if ((actor.role === 'ADMIN' || (actor.role === 'INSPECTOR' && actor.id === schedule.inspectorId)) && active.has(schedule.status)) {
     return { label: 'Thực hiện kiểm tra', enabled: true, explanation: actor.role === 'INSPECTOR' && schedule.status === 'OVERDUE'
-      ? 'Mở biểu mẫu kiểm tra; Backend hiện chưa hỗ trợ cán bộ chuyển lịch quá hạn sang đang kiểm tra.' : '' };
+      ? 'Mở biểu mẫu kiểm tra; thao tác bắt đầu lịch quá hạn chưa khả dụng.' : '' };
   }
   if ((actor.role === 'LEADER' && ['IN_PROGRESS', 'COMPLETED'].includes(schedule.status))
     || (actor.role === 'ADMIN' && schedule.status === 'COMPLETED')) {

@@ -33,7 +33,7 @@ function readFilters(params: URLSearchParams) {
   const error = duplicate ? 'Bộ lọc trên đường dẫn bị lặp. Vui lòng đặt lại bộ lọc.'
     : !validStatus ? 'Trạng thái trên đường dẫn không hợp lệ. Vui lòng chọn lại.'
     : !validType ? 'Loại kiểm tra trên đường dẫn không hợp lệ. Vui lòng chọn lại.'
-    : inspectionType && !SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE ? 'Bộ lọc loại kiểm tra chưa khả dụng trên Backend hiện tại. Vui lòng đặt lại bộ lọc.'
+    : inspectionType && !SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE ? 'Bộ lọc loại kiểm tra chưa khả dụng. Vui lòng đặt lại bộ lọc.'
     : !validDates ? 'Ngày trên đường dẫn không hợp lệ. Vui lòng chọn lại hoặc đặt lại bộ lọc.'
     : !isScheduleRangeValid(fromDate, toDate) ? 'Từ ngày không được sau Đến ngày.' : null;
   const query: SchedulesQuery = {

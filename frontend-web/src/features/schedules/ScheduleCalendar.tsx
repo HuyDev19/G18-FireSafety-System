@@ -57,7 +57,7 @@ export function ScheduleCalendar({ view, anchorDate, filters, filterError, navig
         <button type="button" className="schedules-button schedules-page-button" disabled={!next} aria-label={view === 'month' ? 'Tháng sau' : 'Tuần sau'} onClick={() => next && onNavigate(next)}><ChevronRight size={18} aria-hidden="true" /></button>
       </nav>
     </div>
-    <p className="schedules-calendar-scope">Ngày và “Hôm nay” tính theo UTC. {range ? `Khoảng áp dụng: ${formatScheduleDay(range.fromDate, false)} – ${formatScheduleDay(range.toDate, false)}.` : 'Khoảng đang xem không giao với bộ lọc ngày đã chọn.'}</p>
+    <p className="schedules-calendar-scope">{range ? `Khoảng áp dụng: ${formatScheduleDay(range.fromDate, false)} – ${formatScheduleDay(range.toDate, false)}.` : 'Khoảng đang xem không giao với bộ lọc ngày đã chọn.'}</p>
     <div ref={contentRef} className="schedules-calendar-content" tabIndex={-1} aria-busy={loading}>
       {!authorized ? <p className="schedules-state" role="alert">Bạn không có quyền xem lịch kiểm tra.</p>
         : filterError ? <div className="schedules-state"><h3>Kiểm tra lại bộ lọc</h3><p>Điều chỉnh khoảng ngày hoặc đặt lại bộ lọc để tiếp tục xem lịch.</p></div>
@@ -65,7 +65,7 @@ export function ScheduleCalendar({ view, anchorDate, filters, filterError, navig
         : loading ? <div className="schedules-state" role="status"><p>Đang tải đầy đủ lịch trong khoảng đã chọn…</p></div>
         : complete && <>
           <p className="schedules-calendar-summary" role="status">{!range ? 'Không có khoảng ngày phù hợp với bộ lọc.' : schedules.length ? `Đã tải đầy đủ ${schedules.length} lịch trong khoảng áp dụng.` : 'Không có lịch kiểm tra trong khoảng áp dụng.'}</p>
-          {mobile ? <><div className="schedules-agenda-picker"><label htmlFor="schedule-agenda-day">Chọn ngày</label><input id="schedule-agenda-day" type="date" min={days[0]} max={days[days.length - 1]} value={selected} onChange={(event) => { if (days.includes(event.target.value)) selectDay(event.target.value); }} /></div><ScheduleAgenda days={days} schedules={schedules} selected={selected} today={today} onSelect={(day) => selectDay(day)} /></>
+          {mobile ? <><div className="schedules-agenda-picker"><label htmlFor="schedule-agenda-day">Chọn ngày</label><input id="schedule-agenda-day" type="date" lang="vi-VN" min={days[0]} max={days[days.length - 1]} value={selected} onChange={(event) => { if (days.includes(event.target.value)) selectDay(event.target.value); }} /></div><ScheduleAgenda days={days} schedules={schedules} selected={selected} today={today} onSelect={(day) => selectDay(day)} /></>
             : <ScheduleCalendarDays view={view} days={days} groups={groups} selected={selected} today={today} anchorDate={anchorDate} fromDate={filters.fromDate} toDate={filters.toDate} onSelect={selectDay} />}
           {!mobile && <section className="schedules-selected-day" aria-labelledby="schedule-day-heading">
             <h3 id="schedule-day-heading" ref={headingRef} tabIndex={-1}>{formatScheduleDay(selected)} <span>· {selectedRows.length} lịch</span></h3>

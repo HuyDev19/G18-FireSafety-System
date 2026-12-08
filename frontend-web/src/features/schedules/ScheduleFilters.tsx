@@ -29,14 +29,14 @@ export function ScheduleFilters({ status, inspectionType, fromDate, toDate, erro
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-from">Từ ngày</label>
-          <input id="schedule-from" type="date" value={fromDate} aria-invalid={invalidDates || undefined}
-            aria-describedby={invalidDates ? 'schedule-filter-error schedule-date-help' : 'schedule-date-help'}
+          <input id="schedule-from" type="date" lang="vi-VN" value={fromDate} aria-invalid={invalidDates || undefined}
+            aria-describedby={invalidDates ? 'schedule-filter-error' : undefined}
             onChange={(event) => onChange({ fromDate: event.target.value })} />
         </div>
         <div className="schedules-field">
           <label htmlFor="schedule-to">Đến ngày</label>
-          <input id="schedule-to" type="date" value={toDate} aria-invalid={invalidDates || undefined}
-            aria-describedby={invalidDates ? 'schedule-filter-error schedule-date-help' : 'schedule-date-help'}
+          <input id="schedule-to" type="date" lang="vi-VN" value={toDate} aria-invalid={invalidDates || undefined}
+            aria-describedby={invalidDates ? 'schedule-filter-error' : undefined}
             onChange={(event) => onChange({ toDate: event.target.value })} />
         </div>
         <div className="schedules-field">
@@ -54,10 +54,9 @@ export function ScheduleFilters({ status, inspectionType, fromDate, toDate, erro
         </button>
       </div>
       <div className="schedules-filter-notes">
-        <p id="schedule-date-help">Ngày lọc và ngày dự kiến tính theo UTC. Lịch mới dùng 08:30 giờ Việt Nam (01:30 UTC).</p>
         <p id="schedule-type-help">{SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE
-          ? 'Lọc loại kiểm tra trên toàn bộ kết quả từ máy chủ.'
-          : 'Bộ lọc loại kiểm tra chưa khả dụng, đang chờ Backend hỗ trợ.'}</p>
+          ? 'Lọc theo loại kiểm tra.'
+          : 'Bộ lọc loại kiểm tra chưa khả dụng.'}</p>
       </div>
       {error && <p id="schedule-filter-error" className="schedules-filter-error" role="alert">{error}</p>}
     </div>

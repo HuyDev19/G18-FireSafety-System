@@ -108,9 +108,9 @@ export function UpdateScheduleModal({ schedule, action, session, onClose, onUpda
         </dl>
         {action !== 'start' && <fieldset className="schedules-update-fields" disabled={busy || blocked}><legend className="schedules-visually-hidden">Thông tin cập nhật</legend>
           {action === 'reschedule' && <div className="schedules-field"><label htmlFor="update-schedule-day">Ngày dự kiến mới *</label>
-            <input id="update-schedule-day" type="date" required value={day} aria-invalid={!!fields.day || undefined} aria-describedby={`update-date-help${fields.day ? ' update-date-error' : ''}`}
+            <input id="update-schedule-day" type="date" lang="vi-VN" required value={day} aria-invalid={!!fields.day || undefined} aria-describedby={`update-date-help${fields.day ? ' update-date-error' : ''}`}
               onChange={(event) => { setDay(event.target.value); edit('day'); }} />
-            <p className="schedules-lookup-help" id="update-date-help">08:30 giờ Việt Nam (01:30 UTC).{schedule.status === 'OVERDUE' ? ` Lịch quá hạn sẽ trở về trạng thái ${scheduleStatusLabels.PLANNED}.` : ''}</p>
+            <p className="schedules-lookup-help" id="update-date-help">Chọn ngày mới khác ngày hiện tại.{schedule.status === 'OVERDUE' ? ` Lịch quá hạn sẽ trở về trạng thái ${scheduleStatusLabels.PLANNED}.` : ''}</p>
             {fields.day && <p className="schedules-field-error" id="update-date-error">{fields.day}</p>}</div>}
           <div className="schedules-field"><label htmlFor="update-schedule-note">{action === 'cancel' ? 'Lý do hủy lịch' : 'Lý do dời lịch'} *</label>
             <textarea id="update-schedule-note" rows={3} required value={note} aria-invalid={!!fields.note || undefined} aria-describedby={`update-note-help${fields.note ? ' update-note-error' : ''}`}
@@ -118,9 +118,9 @@ export function UpdateScheduleModal({ schedule, action, session, onClose, onUpda
             <p className="schedules-lookup-help" id="update-note-help">{Array.from(note.trim()).length}/500 ký tự.</p>
             {fields.note && <p className="schedules-field-error" id="update-note-error">{fields.note}</p>}</div>
         </fieldset>}
-        {action === 'reschedule' && schedule.inspectionType === 'PERIODIC' && <p className="schedules-periodic-help">Lịch định kỳ cần báo trước tối thiểu 3 ngày làm việc. Máy chủ kiểm tra điều kiện ngày; không tự loại ngày lễ tại đây.</p>}
+        {action === 'reschedule' && schedule.inspectionType === 'PERIODIC' && <p className="schedules-periodic-help">Lịch định kỳ cần báo trước tối thiểu 3 ngày làm việc.</p>}
       </div>
-      <footer className="schedules-modal-footer"><p role="status">{busy ? 'Đang kiểm tra và cập nhật. Vui lòng chờ xác nhận.' : blocked ? 'Đóng cửa sổ để tải lại và kiểm tra dữ liệu.' : 'Chỉ cập nhật khi máy chủ xác nhận thành công.'}</p>
+      <footer className="schedules-modal-footer"><p role="status">{busy ? 'Đang kiểm tra và cập nhật. Vui lòng chờ xác nhận.' : blocked ? 'Đóng cửa sổ để tải lại và kiểm tra dữ liệu.' : 'Kiểm tra thông tin trước khi xác nhận.'}</p>
         <div><button type="button" className="schedules-button" disabled={busy} onClick={close}>{blocked ? 'Đóng và kiểm tra' : 'Quay lại'}</button>
           <button type="submit" className="schedules-button schedules-primary" disabled={busy || blocked}>{busy ? 'Đang cập nhật…' : action === 'start' ? 'Xác nhận chuyển trạng thái' : action === 'cancel' ? 'Xác nhận hủy lịch' : 'Lưu ngày mới'}</button></div>
       </footer>

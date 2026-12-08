@@ -120,14 +120,14 @@ export function CreateScheduleModal({ session, onClose, onCreated }: Props) {
               {INSPECTION_TYPES.map((type) => <option key={type} value={type}>{inspectionTypeLabels[type]}</option>)}</select>
             {errors.inspectionType && <p className="schedules-field-error" id="create-type-error">{errors.inspectionType}</p>}</div>
           <div className="schedules-field"><label htmlFor="create-planned-date">Ngày dự kiến *</label>
-            <input id="create-planned-date" type="date" required value={day} aria-invalid={!!errors.plannedDate || undefined}
+            <input id="create-planned-date" type="date" lang="vi-VN" required value={day} aria-invalid={!!errors.plannedDate || undefined}
               aria-describedby={`create-date-help${errors.plannedDate ? ' create-date-error' : ''}`} onChange={(event) => { setDay(event.target.value); edit('plannedDate'); }} />
-            <p id="create-date-help" className="schedules-lookup-help">08:30 giờ Việt Nam (01:30 UTC) vào ngày đã chọn.</p>
+            <p id="create-date-help" className="schedules-lookup-help">Chọn ngày dự kiến kiểm tra.</p>
             {errors.plannedDate && <p className="schedules-field-error" id="create-date-error">{errors.plannedDate}</p>}</div>
         </fieldset>
-        {inspectionType === 'PERIODIC' && <p className="schedules-periodic-help">Lịch định kỳ cần báo trước tối thiểu 3 ngày làm việc. Máy chủ kiểm tra điều kiện ngày; hệ thống hiện chưa xác nhận hỗ trợ danh mục ngày lễ.</p>}
+        {inspectionType === 'PERIODIC' && <p className="schedules-periodic-help">Lịch định kỳ cần báo trước tối thiểu 3 ngày làm việc.</p>}
       </div>
-      <footer className="schedules-modal-footer"><p role="status">{busy ? 'Đang gửi yêu cầu. Vui lòng chờ xác nhận trước khi đóng.' : failure?.uncertain ? 'Đóng cửa sổ để kiểm tra danh sách trước khi tạo lại.' : 'Lịch chỉ được tạo khi máy chủ xác nhận thành công.'}</p>
+      <footer className="schedules-modal-footer"><p role="status">{busy ? 'Đang gửi yêu cầu. Vui lòng chờ xác nhận trước khi đóng.' : failure?.uncertain ? 'Đóng cửa sổ để kiểm tra danh sách trước khi tạo lại.' : 'Kiểm tra thông tin trước khi tạo lịch.'}</p>
         <div><button type="button" className="schedules-button" disabled={busy} onClick={close}>Hủy bỏ</button>
           <button type="submit" className="schedules-button schedules-primary" disabled={busy || !!failure?.uncertain}>{busy ? 'Đang tạo lịch…' : 'Tạo lịch kiểm tra'}</button></div>
       </footer>
