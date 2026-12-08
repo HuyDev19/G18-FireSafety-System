@@ -108,7 +108,11 @@ function formatDate(value?: string | null) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Chưa có dữ liệu";
 
-  return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" }).format(date);
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
 }
 
 function normalizePhone(value: string) {
@@ -326,7 +330,7 @@ export function UserManagementPage() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = "Quản trị người dùng | Hệ thống PCCC G1.8";
+    document.title = "Quản lý người dùng | Hệ thống PCCC G1.8";
 
     return () => {
       document.title = previousTitle;
@@ -524,16 +528,16 @@ export function UserManagementPage() {
   return (
     <>
       <section className="user-management-page" aria-labelledby="user-management-title">
-        <div className="mb-8 flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+        <div className="users-page-heading">
           <div>
             <h1 id="user-management-title" className="page-title">
-              Quản trị người dùng
+              Quản lý người dùng
             </h1>
             <p className="page-description">
-              Quản lý tài khoản, phân quyền và trạng thái truy cập hệ thống.
+              Theo dõi tài khoản và trạng thái truy cập hệ thống.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="users-page-actions">
             <button
               type="button"
               onClick={() => setPasswordOpen(true)}
@@ -550,13 +554,13 @@ export function UserManagementPage() {
               }}
               className="button-primary w-fit whitespace-nowrap"
             >
-              <Plus size={17} />
+              <Plus size={17} aria-hidden="true" />
               Cấp tài khoản chủ cơ sở
             </button>}
           </div>
         </div>
 
-        <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <div className="users-statistics">
           {[
             {
               label: "Tổng người dùng",
@@ -577,21 +581,14 @@ export function UserManagementPage() {
               tone: "text-red-700 bg-red-50",
             },
           ].map(({ label, value, icon: Icon, tone }) => (
-            <div
-              key={label}
-              className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <p className="body-copy font-medium text-slate-500">{label}</p>
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg ${tone}`}
-                >
-                  <Icon size={18} />
-                </span>
+            <div key={label} className="users-statistic">
+              <span className={`users-statistic-icon ${tone}`} aria-hidden="true">
+                <Icon size={18} />
+              </span>
+              <div>
+                <p className="users-statistic-label">{label}</p>
+                <p className="users-statistic-value">{value}</p>
               </div>
-              <p className="mt-4 text-3xl font-bold leading-9 tracking-tight text-slate-950">
-                {value}
-              </p>
             </div>
           ))}
         </div>
@@ -615,58 +612,70 @@ export function UserManagementPage() {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative min-w-0 flex-1 sm:max-w-sm">
-              <button
-                type="button"
-                onClick={() => tableSearchRef.current?.focus()}
-                className="absolute left-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                aria-label="Tập trung vào ô tìm kiếm người dùng"
-              >
-                <Search size={17} aria-hidden="true" />
-              </button>
-              <input
-                ref={tableSearchRef}
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="Tìm theo tên, email hoặc số điện thoại..."
-                className="field-control pl-10"
-                aria-label="Tìm người dùng"
-              />
+        <div className="users-panel">
+          <div className="users-toolbar">
+            <div className="users-search-field">
+              <label htmlFor="users-search" className="form-label">Tìm kiếm người dùng</label>
+              <div className="users-search-control">
+                <button
+                  type="button"
+                  onClick={() => tableSearchRef.current?.focus()}
+                  className="users-search-focus"
+                  aria-label="Tập trung vào ô tìm kiếm người dùng"
+                >
+                  <Search size={17} aria-hidden="true" />
+                </button>
+                <input
+                  id="users-search"
+                  ref={tableSearchRef}
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Tìm theo tên, email hoặc số điện thoại..."
+                  className="field-control pl-10"
+                  aria-label="Tìm kiếm người dùng"
+                />
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={roleFilter}
-                onChange={(event) => {
-                  setRoleFilter(event.target.value as UserFilter);
-                  setCurrentPage(1);
-                }}
-                className="filter-control"
-                aria-label="Lọc theo vai trò"
-              >
-                <option value="ALL">Tất cả vai trò</option>
-                <option value="ADMIN">Quản trị viên</option>
-                <option value="LEADER">Lãnh đạo</option>
-                <option value="INSPECTOR">Cán bộ kiểm tra</option>
-                <option value="OWNER">Chủ cơ sở</option>
-              </select>
-              <select
-                value={statusFilter}
-                onChange={(event) => {
-                  setStatusFilter(event.target.value as StatusFilter);
-                  setCurrentPage(1);
-                }}
-                className="filter-control"
-                aria-label="Lọc theo trạng thái"
-              >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="ACTIVE">Đang hoạt động</option>
-                <option value="INACTIVE">Bị khóa</option>
-              </select>
+            <div className="users-filter-fields">
+              <div className="users-filter-field">
+                <label htmlFor="users-role" className="form-label">Vai trò</label>
+                <select
+                  id="users-role"
+                  value={roleFilter}
+                  onChange={(event) => {
+                    setRoleFilter(event.target.value as UserFilter);
+                    setCurrentPage(1);
+                  }}
+                  className="filter-control"
+                  aria-label="Lọc theo vai trò"
+                >
+                  <option value="ALL">Tất cả vai trò</option>
+                  <option value="ADMIN">Quản trị viên</option>
+                  <option value="LEADER">Lãnh đạo</option>
+                  <option value="INSPECTOR">Cán bộ kiểm tra</option>
+                  <option value="OWNER">Chủ cơ sở</option>
+                </select>
+              </div>
+              <div className="users-filter-field">
+                <label htmlFor="users-status" className="form-label">Trạng thái</label>
+                <select
+                  id="users-status"
+                  value={statusFilter}
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value as StatusFilter);
+                    setCurrentPage(1);
+                  }}
+                  className="filter-control"
+                  aria-label="Lọc theo trạng thái"
+                >
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="INACTIVE">Bị khóa</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -677,18 +686,27 @@ export function UserManagementPage() {
                 ? ""
                 : `Tìm thấy ${filteredUsers.length} người dùng. Hiển thị ${displayStart}–${displayEnd}.`}
           </div>
-          <div className="overflow-x-auto">
-            <table aria-busy={loading} className="w-full min-w-[760px] text-left text-sm">
+          <div className="users-table-scroll" tabIndex={0} role="region" aria-label="Bảng người dùng, cuộn ngang để xem đủ cột">
+            <table aria-busy={loading} className={`users-table ${canManageUserActions ? "users-table--admin" : ""}`}>
+              <caption className="sr-only">Danh sách người dùng</caption>
+              <colgroup>
+                <col className="users-column-identity" />
+                <col className="users-column-role" />
+                <col className="users-column-contact" />
+                <col className="users-column-status" />
+                <col className="users-column-date" />
+                {canManageUserActions && <col className="users-column-actions" />}
+              </colgroup>
               <thead className="bg-[#f8fafc]">
                 <tr>
-                  <th className="table-heading px-5 py-3">Người dùng</th>
-                  <th className="table-heading px-5 py-3">Vai trò</th>
-                  <th className="table-heading px-5 py-3">Liên hệ</th>
-                  <th className="table-heading px-5 py-3">Trạng thái</th>
-                  <th className="table-heading px-5 py-3">
+                  <th scope="col" className="table-heading px-5 py-3">Người dùng</th>
+                  <th scope="col" className="table-heading px-5 py-3">Vai trò</th>
+                  <th scope="col" className="table-heading px-5 py-3">Số điện thoại</th>
+                  <th scope="col" className="table-heading px-5 py-3">Trạng thái</th>
+                  <th scope="col" className="table-heading px-5 py-3">
                     Ngày tạo
                   </th>
-                  {canManageUserActions && <th className="table-heading px-5 py-3 text-right">
+                  {canManageUserActions && <th scope="col" className="table-heading px-5 py-3 text-right">
                     Thao tác
                   </th>}
                 </tr>
@@ -725,15 +743,15 @@ export function UserManagementPage() {
                       className="transition hover:bg-blue-50/40"
                     >
                       <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 font-bold text-slate-600">
+                        <div className="users-identity">
+                          <span className="users-avatar" aria-hidden="true">
                             {user.fullName.charAt(0)}
                           </span>
                           <div>
-                            <p className="font-semibold text-slate-800">
+                            <p className="users-name">
                               {user.fullName}
                             </p>
-                            <p className="mt-0.5 text-xs text-slate-500">
+                            <p className="users-email">
                               {user.email}
                             </p>
                           </div>
@@ -741,7 +759,7 @@ export function UserManagementPage() {
                       </td>
                       <td className="px-5 py-4">
                         <span
-                          className={`rounded-md px-2.5 py-1 text-xs font-semibold ${roleBadgeClasses[user.role]}`}
+                          className={`users-role-badge ${roleBadgeClasses[user.role]}`}
                         >
                           {roleLabels[user.role]}
                         </span>
@@ -754,7 +772,7 @@ export function UserManagementPage() {
                           className={`inline-flex items-center gap-1.5 text-xs font-semibold ${user.isActive ? "text-emerald-700" : "text-red-700"}`}
                         >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${user.isActive ? "bg-emerald-500" : "bg-red-500"}`}
+                            aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${user.isActive ? "bg-emerald-500" : "bg-red-500"}`}
                           />
                           {user.isActive ? "Đang hoạt động" : "Bị khóa"}
                         </span>
@@ -763,7 +781,7 @@ export function UserManagementPage() {
                         {formatDate(user.createdAt)}
                       </td>
                       {canManageUserActions && <td className="px-5 py-4 text-right">
-                        <div className="flex justify-end gap-1">
+                        <div className="users-row-actions">
                           <button
                             type="button"
                             onClick={() => void updateStatus(user)}
@@ -805,7 +823,7 @@ export function UserManagementPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex flex-col gap-4 border-t border-slate-100 px-5 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <div className="users-pagination">
             <span className="shrink-0">
               Hiển thị {displayStart}–{displayEnd} trên tổng{" "}
               {filteredUsers.length} người dùng

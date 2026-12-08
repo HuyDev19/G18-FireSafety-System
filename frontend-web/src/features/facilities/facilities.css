@@ -159,3 +159,174 @@
 @media (max-width: 639px) {
   .facilities-risk-history { padding: 20px 16px; }
 }
+
+/* Facility List polish: all overrides are scoped; Detail and Risk History keep their styles. */
+.facilities-list-page { container: facilities-list / inline-size; }
+.facilities-list-page .facilities-page-heading { margin-bottom: 16px; }
+.facilities-list-page .facilities-page-heading h1 { font-size: 24px; line-height: 32px; }
+.facilities-list-page .facilities-page-heading p { margin-top: 4px; font-size: 14px; line-height: 20px; }
+.facilities-list-page .facilities-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 12px;
+  padding: 12px;
+}
+.facilities-list-page .facilities-search-field { grid-column: 1 / -1; margin: 0; max-width: none; }
+.facilities-list-page .facilities-district-field, .facilities-list-page .facilities-reset { grid-column: 1 / -1; }
+.facilities-list-page .facilities-reset { justify-self: stretch; width: auto; }
+.facilities-list-page label { margin-bottom: 4px; line-height: 20px; }
+.facilities-list-page .facilities-filter-help, .facilities-list-page .facilities-type-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.facilities-list-page .facilities-search-control,
+.facilities-list-page .facilities-field :is(input, select),
+.facilities-list-page .facilities-button { border-color: #7c8da3; }
+.facilities-list-page .facilities-search-control:focus-within,
+.facilities-list-page .facilities-field :is(input, select):focus { border-color: #2563eb; }
+.facilities-list-page .facilities-button:hover:not(:disabled) { border-color: #64748b; }
+.facilities-list-page .facilities-list-summary {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 20px;
+}
+.facilities-list-page .facilities-table thead th { padding-block: 12px; color: #334155; line-height: 20px; }
+.facilities-list-page .facilities-table tbody :is(td, th) { padding-block: 12px; }
+.facilities-list-page .facilities-status-active { padding-inline: 0; background: transparent; color: #475569; font-weight: 500; }
+.facilities-list-page .facilities-state { min-height: 240px; padding: 32px 16px; }
+.facilities-list-page .facilities-pagination { padding: 12px 16px; }
+@container facilities-list (min-width: 560px) {
+  .facilities-list-page .facilities-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; }
+  .facilities-list-page .facilities-district-field, .facilities-list-page .facilities-reset { grid-column: auto; }
+}
+@container facilities-list (min-width: 960px) {
+  .facilities-list-page .facilities-filters { grid-template-columns: minmax(240px, 1.65fr) repeat(3, minmax(0, 1fr)) auto; }
+  .facilities-list-page .facilities-search-field { grid-column: auto; }
+}
+
+/* Give long type and inspector names room; keep short columns compact. */
+.facilities-list-page .facilities-search-control { gap: 8px; }
+.facilities-list-page .facilities-search-control:focus-within,
+.facilities-list-page .facilities-field :is(input, select):focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.facilities-list-page .facilities-table { min-width: 1152px; table-layout: fixed; }
+.facilities-list-page .facilities-table thead th,
+.facilities-list-page .facilities-table tbody :is(td, th) { padding-inline: 12px; }
+.facilities-list-page .facilities-table :is(th, td):first-child { padding-left: 16px; }
+.facilities-list-page .facilities-table thead th:nth-child(1) { width: 17%; }
+.facilities-list-page .facilities-table thead th:nth-child(2) { width: 15%; }
+.facilities-list-page .facilities-table :is(th, td):nth-child(2) { min-width: 0; }
+.facilities-list-page .facilities-table thead th:nth-child(4) { width: 160px; }
+.facilities-list-page .facilities-table :is(th, td):nth-child(n+5) { padding-inline: 8px; }
+.facilities-list-page .facilities-table :is(th, td):last-child { padding-right: 16px; }
+.facilities-list-page .facilities-table thead th:nth-child(5) { width: 106px; }
+.facilities-list-page .facilities-table thead th:nth-child(6) { width: 134px; }
+.facilities-list-page .facilities-table thead th:nth-child(7) { width: 100px; white-space: nowrap; }
+.facilities-list-page .facilities-table thead th:nth-child(8) { width: 108px; }
+.facilities-list-page .facilities-identity, .facilities-list-page .facilities-address { min-width: 0; max-width: none; }
+.facilities-list-page .facilities-inspector { color: #334155; font-weight: 500; word-break: normal; overflow-wrap: break-word; }
+.facilities-list-page .facilities-area-label { font-weight: 600; }
+.facilities-list-page .facilities-status-dot { color: #047857; background: currentColor; }
+.facilities-list-page .facilities-detail-link > svg { flex-shrink: 0; }
+/* Facility identity first; identifiers and scope stay secondary. */
+.facilities-list-page .facilities-name { display: block; font-weight: 600; }
+.facilities-list-page .facilities-code { margin: 4px 0 0; overflow-wrap: anywhere; }
+.facilities-list-page .facilities-list-total { color: #0d3b6e; font-weight: 600; white-space: nowrap; }
+
+/* Facility Detail polish: preserve the approved list and Risk History styles. */
+.facilities-detail-page { container: facilities-detail / inline-size; }
+.facilities-detail-page .facilities-detail-back { margin-bottom: 4px; }
+.facilities-detail-page .facilities-detail-heading { margin-bottom: 16px; }
+.facilities-detail-page :is(.facilities-detail-heading, .facilities-page-heading) h1 { font-size: 26px; line-height: 36px; }
+.facilities-detail-page .facilities-detail-meta { gap: 8px 16px; margin-top: 8px; }
+.facilities-detail-page .facilities-detail-statuses { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: 100%; }
+.facilities-detail-page .facilities-detail-heading > p { margin-top: 8px; }
+.facilities-detail-page .facilities-status-active { padding-inline: 0; background: transparent; color: #475569; font-weight: 500; }
+.facilities-detail-page .facilities-status-dot { color: #047857; background: currentColor; }
+.facilities-detail-page .facilities-detail-tabs [role="tab"] { min-height: 44px; padding: 10px 12px; }
+.facilities-detail-page .facilities-detail-tabs [role="tab"][aria-selected="true"] { font-weight: 600; }
+.facilities-detail-page .facilities-detail-columns { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px; }
+.facilities-detail-page .facilities-detail-column + .facilities-detail-column { padding-top: 24px; border-top: 1px solid #e2e8f0; }
+.facilities-detail-page .facilities-detail-group + .facilities-detail-group { margin-top: 24px; }
+.facilities-detail-page .facilities-detail-group h3 { margin-bottom: 12px; font-weight: 600; }
+.facilities-detail-page .facilities-detail-fields { gap: 12px; }
+.facilities-detail-page .facilities-detail-fields dd { font-weight: 400; }
+.facilities-detail-page .facilities-detail-fields .facilities-detail-missing { color: #64748b; }
+.facilities-detail-page .facilities-detail-fields > div { grid-template-columns: 152px minmax(0, 1fr); }
+.facilities-detail-page .facilities-detail-fields time { font-weight: 600; }
+.facilities-detail-page .facilities-detail-note { margin-top: 12px; }
+.facilities-detail-page .facilities-detail-current-risk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.facilities-detail-page .facilities-detail-score { display: inline-flex; align-items: baseline; gap: 4px; color: #475569; white-space: nowrap; }
+.facilities-detail-page .facilities-detail-score strong { color: #0f172a; font-size: 28px; font-weight: 700; line-height: 36px; }
+.facilities-detail-page .facilities-detail-override { font-weight: 600; }
+.facilities-detail-page .facilities-detail-history { margin-top: 16px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.facilities-detail-page .facilities-detail-history h4 { margin-bottom: 12px; font-size: 14px; line-height: 20px; }
+@container facilities-detail (min-width: 880px) {
+  .facilities-detail-page .facilities-detail-columns { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; }
+  .facilities-detail-page .facilities-detail-column + .facilities-detail-column { padding-top: 0; border-top: 0; }
+}
+@container facilities-detail (max-width: 559px) {
+  .facilities-detail-page :is(.facilities-detail-heading, .facilities-page-heading) h1 { font-size: 24px; line-height: 32px; }
+  .facilities-detail-page .facilities-detail-tabs { padding-inline: 4px; }
+  .facilities-detail-page .facilities-detail-columns { padding: 16px; }
+  .facilities-detail-page .facilities-detail-fields > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+
+/* Risk History: related scores stay together in the same desktop/mobile record. */
+.facilities-risk-history { container: risk-history / inline-size; }
+.facilities-risk-history h3 { font-weight: 600; }
+.facilities-risk-history .facilities-risk-history-table { min-width: 880px; }
+.facilities-risk-history .facilities-risk-history-table th { padding-block: 12px; color: #334155; line-height: 20px; }
+.facilities-risk-history .facilities-risk-history-table td { padding-block: 12px; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(1) { width: 128px; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(2) { width: 23%; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(3) { width: 192px; white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-table th:nth-child(4) { width: auto; }
+.facilities-risk-history .facilities-risk-history-timestamp > span { display: block; white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-timestamp > span:first-child { font-weight: 600; }
+.facilities-risk-history .facilities-risk-history-timestamp > span:last-child { color: #475569; font-size: 13px; }
+.facilities-risk-history .facilities-risk-history-change-content { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 12px; }
+.facilities-risk-history .facilities-risk-history-score-pair { display: flex; align-items: end; gap: 12px; }
+.facilities-risk-history .facilities-risk-history-score-label { display: block; margin-bottom: 4px; color: #475569; font-size: 13px; line-height: 20px; font-weight: 400; }
+.facilities-risk-history .facilities-risk-history-score { font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.facilities-risk-history .facilities-risk-history-before { color: #475569; font-weight: 500; }
+.facilities-risk-history .facilities-risk-history-after strong { color: #0f172a; font-weight: 700; }
+.facilities-risk-history .facilities-risk-history-arrow { color: #64748b; line-height: 24px; }
+.facilities-risk-history .facilities-risk-history-delta { display: inline-block; white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-reference { margin-top: 4px; color: #475569; font-size: 13px; line-height: 22px; }
+.facilities-risk-history .facilities-risk-history-reference-code,
+.facilities-risk-history .facilities-risk-history-reference-id { overflow-wrap: anywhere; }
+.facilities-risk-history .facilities-risk-history-reference-tail { white-space: nowrap; }
+.facilities-risk-history .facilities-risk-history-copy { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; margin-inline-start: 2px; border: 0; border-radius: 6px; color: #0d3b6e; background: transparent; vertical-align: middle; }
+.facilities-risk-history .facilities-risk-history-copy:hover:not([aria-disabled="true"]) { background: #f1f5f9; }
+.facilities-risk-history .facilities-risk-history-copy[aria-disabled="true"] { cursor: wait; }
+.facilities-risk-history .facilities-risk-history-copy[data-state="success"] { color: #047857; }
+.facilities-risk-history .facilities-risk-history-copy[data-state="error"] { color: #b91c1c; }
+.facilities-risk-history .facilities-risk-history-copy:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.facilities-risk-history .facilities-risk-history-inspection-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 4px; }
+.facilities-risk-history .facilities-risk-history-inspection-meta .facilities-risk-history-reference { margin: 0; }
+.facilities-risk-history .facilities-risk-history-result { display: inline-block; max-width: 100%; padding: 1px 6px; border-radius: 4px; font-weight: 600; overflow-wrap: anywhere; }
+.facilities-risk-history .facilities-risk-history-result-failed { color: #991b1b; background: #fef2f2; }
+.facilities-risk-history .facilities-risk-history-result-passed { color: #065f46; background: #ecfdf5; }
+.facilities-risk-history .facilities-risk-history-result-conditional { color: #92400e; background: #fffbeb; }
+.facilities-risk-history .facilities-risk-history-result-unknown { color: #334155; background: #f1f5f9; }
+.facilities-risk-history .facilities-risk-history-mobile-label { display: none; }
+@container risk-history (max-width: 839px) {
+  .facilities-risk-history .facilities-risk-history-table { display: block; min-width: 0; }
+  .facilities-risk-history .facilities-risk-history-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .facilities-risk-history .facilities-risk-history-table tbody { display: block; }
+  .facilities-risk-history .facilities-risk-history-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 16px; border-top: 1px solid #e2e8f0; }
+  .facilities-risk-history .facilities-risk-history-table tbody tr:hover { background: transparent; }
+  .facilities-risk-history .facilities-risk-history-table td { min-width: 0; padding: 0; border: 0; text-align: left; }
+  .facilities-risk-history .facilities-risk-history-timestamp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+  .facilities-risk-history .facilities-risk-history-event { color: #0f172a; font-weight: 600; }
+  .facilities-risk-history .facilities-risk-history-mobile-label { display: block; margin-bottom: 4px; color: #475569; font-size: 13px; line-height: 20px; font-weight: 400; }
+  .facilities-risk-history .facilities-risk-history-inspection-meta { flex-direction: column; gap: 4px; }
+}
