@@ -163,14 +163,14 @@
 /* Facility List polish: all overrides are scoped; Detail and Risk History keep their styles. */
 .facilities-list-page { container: facilities-list / inline-size; }
 .facilities-list-page .facilities-page-heading { margin-bottom: 16px; }
-.facilities-list-page .facilities-page-heading h1 { font-size: 24px; line-height: 32px; }
-.facilities-list-page .facilities-page-heading p { margin-top: 4px; font-size: 14px; line-height: 20px; }
+.facilities-list-page .facilities-page-heading h1 { color: var(--app-navy, #0d3b6e); font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: normal; }
+.facilities-list-page .facilities-page-heading p { margin-top: 6px; font-size: 14px; line-height: 22px; }
 .facilities-list-page .facilities-filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: 8px 12px;
-  padding: 12px;
+  padding: 16px;
 }
 .facilities-list-page .facilities-search-field { grid-column: 1 / -1; margin: 0; max-width: none; }
 .facilities-list-page .facilities-district-field, .facilities-list-page .facilities-reset { grid-column: 1 / -1; }
@@ -194,11 +194,14 @@
   font-size: 13px;
   line-height: 20px;
 }
-.facilities-list-page .facilities-table thead th { padding-block: 12px; color: #334155; line-height: 20px; }
+.facilities-list-page .facilities-table thead th { padding-block: 12px; color: #475569; line-height: 20px; }
 .facilities-list-page .facilities-table tbody :is(td, th) { padding-block: 12px; }
 .facilities-list-page .facilities-status-active { padding-inline: 0; background: transparent; color: #475569; font-weight: 500; }
 .facilities-list-page .facilities-state { min-height: 240px; padding: 32px 16px; }
 .facilities-list-page .facilities-pagination { padding: 12px 16px; }
+@container facilities-list (max-width: 559px) {
+  .facilities-list-page .facilities-page-heading h1 { font-size: 24px; line-height: 32px; }
+}
 @container facilities-list (min-width: 560px) {
   .facilities-list-page .facilities-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; }
   .facilities-list-page .facilities-district-field, .facilities-list-page .facilities-reset { grid-column: auto; }
@@ -216,7 +219,7 @@
   outline-offset: 2px;
   box-shadow: none;
 }
-.facilities-list-page .facilities-table { min-width: 1152px; table-layout: fixed; }
+.facilities-list-page .facilities-table { min-width: 1152px; table-layout: fixed; font-size: 14px; line-height: 22px; }
 .facilities-list-page .facilities-table thead th,
 .facilities-list-page .facilities-table tbody :is(td, th) { padding-inline: 12px; }
 .facilities-list-page .facilities-table :is(th, td):first-child { padding-left: 16px; }
@@ -229,12 +232,14 @@
 .facilities-list-page .facilities-table thead th:nth-child(5) { width: 106px; }
 .facilities-list-page .facilities-table thead th:nth-child(6) { width: 134px; }
 .facilities-list-page .facilities-table thead th:nth-child(7) { width: 100px; white-space: nowrap; }
-.facilities-list-page .facilities-table thead th:nth-child(8) { width: 108px; }
+.facilities-list-page .facilities-table thead th:nth-child(8) { width: 128px; }
 .facilities-list-page .facilities-identity, .facilities-list-page .facilities-address { min-width: 0; max-width: none; }
 .facilities-list-page .facilities-inspector { color: #334155; font-weight: 500; word-break: normal; overflow-wrap: break-word; }
 .facilities-list-page .facilities-area-label { font-weight: 600; }
 .facilities-list-page .facilities-status-dot { color: #047857; background: currentColor; }
+.facilities-list-page .facilities-detail-link { min-height: 44px; font-size: 14px; line-height: 20px; }
 .facilities-list-page .facilities-detail-link > svg { flex-shrink: 0; }
+.facilities-list-page .facilities-button { color: #334155; font-size: 14px; line-height: 20px; }
 /* Facility identity first; identifiers and scope stay secondary. */
 .facilities-list-page .facilities-name { display: block; font-weight: 600; }
 .facilities-list-page .facilities-code { margin: 4px 0 0; overflow-wrap: anywhere; }
@@ -242,12 +247,12 @@
 
 /* Facility Detail polish: preserve the approved list and Risk History styles. */
 .facilities-detail-page { container: facilities-detail / inline-size; }
-.facilities-detail-page .facilities-detail-back { margin-bottom: 4px; }
+.facilities-detail-page .facilities-detail-back { margin-bottom: 4px; font-size: 14px; line-height: 20px; }
 .facilities-detail-page .facilities-detail-heading { margin-bottom: 16px; }
-.facilities-detail-page :is(.facilities-detail-heading, .facilities-page-heading) h1 { font-size: 26px; line-height: 36px; }
+.facilities-detail-page :is(.facilities-detail-heading, .facilities-page-heading) h1 { color: var(--app-navy, #0d3b6e); font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: normal; }
 .facilities-detail-page .facilities-detail-meta { gap: 8px 16px; margin-top: 8px; }
 .facilities-detail-page .facilities-detail-statuses { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: 100%; }
-.facilities-detail-page .facilities-detail-heading > p { margin-top: 8px; }
+.facilities-detail-page .facilities-detail-heading > p { margin-top: 8px; line-height: 22px; }
 .facilities-detail-page .facilities-status-active { padding-inline: 0; background: transparent; color: #475569; font-weight: 500; }
 .facilities-detail-page .facilities-status-dot { color: #047857; background: currentColor; }
 .facilities-detail-page .facilities-detail-tabs [role="tab"] { min-height: 44px; padding: 10px 12px; }
