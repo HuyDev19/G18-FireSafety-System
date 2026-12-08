@@ -5,6 +5,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { FacilitiesModule } from './modules/facilities/facilities.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
+import { InspectionsModule } from './modules/inspections/inspections.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     FacilitiesModule,
     SchedulesModule,
+    InspectionsModule,
   ],
 })
 export class AppModule {}
