@@ -190,6 +190,32 @@ describe('EquipmentsService (FR-04 CRUD, Expiry Filtering, Compliance & IDOR)', 
         ForbiddenException,
       );
     });
+
+    it('should reject scoped LEADER (Quận 1) accessing facility equipments in Bình Tân (403 IDOR)', async () => {
+      const scopedLeaderQ1: AuthenticatedUser = {
+        id: 'leader-q1',
+        email: 'leader.q1@pccc.gov.vn',
+        role: RoleCode.LEADER,
+        areaCode: 'Quận 1',
+        fullName: 'Lãnh đạo Q1',
+      };
+
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        id: 'fac-bt',
+        district: 'Quận Bình Tân',
+        ownerUserId: 'owner-bt',
+        assignedInspectorId: 'inspector-bt',
+        facilityType: { id: 'ft-1', code: 'WAREHOUSE', name: 'Kho', requiredEquipments: [] },
+        equipments: [],
+      });
+
+      await expect(service.findByFacility(scopedLeaderQ1, 'fac-bt', {}, now)).rejects.toThrow(
+        ForbiddenException,
+      );
+      await expect(
+        service.getComplianceByFacility(scopedLeaderQ1, 'fac-bt', now),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 
   describe('getComplianceByFacility', () => {
