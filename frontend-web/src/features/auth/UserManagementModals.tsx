@@ -1,33 +1,39 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ModalFocusScopeContext } from "./modalFocusScopeContext";
 import type {
   FormEvent,
-  KeyboardEvent,
   ReactNode,
 } from "react";
-import { ChevronDown, Eye, EyeOff, Loader2, X } from "lucide-react";
+import { Eye, EyeOff, Loader2, X } from "lucide-react";
 import type {
   ChangePasswordPayload,
   ProvisionOwnerPayload,
 } from "./userManagement.types";
+
+import { ProvisionFacilityLookup } from './ProvisionFacilityLookup';
+import type { FacilityListItem } from '../facilities/facilities.types';
 
 interface ModalShellProps {
   title: string;
   description: string;
   onClose: () => void;
   canClose?: boolean;
+  returnFocus?: HTMLElement | null;
   children: ReactNode;
 }
 
 /**Khung giao diện cho các modal trong hệ thống quản trị người dùng. */
-function ModalShell({
+export function ModalShell({
   title,
   description,
   onClose,
   canClose = true,
+  returnFocus,
   children,
 }: ModalShellProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const modalFocusScopeId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -38,20 +44,68 @@ function ModalShell({
   canCloseRef.current = canClose;
 
   useEffect(() => {
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    previousFocusRef.current = returnFocus ?? (
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    );
 
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const focusableElements = () =>
+    const body = document.body;
+    const documentElement = document.documentElement;
+    const scrollY = window.scrollY;
+    const previousBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+      paddingRight: body.style.paddingRight,
+    };
+    const previousDocumentOverflow = documentElement.style.overflow;
+    const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+    const currentPaddingRight =
+      Number.parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+
+    documentElement.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${currentPaddingRight + scrollbarWidth}px`;
+    }
+
+    const focusableSelector =
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+    const portalRoots = () =>
       Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        document.querySelectorAll<HTMLElement>(
+          `[data-modal-portal="${modalFocusScopeId}"]`,
         ),
       );
+    const focusableElements = () => {
+      const dialogFocusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          focusableSelector,
+        ),
+      );
+      const portalFocusable = portalRoots().flatMap((root) =>
+        Array.from(root.querySelectorAll<HTMLElement>(focusableSelector)),
+      );
+      const comboboxIndex = dialogFocusable.findIndex(
+        (element) => element.getAttribute("role") === "combobox",
+      );
+      if (comboboxIndex < 0) return [...dialogFocusable, ...portalFocusable];
+      return [
+        ...dialogFocusable.slice(0, comboboxIndex + 1),
+        ...portalFocusable,
+        ...dialogFocusable.slice(comboboxIndex + 1),
+      ];
+    };
 
     const firstFocusable = focusableElements()[0];
     (firstFocusable ?? dialog).focus();
@@ -84,7 +138,11 @@ function ModalShell({
     };
 
     const handleFocusIn = (event: FocusEvent) => {
-      if (dialog.contains(event.target as Node)) return;
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        (dialog.contains(target) || portalRoots().some((root) => root.contains(target)))
+      ) return;
       // Đưa focus quay lại modal nếu trình duyệt hoặc công cụ hỗ trợ đẩy focus ra ngoài.
       const firstAvailable = focusableElements()[0];
       (firstAvailable ?? dialog).focus();
@@ -95,7 +153,16 @@ function ModalShell({
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("focusin", handleFocusIn);
+      documentElement.style.overflow = previousDocumentOverflow;
+      body.style.position = previousBodyStyles.position;
+      body.style.top = previousBodyStyles.top;
+      body.style.left = previousBodyStyles.left;
+      body.style.right = previousBodyStyles.right;
+      body.style.width = previousBodyStyles.width;
+      body.style.overflow = previousBodyStyles.overflow;
+      body.style.paddingRight = previousBodyStyles.paddingRight;
       previousFocusRef.current?.focus();
+      if (window.scrollY !== scrollY) window.scrollTo(0, scrollY);
     };
   }, []);
 
@@ -104,35 +171,38 @@ function ModalShell({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"
       role="presentation"
     >
-      <div
-        ref={dialogRef}
-        className="max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        tabIndex={-1}
-      >
-        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
-          <div>
-            <h2 id={titleId} className="text-lg font-bold leading-7 text-slate-950">
-              {title}
-            </h2>
-            <p id={descriptionId} className="body-copy mt-1 text-slate-500">{description}</p>
+      <ModalFocusScopeContext.Provider value={modalFocusScopeId}>
+        <div
+          ref={dialogRef}
+          data-modal-focus-scope={modalFocusScopeId}
+          className="max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+          tabIndex={-1}
+        >
+          <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
+            <div>
+              <h2 id={titleId} className="text-lg font-bold leading-7 text-slate-950">
+                {title}
+              </h2>
+              <p id={descriptionId} className="body-copy mt-1 text-slate-500">{description}</p>
+            </div>
+            {canClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                aria-label="Đóng cửa sổ"
+              >
+                <X size={18} />
+              </button>
+            )}
           </div>
-          {canClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
-              aria-label="Đóng cửa sổ"
-            >
-              <X size={18} />
-            </button>
-          )}
+          {children}
         </div>
-        {children}
-      </div>
+      </ModalFocusScopeContext.Provider>
     </div>
   );
 }
@@ -141,7 +211,6 @@ interface ProvisionOwnerFormState {
   email: string;
   fullName: string;
   phoneNumber: string;
-  facilityId: string;
 }
 
 interface ProvisionOwnerModalProps {
@@ -149,10 +218,6 @@ interface ProvisionOwnerModalProps {
   error: string | null;
   onClose: () => void;
   onSubmit: (payload: ProvisionOwnerPayload) => Promise<void>;
-  facilityOptions?: readonly FacilityOption[];
-  facilitySourceState?: FacilitySourceState;
-  facilitySourceError?: string | null;
-  isFacilityDemoMode?: boolean;
 }
 
 export interface FacilityOption {
@@ -161,10 +226,6 @@ export interface FacilityOption {
   address?: string | null;
   code?: string | null;
 }
-
-export type FacilitySourceState = "unavailable" | "loading" | "ready" | "error";
-
-const defaultFacilityOptions: readonly FacilityOption[] = [];
 
 /**
  * Modal cấp tài khoản OWNER cho chủ cơ sở PCCC.
@@ -175,113 +236,22 @@ export function ProvisionOwnerModal({
   error,
   onClose,
   onSubmit,
-  facilityOptions = defaultFacilityOptions,
-  facilitySourceState = "unavailable",
-  facilitySourceError = null,
-  isFacilityDemoMode = false,
 }: ProvisionOwnerModalProps) {
   const [form, setForm] = useState<ProvisionOwnerFormState>({
     email: "",
     fullName: "",
     phoneNumber: "",
-    facilityId: "",
   });
   const [touched, setTouched] = useState({
     fullName: false,
     email: false,
     phoneNumber: false,
-    facilityId: false,
   });
-  const [facilityQuery, setFacilityQuery] = useState("");
-  const [facilityOpen, setFacilityOpen] = useState(false);
-  const [activeFacilityIndex, setActiveFacilityIndex] = useState(-1);
-  const facilityComboboxRef = useRef<HTMLDivElement>(null);
-  const facilityInputRef = useRef<HTMLInputElement>(null);
-  const facilityListboxId = useId();
-
-  /** Cập nhật từng trường trong biểu mẫu cấp tài khoản OWNER. */
+  const [selectedFacility, setSelectedFacility] = useState<FacilityListItem | null>(null);
   const update = (field: keyof ProvisionOwnerFormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
   };
-
-  const selectedFacility = facilityOptions.find(
-    (facility) => facility.id === form.facilityId,
-  );
-  const normalizedFacilityQuery = facilityQuery.trim().toLowerCase();
-  const filteredFacilities = useMemo(
-    () =>
-      facilityOptions.filter((facility) => {
-        if (!normalizedFacilityQuery) return true;
-        return [facility.name, facility.address, facility.code]
-          .filter((value): value is string => Boolean(value))
-          .some((value) =>
-            value.toLowerCase().includes(normalizedFacilityQuery),
-          );
-      }),
-    [facilityOptions, normalizedFacilityQuery],
-  );
-  const facilitySelectionReady =
-    facilitySourceState === "ready" && Boolean(selectedFacility);
-  const facilitySelectionEnabled =
-    facilitySourceState === "ready" && facilityOptions.length > 0;
-  const facilityListboxVisible =
-    facilityOpen && facilitySelectionEnabled && filteredFacilities.length > 0;
-
-  const updateFacilityQuery = (value: string) => {
-    setFacilityQuery(value);
-    setFacilityOpen(true);
-    setActiveFacilityIndex(0);
-    if (form.facilityId) {
-      update("facilityId", "");
-    }
-  };
-
-  const selectFacility = (facility: FacilityOption) => {
-    update("facilityId", facility.id);
-    setFacilityQuery(facility.name);
-    setFacilityOpen(false);
-    setActiveFacilityIndex(-1);
-    markTouched("facilityId");
-  };
-
-  const resetFacilityQueryToSelection = () => {
-    setFacilityQuery(selectedFacility?.name ?? "");
-    setFacilityOpen(false);
-    setActiveFacilityIndex(-1);
-  };
-
-  const handleFacilityKeyDown = (
-    event: KeyboardEvent<HTMLInputElement>,
-  ) => {
-    if (event.key === "Escape" && facilityOpen) {
-      event.preventDefault();
-      event.stopPropagation();
-      resetFacilityQueryToSelection();
-      return;
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setFacilityOpen(true);
-      setActiveFacilityIndex((index) =>
-        Math.min(index + 1, filteredFacilities.length - 1),
-      );
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setFacilityOpen(true);
-      setActiveFacilityIndex((index) => Math.max(index - 1, 0));
-      return;
-    }
-
-    if (event.key === "Enter" && facilityOpen) {
-      event.preventDefault();
-      const activeFacility = filteredFacilities[activeFacilityIndex];
-      if (activeFacility) selectFacility(activeFacility);
-    }
-  };
+  const facilitySelectionReady = selectedFacility?.ownerUserId === null && selectedFacility.status === 'ACTIVE';
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -304,10 +274,6 @@ export function ProvisionOwnerModal({
 
   const showFieldError = (field: keyof typeof touched) =>
     touched[field];
-  const facilityValidationError =
-    showFieldError("facilityId") &&
-    facilitySourceState === "ready" &&
-    !facilitySelectionReady;
   const fullNameInvalid =
     form.fullName.trim().length === 0 ||
     !/[\p{L}]/u.test(form.fullName);
@@ -326,26 +292,6 @@ export function ProvisionOwnerModal({
     form.phoneNumber.trim().length === 0 ||
     phoneInvalid ||
     !facilitySelectionReady;
-  const facilityStatusMessage =
-    facilitySourceState === "loading"
-      ? "Đang tải danh sách cơ sở đủ điều kiện..."
-      : facilitySourceState === "error"
-        ? facilitySourceError ?? "Không thể tải danh sách cơ sở."
-        : facilitySourceState === "unavailable"
-          ? "Chưa có API danh sách cơ sở đủ điều kiện. Chưa thể cấp tài khoản."
-          : facilityOptions.length === 0
-            ? "Chưa có cơ sở đủ điều kiện để cấp tài khoản."
-            : filteredFacilities.length === 0
-              ? "Không tìm thấy cơ sở phù hợp."
-              : null;
-  const facilityStatusId = "owner-facility-status";
-  const facilityDescriptionIds = [
-    facilityStatusMessage ? facilityStatusId : null,
-    facilityValidationError ? "owner-facility-id-error" : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
   return (
     <ModalShell
       title="Cấp tài khoản chủ cơ sở"
@@ -444,150 +390,7 @@ export function ProvisionOwnerModal({
                 </span>
               )}
           </label>
-          <div className="form-label">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="owner-facility-id" className="block">
-                Cơ sở cấp tài khoản
-              </label>
-              {isFacilityDemoMode && (
-                <span className="inline-flex rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">
-                  Dữ liệu minh họa
-                </span>
-              )}
-            </div>
-            <div
-              ref={facilityComboboxRef}
-              className="relative mt-2"
-              onBlur={(event) => {
-                markTouched("facilityId");
-                if (
-                  !facilityComboboxRef.current?.contains(
-                    event.relatedTarget as Node | null,
-                  )
-                ) {
-                  resetFacilityQueryToSelection();
-                }
-              }}
-            >
-              <div className="relative">
-                <input
-                  ref={facilityInputRef}
-                  id="owner-facility-id"
-                  required
-                  disabled={!facilitySelectionEnabled}
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-controls={
-                    facilityListboxVisible ? facilityListboxId : undefined
-                  }
-                  aria-expanded={facilityListboxVisible}
-                  aria-activedescendant={
-                    facilityListboxVisible &&
-                    activeFacilityIndex >= 0 &&
-                    filteredFacilities[activeFacilityIndex]
-                      ? `${facilityListboxId}-option-${activeFacilityIndex}`
-                      : undefined
-                  }
-                  value={facilityQuery}
-                  onFocus={() => {
-                    setFacilityOpen(true);
-                    setActiveFacilityIndex(
-                      filteredFacilities.length > 0 ? 0 : -1,
-                    );
-                  }}
-                  onChange={(event) => updateFacilityQuery(event.target.value)}
-                  onKeyDown={handleFacilityKeyDown}
-                  placeholder="Tìm theo tên hoặc mã cơ sở..."
-                  aria-invalid={facilityValidationError}
-                  aria-describedby={
-                    facilityDescriptionIds || undefined
-                  }
-                  className="field-control pr-11"
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  disabled={!facilitySelectionEnabled}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    setFacilityOpen((open) => !open);
-                    setActiveFacilityIndex(
-                      filteredFacilities.length > 0 ? 0 : -1,
-                    );
-                    facilityInputRef.current?.focus();
-                  }}
-                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                  aria-label={
-                    facilityOpen
-                      ? "Đóng danh sách cơ sở"
-                      : "Mở danh sách cơ sở"
-                  }
-                  aria-expanded={facilityListboxVisible}
-                  aria-controls={
-                    facilityListboxVisible ? facilityListboxId : undefined
-                  }
-                >
-                  <ChevronDown
-                    size={17}
-                    className={facilityOpen ? "rotate-180 transition" : "transition"}
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
-              {facilityListboxVisible && (
-                  <ul
-                    id={facilityListboxId}
-                    role="listbox"
-                    className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
-                  >
-                    {filteredFacilities.map((facility, index) => (
-                      <li
-                        key={facility.id}
-                        id={`${facilityListboxId}-option-${index}`}
-                        role="option"
-                        aria-selected={facility.id === form.facilityId}
-                        className={`cursor-pointer px-3 py-2.5 text-sm ${
-                          index === activeFacilityIndex
-                            ? "bg-blue-50 text-blue-800"
-                            : "text-slate-700 hover:bg-slate-50"
-                        }`}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => selectFacility(facility)}
-                      >
-                        <span className="block font-semibold">
-                          {facility.name}
-                        </span>
-                        {(facility.code || facility.address) && (
-                          <span className="caption-copy mt-0.5 block text-slate-500">
-                            {[facility.code, facility.address]
-                              .filter(Boolean)
-                              .join(" • ")}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-              )}
-            </div>
-            {facilityStatusMessage && (
-              <span
-                id={facilityStatusId}
-                role={facilitySourceState === "error" ? "alert" : "status"}
-                className={`caption-copy mt-2 block ${
-                  facilitySourceState === "error"
-                    ? "font-medium text-red-600"
-                    : "text-slate-500"
-                }`}
-              >
-                {facilityStatusMessage}
-              </span>
-            )}
-            {facilityValidationError && (
-              <span id="owner-facility-id-error" role="alert" className="caption-copy mt-2 block font-medium text-red-600">
-                Vui lòng chọn một cơ sở từ danh sách.
-              </span>
-            )}
-          </div>
+          <ProvisionFacilityLookup selected={selectedFacility} onSelect={setSelectedFacility} disabled={isSubmitting} />
         </div>
 
         <div className="body-copy rounded-xl bg-blue-50 px-4 py-3 text-blue-800">

@@ -21,16 +21,17 @@ import {
   ProvisionOwnerModal,
 } from "./UserManagementModals";
 import type {
-  FacilityOption,
-  FacilitySourceState,
-} from "./UserManagementModals";
-import type {
   ApiEnvelope,
   ChangePasswordPayload,
   ManagedUser,
   ProvisionOwnerPayload,
   StatusPayload,
 } from "./userManagement.types";
+
+import { getFacilityById } from '../facilities/facilities.api';
+import { isManagementSessionCurrent } from './userManagementSession';
+import { usePasswordReset } from './usePasswordReset';
+import { PasswordResetResultDialog } from './PasswordResetResultDialog';
 
 type UserFilter = "ALL" | "ADMIN" | "LEADER" | "INSPECTOR" | "OWNER";
 type StatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
@@ -40,9 +41,6 @@ const USERS_PER_PAGE = 10;
 const paginationFixtureEnabled =
   import.meta.env.DEV &&
   import.meta.env.VITE_USER_MANAGEMENT_FIXTURE === "pagination-23";
-const facilityDemoEnabled =
-  import.meta.env.DEV &&
-  import.meta.env.VITE_FACILITY_DEMO_MODE === "true";
 const paginationFixtureModulePath =
   "./userManagement.pagination.fixture";
 
@@ -244,13 +242,24 @@ export function UserManagementPage() {
   const tableSearchRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
   const toastSequenceRef = useRef(0);
-  const [facilityOptions, setFacilityOptions] = useState<
-    readonly FacilityOption[]
-  >([]);
-  const [facilitySourceState, setFacilitySourceState] =
-    useState<FacilitySourceState>(
-      facilityDemoEnabled ? "loading" : "unavailable",
-    );
+  const provisionRequestRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(false);
+  const passwordReset = usePasswordReset(setError);
+  useEffect(() => {
+    mountedRef.current = true;
+    const unsubscribe = useAuthStore.subscribe((_current, previous) => {
+      if (isManagementSessionCurrent(previous)) return;
+      provisionRequestRef.current?.abort();
+      setProvisionOpen(false);
+      setModalError(null);
+      setActionId(null);
+    });
+    return () => {
+      mountedRef.current = false;
+      unsubscribe();
+      provisionRequestRef.current?.abort();
+    };
+  }, []);
   const isMandatoryPasswordChange =
     currentUser?.mustChangePassword === true;
 
@@ -306,19 +315,6 @@ export function UserManagementPage() {
 
   useEffect(() => {
     void loadUsers();
-  }, []);
-
-  useEffect(() => {
-    if (!facilityDemoEnabled) {
-      setFacilityOptions([]);
-      setFacilitySourceState("unavailable");
-      return;
-    }
-
-    void import("./facility.demo.fixture").then(({ facilityDemoOptions }) => {
-      setFacilityOptions(facilityDemoOptions);
-      setFacilitySourceState("ready");
-    });
   }, []);
 
   useEffect(() => {
@@ -403,31 +399,36 @@ export function UserManagementPage() {
   const inactiveCount = users.length - activeCount;
 
   const provisionOwner = async (payload: ProvisionOwnerPayload) => {
-    const role = useAuthStore.getState().user?.role;
-    if (role !== "ADMIN" && role !== "LEADER" && role !== "INSPECTOR") return;
+    const session = useAuthStore.getState();
+    const role = session.user?.role;
+    if (!isManagementSessionCurrent(session) || provisionRequestRef.current ||
+        (role !== 'ADMIN' && role !== 'LEADER' && role !== 'INSPECTOR')) return;
+    const controller = new AbortController();
+    provisionRequestRef.current = controller;
+    const isCurrent = () => mountedRef.current && !controller.signal.aborted && isManagementSessionCurrent(session);
     dismissSuccessToast();
     setModalError(null);
     setError(null);
-    if (facilityDemoEnabled) {
-      setModalError(
-        "Chế độ demo: thao tác đã được mô phỏng. Không tạo tài khoản thật.",
-      );
-      return;
-    }
-    setActionId("provision");
+    setActionId('provision');
     try {
-      const response: unknown = await apiClient.post<ApiEnvelope<ManagedUser>>(
-        "/users/provision-owner",
-        payload,
-      );
+      // Recheck linkage just before creating; Backend must enforce this atomically too.
+      const { data: facility } = await getFacilityById(payload.facilityId, controller.signal);
+      if (!isCurrent()) return;
+      if (facility.ownerUserId !== null || facility.status !== 'ACTIVE') {
+        setModalError('Cơ sở đã có tài khoản hoặc không còn hoạt động. Vui lòng chọn cơ sở khác.');
+        return;
+      }
+      const response: unknown = await apiClient.post('/users/provision-owner', payload, { signal: controller.signal });
+      if (!isCurrent()) return;
       extractApiData<unknown>(response);
       setProvisionOpen(false);
-      showSuccessToast("Đã cấp tài khoản chủ cơ sở thành công.");
+      showSuccessToast('Đã cấp tài khoản chủ cơ sở thành công.');
       await loadUsers();
     } catch (requestError) {
-      setModalError(getErrorMessage(requestError));
+      if (isCurrent()) setModalError(getErrorMessage(requestError));
     } finally {
-      setActionId(null);
+      if (provisionRequestRef.current === controller) provisionRequestRef.current = null;
+      if (isCurrent()) setActionId(null);
     }
   };
 
@@ -464,7 +465,7 @@ export function UserManagementPage() {
 
   const finishUserAction = (userId: string) => {
     pendingUserIdsRef.current.delete(userId);
-    setPendingUserIds(new Set(pendingUserIdsRef.current));
+    if (mountedRef.current) setPendingUserIds(new Set(pendingUserIdsRef.current));
   };
 
   const updateStatus = async (user: ManagedUser) => {
@@ -513,13 +514,7 @@ export function UserManagementPage() {
     dismissSuccessToast();
     setError(null);
     try {
-      const response: unknown = await apiClient.post<ApiEnvelope<ManagedUser>>(
-        `/users/${user.id}/reset-password`,
-      );
-      extractApiData<unknown>(response);
-      showSuccessToast(`Đã reset mật khẩu cho ${user.fullName}.`);
-    } catch (requestError) {
-      setError(getErrorMessage(requestError));
+      await passwordReset.reset(user);
     } finally {
       finishUserAction(user.id);
     }
@@ -921,10 +916,10 @@ export function UserManagementPage() {
           error={modalError}
           onClose={() => setProvisionOpen(false)}
           onSubmit={provisionOwner}
-          facilityOptions={facilityOptions}
-          facilitySourceState={facilitySourceState}
-          isFacilityDemoMode={facilityDemoEnabled}
         />
+      )}
+      {passwordReset.result && (
+        <PasswordResetResultDialog key={passwordReset.result.fullName} result={passwordReset.result} onClose={passwordReset.close} />
       )}
       {passwordOpen && (
         <ChangePasswordModal

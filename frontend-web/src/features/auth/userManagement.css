@@ -170,3 +170,38 @@ input[type='password']::-ms-clear {
   .user-management-page .animate-spin,
   .user-management-page ~ [role="presentation"] [role="dialog"] .animate-spin { animation: none; }
 }
+
+/* E04: controls local to User Management dialogs. */
+.user-management-page ~ [role="presentation"] .users-facility-lookup { min-width: 0; }
+.user-management-page ~ [role="presentation"] .users-facility-input { display: flex; align-items: center; margin-top: 8px; overflow: hidden; border: 1px solid #8795a5; border-radius: 8px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.user-management-page ~ [role="presentation"] .users-facility-input:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgb(219 234 254 / 90%); }
+.user-management-page ~ [role="presentation"] .users-facility-input input { min-width: 0; min-height: 44px; flex: 1 1 auto; border: 0; border-radius: 0; box-shadow: none; }
+.user-management-page ~ [role="presentation"] .users-facility-input input:focus { border-color: transparent; box-shadow: none; }
+.user-management-page ~ [role="presentation"] .users-facility-input button { display: inline-flex; width: 44px; height: 44px; flex: 0 0 44px; align-items: center; justify-content: center; border: 0; border-left: 1px solid #e2e8f0; border-radius: 0; background: #fff; color: #475569; transition: background-color .15s, color .15s; }
+.user-management-page ~ [role="presentation"] .users-facility-input button:hover:not(:disabled),
+.user-management-page ~ [role="presentation"] .users-facility-input button.is-open { background: #f8fafc; color: #0d3b6e; }
+.user-management-page ~ [role="presentation"] .users-facility-input button svg { transition: transform .15s ease; }
+.user-management-page ~ [role="presentation"] .users-facility-input button.is-open svg { transform: rotate(180deg); }
+.users-facility-results { display: flex; flex-direction: column; overflow: hidden; padding: 8px; border: 1px solid #8795a5; border-radius: 8px; background: #fff; box-shadow: 0 12px 28px rgb(15 23 42 / 18%); }
+.users-facility-results ul { min-height: 0; max-height: 200px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #94a3b8 #f1f5f9; }
+.users-facility-results [role="option"] { padding: 10px 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.users-facility-results [role="option"] span { display: block; }
+.users-facility-name { font-weight: 600; }
+.users-facility-results [aria-disabled="true"] { color: #475569; cursor: not-allowed; }
+.users-facility-results .is-active { outline: 2px solid #2563eb; outline-offset: -2px; background: #eff6ff; }
+.users-facility-status { flex: 0 0 auto; padding-block: 8px; }
+.users-facility-pagination { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 8px; }
+.users-facility-pagination button { min-height: 44px; }
+.user-management-page ~ [role="presentation"] .users-facility-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; overflow-wrap: anywhere; }
+.user-management-page ~ [role="presentation"] .users-reset-result { padding: 20px 24px; }
+.user-management-page ~ [role="presentation"] .users-reset-result > * + * { margin-top: 8px; }
+.user-management-page ~ [role="presentation"] .users-reset-result label { display: block; }
+.user-management-page ~ [role="presentation"] .users-reset-password-row { display: flex; align-items: center; gap: 8px; }
+.user-management-page ~ [role="presentation"] .users-reset-password-row input { min-width: 0; }
+.user-management-page ~ [role="presentation"] .users-reset-copy-status { color: #475569; }
+.user-management-page ~ [role="presentation"] .users-reset-copy-status:empty { display: none; }
+.user-management-page ~ [role="presentation"] .users-reset-footer { display: flex; justify-content: flex-end; margin-top: 4px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+.user-management-page ~ [role="presentation"] .users-facility-results :is(button, [role="option"]):focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+@media (max-width: 639px) {
+  .user-management-page ~ [role="presentation"] .users-reset-result { padding: 16px; }
+}
