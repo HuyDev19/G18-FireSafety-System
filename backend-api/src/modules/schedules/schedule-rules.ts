@@ -6,8 +6,29 @@
 import { BadRequestException } from '@nestjs/common';
 import { RiskLevelCode } from '@prisma/client';
 
-/** Số ngày làm việc tối thiểu phải báo trước đối với lịch kiểm tra định kỳ (NĐ 105/2025 Điều 14) */
+/** Số ngày làm việc tối thiểu phải báo trước cho lịch định kỳ (NĐ 105/2025 Điều 14) */
 export const MIN_NOTICE_WORKING_DAYS = 3;
+
+/**
+ * Danh sách ngày nghỉ lễ, Tết năm 2026-2027 (YYYY-MM-DD, giờ UTC).
+ * Nguồn: VTC News; Tết theo TB 11483/TB-BNV; 27/7 và 24/11 theo Luật sửa đổi BLLĐ
+ * hiệu lực 01/03/2027 (một phần còn tạm thời).
+ */
+export const VIETNAM_HOLIDAYS_2026_2027: ReadonlySet<string> = new Set([
+  '2027-01-01',
+  '2027-02-04',
+  '2027-02-05',
+  '2027-02-08',
+  '2027-02-09',
+  '2027-02-10',
+  '2027-04-16',
+  '2027-04-30',
+  '2027-05-03',
+  '2027-07-27',
+  '2027-09-02',
+  '2027-09-03',
+  '2027-11-24',
+]);
 
 export enum ScheduleStatus {
   PLANNED = 'PLANNED',
@@ -56,22 +77,39 @@ export function endOfUtcDay(date: Date): Date {
 }
 
 /**
- * Kiểm tra một ngày có phải ngày làm việc hay không (Thứ 2 - Thứ 6; chưa xét ngày lễ).
+ * Chuyển Date sang chuỗi 'YYYY-MM-DD' theo giờ UTC.
  */
-export function isWorkingDay(date: Date): boolean {
-  const day = date.getUTCDay();
-  return day >= 1 && day <= 5;
+export function toUtcDateKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }
 
 /**
- * Cộng thêm `n` ngày làm việc tính từ ngày `from` (bỏ qua Thứ 7 và Chủ nhật).
+ * Kiểm tra một ngày có phải ngày làm việc hay không (Thứ 2 - Thứ 6 và không thuộc ngày lễ).
  */
-export function addWorkingDays(from: Date, n: number): Date {
+export function isWorkingDay(
+  date: Date,
+  holidays: ReadonlySet<string> = VIETNAM_HOLIDAYS_2026_2027,
+): boolean {
+  const day = date.getUTCDay();
+  if (day < 1 || day > 5) {
+    return false;
+  }
+  return !holidays.has(toUtcDateKey(date));
+}
+
+/**
+ * Cộng thêm `n` ngày làm việc tính từ ngày `from` (bỏ qua Thứ 7, Chủ nhật và ngày lễ).
+ */
+export function addWorkingDays(
+  from: Date,
+  n: number,
+  holidays: ReadonlySet<string> = VIETNAM_HOLIDAYS_2026_2027,
+): Date {
   const current = startOfUtcDay(from);
   let remaining = Math.max(0, Math.floor(n));
   while (remaining > 0) {
     current.setUTCDate(current.getUTCDate() + 1);
-    if (isWorkingDay(current)) {
+    if (isWorkingDay(current, holidays)) {
       remaining -= 1;
     }
   }
@@ -79,9 +117,13 @@ export function addWorkingDays(from: Date, n: number): Date {
 }
 
 /**
- * Đếm số ngày làm việc từ sau ngày `from` đến hết ngày `to` (theo lịch UTC, T2-T6).
+ * Đếm số ngày làm việc từ sau ngày `from` đến hết ngày `to` (theo lịch UTC, T2-T6, trừ ngày lễ).
  */
-export function countWorkingDaysBetween(from: Date, to: Date): number {
+export function countWorkingDaysBetween(
+  from: Date,
+  to: Date,
+  holidays: ReadonlySet<string> = VIETNAM_HOLIDAYS_2026_2027,
+): number {
   const start = startOfUtcDay(from);
   const end = startOfUtcDay(to);
   if (end.getTime() <= start.getTime()) {
@@ -92,7 +134,7 @@ export function countWorkingDaysBetween(from: Date, to: Date): number {
   const cursor = new Date(start);
   while (cursor.getTime() < end.getTime()) {
     cursor.setUTCDate(cursor.getUTCDate() + 1);
-    if (isWorkingDay(cursor)) {
+    if (isWorkingDay(cursor, holidays)) {
       count += 1;
     }
   }
@@ -106,8 +148,9 @@ export function isAtLeastWorkingDaysAhead(
   planned: Date,
   now: Date,
   minWorkingDays = MIN_NOTICE_WORKING_DAYS,
+  holidays: ReadonlySet<string> = VIETNAM_HOLIDAYS_2026_2027,
 ): boolean {
-  return countWorkingDaysBetween(now, planned) >= minWorkingDays;
+  return countWorkingDaysBetween(now, planned, holidays) >= minWorkingDays;
 }
 
 /**
@@ -136,9 +179,29 @@ export function validateStatusTransition(
   isChangingDate: boolean,
   rescheduleNote?: string,
 ): void {
+  if (
+    isChangingDate &&
+    (currentStatus === ScheduleStatus.CANCELLED ||
+      currentStatus === ScheduleStatus.COMPLETED)
+  ) {
+    throw new BadRequestException(
+      'Không thể dời ngày lịch kiểm tra đã hoàn thành hoặc đã hủy',
+    );
+  }
+
   if (targetStatus === ScheduleStatus.COMPLETED) {
     throw new BadRequestException(
       'Lịch chỉ được hoàn thành khi Lãnh đạo duyệt biên bản kiểm tra',
+    );
+  }
+
+  if (
+    currentStatus === ScheduleStatus.OVERDUE &&
+    targetStatus === ScheduleStatus.PLANNED &&
+    !isChangingDate
+  ) {
+    throw new BadRequestException(
+      'Phải chọn ngày kiểm tra mới (plannedDate) khi chuyển lịch từ OVERDUE về PLANNED',
     );
   }
 

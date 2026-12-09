@@ -67,10 +67,10 @@ input[type='password']::-ms-clear {
   display: none;
 }
 /* P05: compact User Management; shared primitives above remain unchanged. */
-.user-management-page { container: users-page / inline-size; }
+.user-management-page { container: users-page / inline-size; font-family: inherit; }
 .user-management-page .users-page-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin-bottom: 20px; }
 .user-management-page .users-page-heading > div:first-child { min-width: 0; flex: 1 1 320px; }
-.user-management-page .page-title { margin: 0; font-size: 24px; line-height: 32px; letter-spacing: -0.02em; }
+.user-management-page .page-title { margin: 0; color: var(--app-navy, #0d3b6e); font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: normal; }
 .user-management-page .page-description { margin-top: 6px; font-size: 14px; line-height: 22px; }
 .user-management-page .users-page-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
 .user-management-page :is(.button-primary, .button-secondary) { min-height: 44px; box-shadow: none; }
@@ -86,8 +86,9 @@ input[type='password']::-ms-clear {
 .user-management-page .users-filter-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .user-management-page :is(.users-search-field, .users-filter-field) { min-width: 0; }
 .user-management-page .users-toolbar .form-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
-.user-management-page :is(.field-control, .filter-control) { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border-color: #cbd5e1; line-height: 22px; }
+.user-management-page :is(.field-control, .filter-control) { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border-color: #8795a5; line-height: 22px; }
 .user-management-page .filter-control { padding-right: 28px; }
+.user-management-page :is(.field-control, .filter-control):focus { border-color: #2563eb; }
 .user-management-page .users-search-control { position: relative; }
 .user-management-page .users-search-control input { padding-left: 44px; }
 .user-management-page .users-search-focus { position: absolute; top: 0; left: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 7px; color: #475569; }
@@ -128,7 +129,7 @@ input[type='password']::-ms-clear {
 .user-management-page ~ [role="presentation"] [role="dialog"] form { padding: 20px 24px; }
 .user-management-page ~ [role="presentation"] [role="dialog"] form > * + * { margin-top: 16px; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .form-label { font-size: 14px; font-weight: 500; line-height: 20px; }
-.user-management-page ~ [role="presentation"] [role="dialog"] .field-control { min-height: 44px; border-color: #cbd5e1; padding-block: 10px; line-height: 22px; }
+.user-management-page ~ [role="presentation"] [role="dialog"] .field-control { min-height: 44px; border-color: #8795a5; padding-block: 10px; line-height: 22px; }
 .user-management-page ~ [role="presentation"] [role="dialog"] input.field-control:where(#current-password, #new-password, #confirm-password):not(:disabled):not([aria-invalid="true"]) { border-color: #8795a5; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .field-control::placeholder { color: #64748b; opacity: 1; }
 .user-management-page ~ [role="presentation"] [role="dialog"] .field-control[aria-invalid="true"] { border-color: #b91c1c; }
@@ -149,6 +150,7 @@ input[type='password']::-ms-clear {
   .user-management-page .users-toolbar { grid-template-columns: minmax(0, 1fr) minmax(340px, 0.85fr); align-items: end; gap: 16px; }
 }
 @container users-page (max-width: 559px) {
+  .user-management-page .page-title { font-size: 24px; line-height: 32px; }
   .user-management-page .users-statistic { align-items: flex-start; padding: 12px; }
   .user-management-page .users-statistic-icon { display: none; }
   .user-management-page .users-statistic-value { font-size: 22px; line-height: 28px; }
