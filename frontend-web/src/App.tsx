@@ -10,8 +10,6 @@ import { FacilityListPage } from './features/facilities/FacilityListPage';
 import { FacilityDetailPage } from './features/facilities/FacilityDetailPage';
 import { EquipmentManagementPage } from './features/equipments/EquipmentManagementPage';
 import { ScheduleManagementPage } from './features/schedules/ScheduleManagementPage';
-import { InspectionListPage } from './features/inspections/pc03/InspectionListPage';
-import { CreateFacilityPage } from './features/facilities/CreateFacilityPage';
 import { InspectionExecutionPage } from './features/inspections/InspectionExecutionPage';
 import { ViolationIncidentPage } from './features/inspections/ViolationIncidentPage';
 import { DashboardReportPage } from './features/dashboard/DashboardReportPage';
@@ -34,8 +32,6 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardReportPage />} />
             <Route path="/map" element={<GisMapPage />} />
             <Route path="/schedules" element={<ScheduleManagementPage />} />
-            <Route path="/inspections" element={<InspectionListPage />} />
-            <Route path="/facilities/new" element={<ProtectedRoute allowedRoles={['ADMIN', 'INSPECTOR']}><CreateFacilityPage /></ProtectedRoute>} />
             <Route path="/inspections/:scheduleId" element={<InspectionExecutionPage />} />
           </Route>
         </Route>
