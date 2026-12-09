@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { apiClient } from '../../services/apiClient';
+import { parseEquipmentComplianceResponse } from './equipmentCompliance.parser';
 import {
   EQUIPMENT_CONDITIONS,
   EQUIPMENT_EXPIRY_STATUSES,
@@ -7,6 +8,7 @@ import {
 import type {
   Equipment,
   EquipmentCondition,
+  EquipmentCompliance,
   EquipmentErrorCode,
   EquipmentExpiryStatus,
   EquipmentPage,
@@ -233,6 +235,12 @@ function httpError(status: number): EquipmentApiError {
 
 function normalizeError(error: unknown): EquipmentApiError {
   if (error instanceof EquipmentApiError) return error;
+  if (error instanceof Error && error.name === 'MalformedEquipmentComplianceResponseError') {
+    return new EquipmentApiError('MALFORMED_RESPONSE');
+  }
+  if (error instanceof Error && error.name === 'EquipmentComplianceRequestError') {
+    return new EquipmentApiError('API_ERROR');
+  }
   if (axios.isCancel(error) || (error instanceof Error && error.name === 'AbortError')) return new EquipmentApiError('CANCELED');
   if (axios.isAxiosError(error)) {
     if (error.code === 'ERR_CANCELED') return new EquipmentApiError('CANCELED');
@@ -267,4 +275,22 @@ export function getEquipmentsByFacility(
 ): Promise<EquipmentPage> {
   if (!uuidPattern.test(facilityId)) return Promise.reject(new EquipmentApiError('BAD_REQUEST'));
   return request(`/facilities/${encodeURIComponent(facilityId)}/equipments`, query, signal, false, facilityId);
+}
+
+export async function getEquipmentComplianceByFacility(
+  facilityId: string,
+  signal?: AbortSignal,
+): Promise<EquipmentCompliance> {
+  if (!uuidPattern.test(facilityId)) throw new EquipmentApiError('BAD_REQUEST');
+  try {
+    if (signal?.aborted) throw new EquipmentApiError('CANCELED');
+    const response: unknown = await apiClient.get<unknown, unknown>(
+      `/facilities/${encodeURIComponent(facilityId)}/equipments/compliance`,
+      { signal },
+    );
+    if (signal?.aborted) throw new EquipmentApiError('CANCELED');
+    return parseEquipmentComplianceResponse(response, facilityId, (value) => parseEquipment(value));
+  } catch (error: unknown) {
+    throw signal?.aborted ? new EquipmentApiError('CANCELED') : normalizeError(error);
+  }
 }

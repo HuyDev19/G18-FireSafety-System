@@ -53,6 +53,66 @@ export interface EquipmentPage {
   meta: EquipmentPagination;
 }
 
+export interface EquipmentComplianceFacility {
+  id: string;
+  code: string;
+  name: string;
+  district: string;
+  riskScore: number;
+  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+  facilityType: {
+    id: string;
+    code: string;
+    name: string;
+    inspectionIntervalDays: number;
+  } | null;
+}
+
+export type EquipmentRequirementStatus = 'COMPLIANT' | 'NEEDS_RENEWAL_OR_REPAIR' | 'MISSING';
+export type EquipmentComplianceStatus = 'COMPLIANT' | 'NON_COMPLIANT' | 'NO_REQUIREMENTS';
+
+export interface EquipmentRequirement {
+  categoryCode: string;
+  name: string;
+  minQuantity: number;
+  totalQuantity: number;
+  currentValidQuantity: number;
+  expiringSoonQuantity: number;
+  expiredQuantity: number;
+  damagedQuantity: number;
+  missingQuantity: number;
+  isCompliant: boolean;
+  status: EquipmentRequirementStatus;
+  items: Equipment[];
+}
+
+export interface EquipmentInventorySummary {
+  totalRecords: number;
+  totalQuantity: number;
+  validQuantity: number;
+  expiringSoonQuantity: number;
+  expiredQuantity: number;
+  damagedQuantity: number;
+  expiringSoonRecords: number;
+  expiredRecords: number;
+  damagedRecords: number;
+}
+
+export interface EquipmentCompliance {
+  facility: EquipmentComplianceFacility;
+  isCompliant: boolean;
+  overallStatus: EquipmentComplianceStatus;
+  complianceRate: number;
+  totalRequiredCategories: number;
+  compliantCategories: number;
+  totalRequiredQuantity: number;
+  totalValidRequiredQuantity: number;
+  totalMissingQuantity: number;
+  requiredItems: EquipmentRequirement[];
+  extraEquipments: Equipment[];
+  inventorySummary: EquipmentInventorySummary;
+}
+
 export interface EquipmentQuery {
   page?: number;
   limit?: number;

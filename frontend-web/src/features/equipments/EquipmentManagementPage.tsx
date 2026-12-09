@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, Loader2, RotateCcw, Search, Wrench } from 'lucide-react';
+import { EquipmentComplianceTable } from './EquipmentComplianceTable';
 import { EquipmentFacilityFilter } from './EquipmentFacilityFilter';
 import type { EquipmentCondition, EquipmentExpiryStatus, EquipmentQuery } from './equipments.types';
 import { useEquipments } from './useEquipments';
@@ -173,6 +174,7 @@ export function EquipmentManagementPage() {
           </nav>
         </footer>
       </div>
+      <EquipmentComplianceTable facilityId={facility?.id ?? null} facilityName={facility?.name} />
     </section>
   );
 }
