@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import {
   EquipmentApiError,
-  getEquipmentComplianceByFacility,
   isEquipmentRequestCanceled,
 } from './equipments.api';
+import { getEquipmentComplianceByFacility } from './equipmentCompliance.api';
 import type { EquipmentCompliance } from './equipments.types';
 
 type ComplianceResource = {

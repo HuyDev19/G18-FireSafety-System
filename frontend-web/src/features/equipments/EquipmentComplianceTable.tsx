@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AlertCircle, Building2, CheckCircle2, Loader2, RotateCcw, ShieldAlert } from 'lucide-react';
 import type {
   Equipment,
@@ -125,13 +126,22 @@ function ComplianceContent({ data }: { data: EquipmentCompliance }) {
 export function EquipmentComplianceTable({
   facilityId,
   facilityName,
+  refreshSignal = 0,
 }: {
   facilityId: string | null;
   facilityName?: string;
+  refreshSignal?: number;
 }) {
   const resource = useEquipmentCompliance(facilityId);
+  const observedRefreshSignal = useRef(refreshSignal);
   const data = resource.data;
   const canRetry = resource.error && !['UNAUTHORIZED', 'FORBIDDEN', 'BAD_REQUEST'].includes(resource.error.code);
+
+  useEffect(() => {
+    if (observedRefreshSignal.current === refreshSignal) return;
+    observedRefreshSignal.current = refreshSignal;
+    resource.refresh();
+  }, [refreshSignal, resource.refresh]);
 
   return (
     <section className="equipments-compliance-section" aria-labelledby="equipments-compliance-title" aria-busy={resource.status === 'loading'}>

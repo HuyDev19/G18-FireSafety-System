@@ -103,7 +103,9 @@ export function EquipmentFacilityFilter({
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const options = current?.status === 'success' ? current.data : [];
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();

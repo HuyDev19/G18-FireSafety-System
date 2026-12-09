@@ -1,6 +1,5 @@
 import axios from 'axios';
 import { apiClient } from '../../services/apiClient';
-import { parseEquipmentComplianceResponse } from './equipmentCompliance.parser';
 import {
   EQUIPMENT_CONDITIONS,
   EQUIPMENT_EXPIRY_STATUSES,
@@ -8,38 +7,42 @@ import {
 import type {
   Equipment,
   EquipmentCondition,
-  EquipmentCompliance,
   EquipmentErrorCode,
   EquipmentExpiryStatus,
+  EquipmentFieldErrors,
   EquipmentPage,
   EquipmentQuery,
   FacilityEquipmentQuery,
 } from './equipments.types';
 
 const errorMessages: Record<EquipmentErrorCode, string> = {
-  BAD_REQUEST: 'Bộ lọc thiết bị không hợp lệ. Vui lòng kiểm tra lại.',
+  BAD_REQUEST: 'Dữ liệu thiết bị hoặc bộ lọc không hợp lệ. Vui lòng kiểm tra lại.',
   UNAUTHORIZED: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
-  FORBIDDEN: 'Bạn không có quyền truy cập danh sách thiết bị này.',
-  NOT_FOUND: 'Không tìm thấy cơ sở hoặc danh sách thiết bị.',
+  FORBIDDEN: 'Tài khoản không có quyền truy cập hoặc thao tác với dữ liệu thiết bị này.',
+  NOT_FOUND: 'Không tìm thấy cơ sở hoặc thiết bị.',
+  CONFLICT: 'Dữ liệu thiết bị bị trùng hoặc đã thay đổi. Vui lòng kiểm tra lại.',
   RATE_LIMITED: 'Có quá nhiều yêu cầu. Vui lòng chờ một lúc rồi thử lại.',
   SERVER_ERROR: 'Máy chủ chưa thể xử lý yêu cầu. Vui lòng thử lại sau.',
   NETWORK_ERROR: 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.',
   TIMEOUT: 'Yêu cầu đã hết thời gian chờ. Vui lòng thử lại.',
   CANCELED: 'Yêu cầu đã được hủy.',
   MALFORMED_RESPONSE: 'Dữ liệu thiết bị trả về không đúng định dạng.',
-  API_ERROR: 'Không thể lấy danh sách thiết bị. Vui lòng thử lại.',
+  SESSION_CHANGED: 'Phiên đăng nhập đã thay đổi. Hãy tải lại dữ liệu trước khi thao tác tiếp.',
+  API_ERROR: 'Không thể hoàn tất yêu cầu thiết bị. Vui lòng thử lại.',
   UNKNOWN: 'Không thể hoàn tất yêu cầu thiết bị. Vui lòng thử lại.',
 };
 
 export class EquipmentApiError extends Error {
   readonly code: EquipmentErrorCode;
   readonly status?: number;
+  readonly fieldErrors: EquipmentFieldErrors;
 
-  constructor(code: EquipmentErrorCode, status?: number) {
+  constructor(code: EquipmentErrorCode, status?: number, fieldErrors: EquipmentFieldErrors = {}) {
     super(errorMessages[code]);
     this.name = 'EquipmentApiError';
     this.code = code;
     this.status = status;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -228,12 +231,13 @@ function httpError(status: number): EquipmentApiError {
     401: 'UNAUTHORIZED',
     403: 'FORBIDDEN',
     404: 'NOT_FOUND',
+    409: 'CONFLICT',
     429: 'RATE_LIMITED',
   };
   return new EquipmentApiError(codes[status] ?? (status >= 500 ? 'SERVER_ERROR' : 'API_ERROR'), status);
 }
 
-function normalizeError(error: unknown): EquipmentApiError {
+export function normalizeEquipmentError(error: unknown): EquipmentApiError {
   if (error instanceof EquipmentApiError) return error;
   if (error instanceof Error && error.name === 'MalformedEquipmentComplianceResponseError') {
     return new EquipmentApiError('MALFORMED_RESPONSE');
@@ -260,7 +264,7 @@ async function request(path: string, query: EquipmentQuery | FacilityEquipmentQu
     if (signal?.aborted) throw new EquipmentApiError('CANCELED');
     return parseEquipmentPage(response, query, requireFacility, expectedFacilityId);
   } catch (error: unknown) {
-    throw signal?.aborted ? new EquipmentApiError('CANCELED') : normalizeError(error);
+    throw signal?.aborted ? new EquipmentApiError('CANCELED') : normalizeEquipmentError(error);
   }
 }
 
@@ -275,22 +279,4 @@ export function getEquipmentsByFacility(
 ): Promise<EquipmentPage> {
   if (!uuidPattern.test(facilityId)) return Promise.reject(new EquipmentApiError('BAD_REQUEST'));
   return request(`/facilities/${encodeURIComponent(facilityId)}/equipments`, query, signal, false, facilityId);
-}
-
-export async function getEquipmentComplianceByFacility(
-  facilityId: string,
-  signal?: AbortSignal,
-): Promise<EquipmentCompliance> {
-  if (!uuidPattern.test(facilityId)) throw new EquipmentApiError('BAD_REQUEST');
-  try {
-    if (signal?.aborted) throw new EquipmentApiError('CANCELED');
-    const response: unknown = await apiClient.get<unknown, unknown>(
-      `/facilities/${encodeURIComponent(facilityId)}/equipments/compliance`,
-      { signal },
-    );
-    if (signal?.aborted) throw new EquipmentApiError('CANCELED');
-    return parseEquipmentComplianceResponse(response, facilityId, (value) => parseEquipment(value));
-  } catch (error: unknown) {
-    throw signal?.aborted ? new EquipmentApiError('CANCELED') : normalizeError(error);
-  }
 }

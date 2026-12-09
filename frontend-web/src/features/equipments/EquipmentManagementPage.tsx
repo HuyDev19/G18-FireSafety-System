@@ -1,8 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, Loader2, RotateCcw, Search, Wrench } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Plus, RotateCcw, Search, Wrench } from 'lucide-react';
+import { useAuthStore } from '../../stores/useAuthStore';
 import { EquipmentComplianceTable } from './EquipmentComplianceTable';
 import { EquipmentFacilityFilter } from './EquipmentFacilityFilter';
-import type { EquipmentCondition, EquipmentExpiryStatus, EquipmentQuery } from './equipments.types';
+import { EquipmentMutationDialog } from './EquipmentMutationDialog';
+import type {
+  Equipment,
+  EquipmentCondition,
+  EquipmentExpiryStatus,
+  EquipmentMutationSuccess,
+  EquipmentQuery,
+} from './equipments.types';
 import { useEquipments } from './useEquipments';
 import './equipments.css';
 
@@ -28,13 +36,27 @@ function formatDate(value: string | null) {
   return dateFormat.format(new Date(value));
 }
 
-export function EquipmentManagementPage() {
+type EquipmentDialogState =
+  | { mode: 'create' }
+  | { mode: 'edit' | 'delete'; equipment: Equipment };
+
+export function EquipmentManagementPage({
+  onMutationSuccess,
+}: {
+  onMutationSuccess?: (result: EquipmentMutationSuccess) => void;
+} = {}) {
+  const user = useAuthStore((state) => state.user);
+  const mutationFocusRef = useRef<HTMLDivElement>(null);
+  const canMutate = user?.role === 'ADMIN' || user?.role === 'INSPECTOR';
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
   const [facility, setFacility] = useState<{ id: string; code: string; name: string } | null>(null);
   const [condition, setCondition] = useState<EquipmentCondition | ''>('');
   const [expiringSoon, setExpiringSoon] = useState(false);
   const [page, setPage] = useState(1);
+  const [dialog, setDialog] = useState<EquipmentDialogState | null>(null);
+  const [complianceRefreshSignal, setComplianceRefreshSignal] = useState(0);
+  const [mutationNotice, setMutationNotice] = useState('');
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -80,12 +102,36 @@ export function EquipmentManagementPage() {
     setPage(1);
   }
 
+  function reloadEquipmentData() {
+    list.retry();
+    setComplianceRefreshSignal((value) => value + 1);
+  }
+
+  function handleMutationSuccess(result: EquipmentMutationSuccess) {
+    reloadEquipmentData();
+    window.requestAnimationFrame(() => mutationFocusRef.current?.focus());
+    const action = result.action === 'created' ? 'đã được thêm'
+      : result.action === 'updated' ? 'đã được cập nhật' : 'đã được xóa';
+    setMutationNotice(`Thiết bị ${action}. Danh sách và đối chiếu đang được làm mới.`);
+    onMutationSuccess?.(result);
+  }
+
   return (
     <section className="equipments-page" aria-labelledby="equipments-title">
       <header className="equipments-heading">
-        <h1 id="equipments-title">Quản lý thiết bị PCCC</h1>
-        <p>Theo dõi tình trạng, cơ sở quản lý và thời hạn thiết bị.</p>
+        <div className="equipments-heading-row">
+          <div>
+            <h1 id="equipments-title">Quản lý thiết bị PCCC</h1>
+            <p>Theo dõi tình trạng, cơ sở quản lý và thời hạn thiết bị.</p>
+          </div>
+          {canMutate && (
+            <button type="button" className="equipments-button equipment-add-button" onClick={() => setDialog({ mode: 'create' })}>
+              <Plus size={18} aria-hidden="true" />Thêm thiết bị
+            </button>
+          )}
+        </div>
       </header>
+      {mutationNotice && <p className="equipment-mutation-notice" role="status" aria-live="polite">{mutationNotice}</p>}
 
       <div className="equipments-panel">
         <form className="equipments-filters" aria-label="Tìm kiếm và lọc thiết bị" onSubmit={(event) => event.preventDefault()}>
@@ -123,7 +169,7 @@ export function EquipmentManagementPage() {
           {data ? <><strong>{numberFormat.format(data.meta.total)}</strong> thiết bị trong phạm vi được cấp quyền</> : 'Danh sách được giới hạn theo quyền truy cập của tài khoản.'}
         </p>
 
-        <div className="equipments-results" aria-busy={isLoading}>
+        <div ref={mutationFocusRef} className="equipments-results" aria-busy={isLoading} tabIndex={-1}>
           {isLoading ? (
             <div className="equipments-state" role="status"><Loader2 className="equipments-loading-icon" size={26} aria-hidden="true" /><h2>{searchPending ? 'Đang cập nhật tìm kiếm…' : 'Đang tải danh sách thiết bị…'}</h2><p>Vui lòng chờ trong giây lát.</p></div>
           ) : error ? (
@@ -141,7 +187,7 @@ export function EquipmentManagementPage() {
             <div className="equipments-table-scroll" role="region" aria-label="Bảng thiết bị PCCC, có thể cuộn ngang" tabIndex={0}>
               <table className="equipments-table">
                 <caption className="equipments-sr-only">Danh sách thiết bị phòng cháy chữa cháy trong phạm vi được cấp quyền</caption>
-                <thead><tr>{['Thiết bị', 'Cơ sở', 'Số lượng', 'Tình trạng thiết bị', 'Tình trạng hạn dùng', 'Ngày hết hạn', 'Vị trí'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <thead><tr>{['Thiết bị', 'Cơ sở', 'Số lượng', 'Tình trạng thiết bị', 'Tình trạng hạn dùng', 'Ngày hết hạn', 'Vị trí', ...(canMutate ? ['Thao tác'] : [])].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
                 <tbody>{data.data.map((equipment) => (
                   <tr key={equipment.id}>
                     <th scope="row" className="equipments-identity">
@@ -158,6 +204,16 @@ export function EquipmentManagementPage() {
                     <td><span className={`equipments-badge equipments-expiry-${equipment.expiryStatus.toLowerCase().replace(/_/g, '-')}`}>{expiryLabels[equipment.expiryStatus]}</span></td>
                     <td><time dateTime={equipment.expiresAt}>{formatDate(equipment.expiresAt)}</time></td>
                     <td>{equipment.locationNote.trim() || 'Chưa cập nhật'}</td>
+                    {canMutate && (
+                      <td>
+                        <div className="equipments-row-actions">
+                          <button type="button" className="equipments-button" aria-label={`Sửa ${equipment.name}`}
+                            onClick={() => setDialog({ mode: 'edit', equipment })}>Sửa</button>
+                          <button type="button" className="equipments-button equipment-row-delete" aria-label={`Xóa ${equipment.name}`}
+                            onClick={() => setDialog({ mode: 'delete', equipment })}>Xóa</button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}</tbody>
               </table>
@@ -174,7 +230,19 @@ export function EquipmentManagementPage() {
           </nav>
         </footer>
       </div>
-      <EquipmentComplianceTable facilityId={facility?.id ?? null} facilityName={facility?.name} />
+      <EquipmentComplianceTable facilityId={facility?.id ?? null} facilityName={facility?.name}
+        refreshSignal={complianceRefreshSignal} />
+      {dialog && (
+        <EquipmentMutationDialog
+          key={`${dialog.mode}-${dialog.mode === 'create' ? 'new' : dialog.equipment.id}`}
+          mode={dialog.mode}
+          equipment={dialog.mode === 'create' ? undefined : dialog.equipment}
+          defaultFacility={facility}
+          onClose={() => setDialog(null)}
+          onSuccess={handleMutationSuccess}
+          onDataReload={reloadEquipmentData}
+        />
+      )}
     </section>
   );
 }

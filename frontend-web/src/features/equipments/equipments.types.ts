@@ -1,3 +1,5 @@
+import type { RiskLevelCode } from '../../types/pccc.types';
+
 export const EQUIPMENT_CONDITIONS = [
   'GOOD',
   'NEEDS_REPAIR',
@@ -39,6 +41,66 @@ export interface Equipment {
   isExpiringSoon: boolean;
   isOperational: boolean;
   facility?: EquipmentFacilitySummary;
+}
+
+export interface EquipmentMutationFields {
+  categoryCode: string;
+  name: string;
+  brandModel?: string | null;
+  serialNo?: string | null;
+  quantity?: number;
+  locationNote: string;
+  installedAt?: string;
+  lastInspectedAt?: string;
+  expiresAt: string;
+  condition?: EquipmentCondition;
+  qrCode?: string | null;
+}
+
+export interface CreateEquipmentInput extends EquipmentMutationFields {
+  facilityId: string;
+}
+
+export type UpdateEquipmentInput = Partial<EquipmentMutationFields>;
+
+export interface EquipmentRiskUpdate {
+  riskScore: number;
+  riskLevel: RiskLevelCode;
+  overriddenPreserved: boolean;
+}
+
+export interface EquipmentMutationResult {
+  equipment: Equipment;
+  riskUpdate?: EquipmentRiskUpdate;
+}
+
+export interface EquipmentDeleteResult {
+  id: string;
+  facilityId: string;
+  riskUpdate: EquipmentRiskUpdate;
+}
+
+export type EquipmentFormField =
+  | 'facilityId'
+  | 'categoryCode'
+  | 'name'
+  | 'brandModel'
+  | 'serialNo'
+  | 'quantity'
+  | 'locationNote'
+  | 'installedAt'
+  | 'lastInspectedAt'
+  | 'expiresAt'
+  | 'condition'
+  | 'qrCode';
+
+export type EquipmentFieldErrors = Partial<Record<EquipmentFormField, string>>;
+
+export interface EquipmentMutationSuccess {
+  action: 'created' | 'updated' | 'deleted';
+  facilityId: string;
+  equipmentId: string;
+  riskUpdate?: EquipmentRiskUpdate;
 }
 
 export interface EquipmentPagination {
@@ -132,11 +194,13 @@ export type EquipmentErrorCode =
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'RATE_LIMITED'
   | 'SERVER_ERROR'
   | 'NETWORK_ERROR'
   | 'TIMEOUT'
   | 'CANCELED'
   | 'MALFORMED_RESPONSE'
+  | 'SESSION_CHANGED'
   | 'API_ERROR'
   | 'UNKNOWN';
