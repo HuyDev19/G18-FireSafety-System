@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsDateString, IsEnum, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
-import { ScheduleStatus } from '../schedule-rules';
+import { InspectionType, ScheduleStatus } from '../schedule-rules';
 
 export class QuerySchedulesDto {
   @ApiPropertyOptional({
@@ -29,6 +29,17 @@ export class QuerySchedulesDto {
     message: 'status phải thuộc các giá trị: PLANNED, IN_PROGRESS, COMPLETED, OVERDUE, CANCELLED',
   })
   status?: ScheduleStatus;
+
+  @ApiPropertyOptional({
+    enum: InspectionType,
+    description: 'Lọc theo loại kiểm tra',
+  })
+  @IsOptional()
+  @IsEnum(InspectionType, {
+    message:
+      'inspectionType phải thuộc các giá trị: PERIODIC, SURPRISE, REINSPECTION',
+  })
+  inspectionType?: InspectionType;
 
   @ApiPropertyOptional({ description: 'Lọc theo ID cơ sở (UUID)' })
   @IsOptional()
