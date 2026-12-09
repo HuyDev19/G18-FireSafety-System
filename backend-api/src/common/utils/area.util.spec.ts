@@ -36,9 +36,12 @@ describe('Area Utility (FR-01 Scope & NFC Normalization)', () => {
   });
 
   describe('isAreaAllowed (IDOR & Substring Prevention)', () => {
-    it('should allow ADMIN and LEADER regardless of target district', () => {
+    it('should allow ADMIN regardless of target district, and enforce exact area for scoped LEADER', () => {
       expect(isAreaAllowed('Quận 1', 'Quận 7', 'ADMIN')).toBe(true);
-      expect(isAreaAllowed('Quận 1', 'Quận 7', 'LEADER')).toBe(true);
+      expect(isAreaAllowed('Quận 1', 'Quận 7', 'LEADER')).toBe(false);
+      expect(isAreaAllowed('Quận 1', 'Bình Tân', 'LEADER')).toBe(false);
+      expect(isAreaAllowed('Quận 1', 'Quận 1', 'LEADER')).toBe(true);
+      expect(isAreaAllowed('ALL', 'Bình Tân', 'LEADER')).toBe(true);
     });
 
     it('should allow if user areaCode is ALL', () => {

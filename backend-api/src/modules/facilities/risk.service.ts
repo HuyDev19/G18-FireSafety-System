@@ -117,12 +117,8 @@ export class RiskService {
   }
 
   /**
-   * TRIGGER 1: Tăng điểm rủi ro khi Lãnh đạo duyệt Biên bản kiểm tra PC03 (Inspection.status = APPROVED)
-   * - Lấy các vi phạm mới sinh từ các tiêu chí FAIL thuộc biên bản
-   * - Cộng điểm phạt theo khung NĐ 106/2025: CRITICAL (+15đ), MAJOR (+8đ), MINOR (+3đ)
-   * - Chạm trần tối đa 100đ
-   * - Cập nhật Facility.riskScore, Facility.riskLevel
-   * - Tạo bản ghi RiskScoreHistory phục vụ vẽ biểu đồ xu hướng (Trend Chart)
+   * TRIGGER 1: Đồng bộ điểm rủi ro 4 nhóm FR-03 khi Lãnh đạo duyệt Biên bản PC03 (Inspection.status = APPROVED)
+   * - Cập nhật lastInspectedAt và ủy quyền tính lại toàn diện 4 nhóm qua recalculateFacilityRisk()
    */
   async onInspectionApproved(
     facilityId: string,
@@ -130,13 +126,9 @@ export class RiskService {
     performedByUserId?: string,
     customReason?: string,
   ): Promise<TriggerApprovedResult> {
-    const facility = await this.prisma.facility.findUnique({
-      where: { id: facilityId },
-      include: {
-        violations: {
-          where: { inspectionId, status: 'OPEN' },
-        },
-      },
+    const facility = await this.prisma.facility.findFirst({
+      where: { id: facilityId, deletedAt: null },
+      select: { id: true, riskScore: true, riskLevel: true },
     });
 
     if (!facility) {
@@ -145,6 +137,7 @@ export class RiskService {
 
     const inspection = await this.prisma.inspection.findUnique({
       where: { id: inspectionId },
+      select: { id: true },
     });
 
     if (!inspection) {
@@ -152,80 +145,71 @@ export class RiskService {
     }
 
     const scoreBefore = facility.riskScore;
-
-    // Tính điểm phạt vi phạm
-    let penaltyScore = 0;
-    if (facility.violations && facility.violations.length > 0) {
-      for (const v of facility.violations) {
-        if (v.severity === 'CRITICAL') penaltyScore += 15;
-        else if (v.severity === 'MAJOR') penaltyScore += 8;
-        else penaltyScore += 3;
-      }
-    } else {
-      // Trường hợp không có vi phạm cụ thể nhưng biên bản kết luận FAIL (mặc định demo +30đ)
-      if (inspection.result === 'FAILED') {
-        penaltyScore = 30;
-      }
-    }
-
-    const scoreAfter = Math.min(100, Math.max(0, scoreBefore + penaltyScore));
-    const newRiskLevel = this.calculateRiskLevel(scoreAfter);
-
     const changeReason =
       customReason ||
-      `Lãnh đạo duyệt Biên bản PC03 (${inspectionId}): phát hiện ${facility.violations?.length || 0} vi phạm, tăng ${penaltyScore}đ rủi ro`;
+      `Lãnh đạo duyệt Biên bản PC03 (${inspectionId}): tính lại điểm rủi ro 4 nhóm FR-03`;
 
-    // Thực hiện trong transaction
-    const history = await this.prisma.$transaction(async (tx) => {
+    const { recalculated, riskScoreHistoryId } = await this.prisma.$transaction(async (tx) => {
       await tx.facility.update({
         where: { id: facilityId },
-        data: {
-          riskScore: scoreAfter,
-          riskLevel: newRiskLevel,
-          lastInspectedAt: new Date(),
-        },
+        data: { lastInspectedAt: new Date() },
       });
 
-      return await tx.riskScoreHistory.create({
-        data: {
-          facilityId,
-          inspectionId,
-          scoreBefore,
-          scoreAfter,
-          triggerEvent: 'INSPECTION_APPROVED',
-          changeReason,
-        },
+      const recalc = await this.recalculateFacilityRisk(facilityId, {
+        performedByUserId,
+        reason: changeReason,
+        triggerEvent: 'INSPECTION_APPROVED',
+        inspectionId,
+        tx,
       });
+
+      let historyId = recalc.riskScoreHistoryId;
+      if (!historyId) {
+        const createdHistory = await tx.riskScoreHistory.create({
+          data: {
+            facilityId,
+            inspectionId,
+            scoreBefore,
+            scoreAfter: recalc.appliedScore,
+            triggerEvent: 'INSPECTION_APPROVED',
+            changeReason,
+          },
+        });
+        historyId = createdHistory.id;
+      }
+
+      return { recalculated: recalc, riskScoreHistoryId: historyId };
     });
 
-    // Ghi AuditLog
     await this.auditService.createLog({
       userId: performedByUserId,
       action: 'INSPECTION_APPROVED_RISK_UPDATE',
       entity: 'FACILITY',
       entityId: facilityId,
       beforeData: { riskScore: scoreBefore, riskLevel: facility.riskLevel },
-      afterData: { riskScore: scoreAfter, riskLevel: newRiskLevel, penaltyScore },
+      afterData: {
+        riskScore: recalculated.appliedScore,
+        riskLevel: recalculated.appliedRiskLevel,
+        breakdown: recalculated.breakdown,
+        overriddenPreserved: recalculated.overriddenPreserved,
+      },
     });
 
     this.logger.log(
-      `[TRIGGER 1 - APPROVED] Cơ sở ${facilityId}: ${scoreBefore}đ -> ${scoreAfter}đ (${newRiskLevel})`,
+      `[TRIGGER 1 - APPROVED] Cơ sở ${facilityId}: ${scoreBefore}đ -> ${recalculated.appliedScore}đ (${recalculated.appliedRiskLevel})`,
     );
 
     return {
       scoreBefore,
-      scoreAfter,
-      riskLevel: newRiskLevel,
-      riskScoreHistoryId: history.id,
+      scoreAfter: recalculated.appliedScore,
+      riskLevel: recalculated.appliedRiskLevel,
+      riskScoreHistoryId,
     };
   }
 
   /**
-   * TRIGGER 2: Giảm điểm rủi ro khi Cán bộ xác nhận hoàn thành khắc phục vi phạm (Violation.status = RESOLVED)
-   * - Khấu trừ điểm phạt của vi phạm đã được khắc phục ra khỏi tổng điểm rủi ro
-   * - Tự động hạ mức nguy cơ (Ví dụ từ HIGH đỏ về MEDIUM vàng khi dưới 65đ)
-   * - Cập nhật Violation.resolvedAt & Violation.resolutionNote
-   * - Tạo bản ghi RiskScoreHistory ghi rõ lý do khắc phục phục vụ Trend Chart
+   * TRIGGER 2: Đồng bộ điểm rủi ro 4 nhóm FR-03 khi Cán bộ nghiệm thu khắc phục vi phạm (Violation.status = RESOLVED)
+   * - Đánh dấu vi phạm RESOLVED trước, sau đó gọi recalculateFacilityRisk() tính lại toàn bộ 4 nhóm từ đầu
    */
   async onViolationResolved(
     facilityId: string,
@@ -233,8 +217,9 @@ export class RiskService {
     performedByUserId?: string,
     options?: { deduction?: number; resolutionNote?: string },
   ): Promise<TriggerResolvedResult> {
-    const facility = await this.prisma.facility.findUnique({
-      where: { id: facilityId },
+    const facility = await this.prisma.facility.findFirst({
+      where: { id: facilityId, deletedAt: null },
+      select: { id: true, riskScore: true, riskLevel: true },
     });
 
     if (!facility) {
@@ -243,6 +228,7 @@ export class RiskService {
 
     const violation = await this.prisma.violation.findUnique({
       where: { id: violationId },
+      select: { id: true, facilityId: true, inspectionId: true, status: true },
     });
 
     if (!violation) {
@@ -254,28 +240,11 @@ export class RiskService {
     }
 
     const scoreBefore = facility.riskScore;
-
-    // Xác định số điểm được giảm
-    let deduction = options?.deduction;
-    if (deduction === undefined) {
-      if (violation.severity === 'CRITICAL') deduction = 15;
-      else if (violation.severity === 'MAJOR') deduction = 8;
-      else deduction = 3;
-
-      // Nếu điểm hiện tại cao do demo, cho phép trừ tương ứng
-      if (scoreBefore >= 70 && scoreBefore - 30 >= 40) {
-        deduction = 30;
-      }
-    }
-
-    const scoreAfter = Math.max(0, scoreBefore - deduction);
-    const newRiskLevel = this.calculateRiskLevel(scoreAfter);
-
     const resolutionNote =
       options?.resolutionNote ||
-      `Cán bộ xác nhận hoàn thành khắc phục vi phạm ${violationId}, giảm ${deduction}đ rủi ro`;
+      `Cán bộ xác nhận hoàn thành khắc phục vi phạm ${violationId}, tính lại điểm rủi ro 4 nhóm FR-03`;
 
-    const history = await this.prisma.$transaction(async (tx) => {
+    const { recalculated, riskScoreHistoryId } = await this.prisma.$transaction(async (tx) => {
       await tx.violation.update({
         where: { id: violationId },
         data: {
@@ -285,27 +254,32 @@ export class RiskService {
         },
       });
 
-      await tx.facility.update({
-        where: { id: facilityId },
-        data: {
-          riskScore: scoreAfter,
-          riskLevel: newRiskLevel,
-        },
+      const recalc = await this.recalculateFacilityRisk(facilityId, {
+        performedByUserId,
+        reason: resolutionNote,
+        triggerEvent: 'VIOLATION_RESOLVED',
+        inspectionId: violation.inspectionId ?? undefined,
+        tx,
       });
 
-      return await tx.riskScoreHistory.create({
-        data: {
-          facilityId,
-          inspectionId: violation.inspectionId,
-          scoreBefore,
-          scoreAfter,
-          triggerEvent: 'VIOLATION_RESOLVED',
-          changeReason: resolutionNote,
-        },
-      });
+      let historyId = recalc.riskScoreHistoryId;
+      if (!historyId) {
+        const createdHistory = await tx.riskScoreHistory.create({
+          data: {
+            facilityId,
+            inspectionId: violation.inspectionId,
+            scoreBefore,
+            scoreAfter: recalc.appliedScore,
+            triggerEvent: 'VIOLATION_RESOLVED',
+            changeReason: resolutionNote,
+          },
+        });
+        historyId = createdHistory.id;
+      }
+
+      return { recalculated: recalc, riskScoreHistoryId: historyId };
     });
 
-    // Ghi AuditLog
     await this.auditService.createLog({
       userId: performedByUserId,
       action: 'VIOLATION_RESOLVED_RISK_UPDATE',
@@ -318,21 +292,22 @@ export class RiskService {
       },
       afterData: {
         violationStatus: 'RESOLVED',
-        facilityRiskScore: scoreAfter,
-        facilityRiskLevel: newRiskLevel,
-        deduction,
+        facilityRiskScore: recalculated.appliedScore,
+        facilityRiskLevel: recalculated.appliedRiskLevel,
+        breakdown: recalculated.breakdown,
+        overriddenPreserved: recalculated.overriddenPreserved,
       },
     });
 
     this.logger.log(
-      `[TRIGGER 2 - RESOLVED] Cơ sở ${facilityId}: ${scoreBefore}đ -> ${scoreAfter}đ (${newRiskLevel})`,
+      `[TRIGGER 2 - RESOLVED] Cơ sở ${facilityId}: ${scoreBefore}đ -> ${recalculated.appliedScore}đ (${recalculated.appliedRiskLevel})`,
     );
 
     return {
       scoreBefore,
-      scoreAfter,
-      riskLevel: newRiskLevel,
-      riskScoreHistoryId: history.id,
+      scoreAfter: recalculated.appliedScore,
+      riskLevel: recalculated.appliedRiskLevel,
+      riskScoreHistoryId,
     };
   }
 
@@ -348,6 +323,7 @@ export class RiskService {
       performedByUserId?: string;
       reason?: string;
       triggerEvent?: string;
+      inspectionId?: string;
       tx?: Prisma.TransactionClient;
     },
   ): Promise<
@@ -355,6 +331,7 @@ export class RiskService {
       appliedScore: number;
       appliedRiskLevel: RiskLevelCode;
       overriddenPreserved: boolean;
+      riskScoreHistoryId?: string;
     }
   > {
     const db = options?.tx ?? this.prisma;
@@ -464,6 +441,7 @@ export class RiskService {
       };
     }
 
+    let riskScoreHistoryId: string | undefined;
     if (facility.riskScore !== calculated.score || facility.riskLevel !== calculated.riskLevel) {
       await db.facility.update({
         where: { id: facility.id },
@@ -473,15 +451,17 @@ export class RiskService {
         },
       });
 
-      await db.riskScoreHistory.create({
+      const history = await db.riskScoreHistory.create({
         data: {
           facilityId: facility.id,
+          ...(options?.inspectionId ? { inspectionId: options.inspectionId } : {}),
           scoreBefore: facility.riskScore,
           scoreAfter: calculated.score,
           triggerEvent: options?.triggerEvent || 'FACILITY_RECALCULATED',
           changeReason: reason,
         },
       });
+      riskScoreHistoryId = history?.id;
     }
 
     return {
@@ -489,6 +469,7 @@ export class RiskService {
       appliedScore: calculated.score,
       appliedRiskLevel: calculated.riskLevel,
       overriddenPreserved: false,
+      riskScoreHistoryId,
     };
   }
 
@@ -532,7 +513,7 @@ export class RiskService {
         currentUser.areaCode &&
         !parseAreaCodes(currentUser.areaCode).includes('ALL')
       ) {
-        if (!isAreaAllowed(currentUser.areaCode, facility.district, currentUser.role)) {
+        if (!isAreaAllowed(currentUser.areaCode, facility.district)) {
           throw new ForbiddenException(
             'Lãnh đạo không có quyền xem lịch sử rủi ro cơ sở ngoài địa bàn phụ trách',
           );

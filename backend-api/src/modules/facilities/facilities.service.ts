@@ -96,7 +96,7 @@ export class FacilitiesService {
       currentUser.areaCode &&
       !parseAreaCodes(currentUser.areaCode).includes('ALL')
     ) {
-      if (!isAreaAllowed(currentUser.areaCode, facility.district, currentUser.role)) {
+      if (!isAreaAllowed(currentUser.areaCode, facility.district)) {
         throw new ForbiddenException('Lãnh đạo không có quyền truy cập cơ sở ngoài địa bàn phụ trách');
       }
     }
