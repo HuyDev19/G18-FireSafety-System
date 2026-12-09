@@ -15,6 +15,7 @@ const businessErrors: Record<string, ScheduleCreateErrors> = {
   'Cán bộ kiểm tra không tồn tại, không đúng vai trò INSPECTOR hoặc đang bị khóa': { inspectorId: 'Cán bộ không còn đủ điều kiện. Vui lòng chọn cán bộ đang hoạt động.' },
   'Ngày dự kiến không được nằm trong quá khứ': { plannedDate: 'Ngày dự kiến không được nằm trong quá khứ.' },
   'Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc (NĐ 105/2025 Điều 14)': { plannedDate: 'Lịch định kỳ phải được báo trước tối thiểu 3 ngày làm việc. Vui lòng chọn ngày khác.' },
+  'Lịch kiểm tra định kỳ không được đặt vào cuối tuần hoặc ngày lễ': { plannedDate: 'Lịch định kỳ không được đặt vào cuối tuần hoặc ngày lễ.' },
 };
 export class ScheduleCreateError extends Error {
   constructor(public readonly code: SchedulesApiError['code'], public readonly uncertain: boolean,

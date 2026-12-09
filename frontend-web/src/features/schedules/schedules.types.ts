@@ -6,7 +6,7 @@ export type ScheduleStatus = typeof SCHEDULE_STATUSES[number];
 export type InspectionType = typeof INSPECTION_TYPES[number];
 
 // Leader confirmed 2026-12-07. Enable only after Role 4 merges BOTH query DTO and service filtering.
-export const SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE: boolean = false;
+export const SCHEDULE_INSPECTION_TYPE_FILTER_AVAILABLE: boolean = true;
 
 export interface Schedule {
   id: string;

@@ -16,7 +16,7 @@ export async function getScheduleCalendar(query: SchedulesQuery, signal?: AbortS
       if (totalPages > MAX_CALENDAR_PAGES) throw new SchedulesApiError('INCOMPLETE_DATA');
       const rows = new Map<string, Schedule>();
       for (let page = 1; page <= Math.max(1, totalPages); page += 1) {
-        const result = page === 1 ? first : await getSchedules({ ...query, page, limit: 100 }, signal);
+        const result = page === 1 ? first : await getSchedules({ ...query, fromDate, toDate, page, limit: 100 }, signal);
         if (result.meta.total !== total || result.meta.totalPages !== totalPages
           || result.data.length !== Math.min(100, Math.max(0, total - (page - 1) * 100))) {
           throw new SchedulesApiError('INCOMPLETE_DATA');
