@@ -82,7 +82,7 @@ export class UsersService {
       currentUser.areaCode &&
       !parseAreaCodes(currentUser.areaCode).includes('ALL')
     ) {
-      const isAllowedArea = isAreaAllowed(currentUser.areaCode, facility.district, currentUser.role);
+      const isAllowedArea = isAreaAllowed(currentUser.areaCode, facility.district);
       if (!isAllowedArea) {
         throw new ForbiddenException(
           'Lãnh đạo không có quyền cấp tài khoản cho cơ sở nằm ngoài địa bàn phụ trách',
@@ -407,10 +407,10 @@ export class UsersService {
     ) {
       const userAreas = parseAreaCodes(user.areaCode);
       const hasAreaOverlap = userAreas.some((area) =>
-        isAreaAllowed(currentUser.areaCode, area, currentUser.role),
+        isAreaAllowed(currentUser.areaCode, area),
       );
       const hasFacilityInScope = user.ownedFacilities.some((fac) =>
-        isAreaAllowed(currentUser.areaCode, fac.district, currentUser.role),
+        isAreaAllowed(currentUser.areaCode, fac.district),
       );
 
       if (!hasAreaOverlap && !hasFacilityInScope) {

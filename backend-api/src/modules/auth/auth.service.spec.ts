@@ -90,7 +90,10 @@ describe('AuthService (FR-01 Auth, MFA, Lockout & Token Rotation)', () => {
       );
       expect(mockJwtService.signAsync).toHaveBeenCalledWith(
         { sub: 'staff-1', isTempMfa: true },
-        expect.objectContaining({ expiresIn: '5m' }),
+        expect.objectContaining({
+          secret: 'test-jwt-secret:mfa',
+          expiresIn: '5m',
+        }),
       );
     });
 
@@ -207,6 +210,9 @@ describe('AuthService (FR-01 Auth, MFA, Lockout & Token Rotation)', () => {
         '10.0.0.1',
       );
 
+      expect(mockJwtService.verifyAsync).toHaveBeenCalledWith('temp-mfa-token', {
+        secret: 'test-jwt-secret:mfa',
+      });
       expect(result.accessToken).toBe('access-token-1');
       expect(result.refreshToken).toBe('refresh-token-1');
       expect(mockAuditService.createLog).toHaveBeenCalledWith(

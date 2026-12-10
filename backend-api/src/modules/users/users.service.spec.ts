@@ -238,6 +238,33 @@ describe('UsersService - Identity Provisioning (FR-01)', () => {
         }),
       );
     });
+
+    it('should throw ForbiddenException (403 IDOR) when scoped LEADER (Quận 1) provisions owner in Bình Tân', async () => {
+      const scopedLeaderQ1: AuthenticatedUser = {
+        id: 'leader-q1',
+        email: 'leader.q1@pccc.gov.vn',
+        role: RoleCode.LEADER,
+        areaCode: 'Quận 1',
+        fullName: 'Lãnh đạo Q1',
+      };
+
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        id: 'fac-bt',
+        code: 'CS-HCM-BTA-001',
+        name: 'Kho Bình Tân',
+        district: 'Quận Bình Tân',
+        assignedInspectorId: 'other-inspector',
+        ownerPhone: '0901111111',
+      });
+
+      await expect(
+        service.provisionOwner(scopedLeaderQ1, {
+          email: 'owner.bt@example.com',
+          fullName: 'Chủ Bình Tân',
+          facilityId: 'fac-bt',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 
   describe('findAll (Area Scope & Filters)', () => {
@@ -362,6 +389,37 @@ describe('UsersService - Identity Provisioning (FR-01)', () => {
 
       const result = await service.findById(inspectorQ1, 'owner-q1');
       expect(result.id).toBe('owner-q1');
+    });
+
+    it('should reject scoped LEADER (Quận 1) viewing user from Bình Tân (403 IDOR)', async () => {
+      const scopedLeaderQ1: AuthenticatedUser = {
+        id: 'leader-q1',
+        email: 'leader.q1@pccc.gov.vn',
+        role: RoleCode.LEADER,
+        areaCode: 'Quận 1',
+        fullName: 'Lãnh đạo Q1',
+      };
+
+      mockPrisma.user.findFirst.mockResolvedValue({
+        id: 'owner-bt',
+        email: 'owner.bt@example.com',
+        role: RoleCode.OWNER,
+        areaCode: null,
+        provisionedById: 'admin-1',
+        ownedFacilities: [
+          {
+            id: 'fac-bt',
+            code: 'CS-BT',
+            name: 'Cơ sở Bình Tân',
+            district: 'Quận Bình Tân',
+            assignedInspectorId: 'inspector-bt',
+          },
+        ],
+      });
+
+      await expect(service.findById(scopedLeaderQ1, 'owner-bt')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
