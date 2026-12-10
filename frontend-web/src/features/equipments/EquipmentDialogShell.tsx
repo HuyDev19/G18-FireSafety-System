@@ -134,7 +134,7 @@ export function EquipmentDialogShell({
           </div>
           <button type="button" className="equipment-dialog-close" onClick={onClose} disabled={!canClose}
             aria-label="Đóng hộp thoại">
-            <X size={18} aria-hidden="true" />
+            <X size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </header>
         {children}

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Building2, ChevronLeft, ChevronRight, Loader2, RotateCcw, Search, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
+import { Role2Select } from '../equipments/Role2Select';
+import type { Role2SelectOption } from '../equipments/role2Select.helpers';
 import { FacilitiesApiError } from './facilities.api';
 import type { FacilitiesQuery, FacilityListItem } from './facilities.types';
 import { useFacilityList } from './useFacilityList';
@@ -136,6 +138,18 @@ export function FacilityListPage() {
   const canRetry = error && !['UNAUTHORIZED', 'FORBIDDEN', 'BAD_REQUEST'].includes(error.code);
   const typeOptions = types.data ?? [];
   const unknownSelectedType = !!query.facilityTypeId && !typeOptions.some((type) => type.id === query.facilityTypeId);
+  const typeSelectOptions = useMemo<Role2SelectOption[]>(() => [
+    { value: '', label: types.status === 'loading' ? 'Đang tải loại hình…' : 'Tất cả' },
+    ...(unknownSelectedType ? [{ value: query.facilityTypeId ?? '', label: 'Loại hình trong bộ lọc' }] : []),
+    ...typeOptions.map((type) => ({ value: type.id, label: type.name })),
+  ], [query.facilityTypeId, typeOptions, types.status, unknownSelectedType]);
+  const riskSelectOptions = useMemo<Role2SelectOption[]>(() => [
+    { value: '', label: 'Tất cả' },
+    ...(!parsed.validRisk ? [{ value: parsed.rawRisk, label: 'Giá trị không hợp lệ', disabled: true }] : []),
+    { value: 'LOW', label: 'Thấp' },
+    { value: 'MEDIUM', label: 'Trung bình' },
+    { value: 'HIGH', label: 'Cao' },
+  ], [parsed.rawRisk, parsed.validRisk]);
   const rowStart = data && data.data.length ? (data.meta.page - 1) * data.meta.limit + 1 : 0;
   const rowEnd = data && data.data.length ? rowStart + data.data.length - 1 : 0;
   const returnTo = `${location.pathname}${location.search}`;
@@ -152,7 +166,7 @@ export function FacilityListPage() {
           <div className="facilities-search-field">
             <label htmlFor="facilities-search">Tìm kiếm cơ sở</label>
             <div className="facilities-search-control">
-              <Search size={18} aria-hidden="true" />
+              <Search size={18} strokeWidth={1.75} aria-hidden="true" />
               <input ref={searchInput} id="facilities-search" type="search" autoComplete="off" placeholder="Mã, tên, địa chỉ, chủ cơ sở"
                 value={inputs.search} onChange={(event) => setDraft({ ...inputs, search: event.target.value })} />
               {inputs.search && <button type="button" onClick={() => { changeFilters({ search: '' }); setDraft({ ...inputs, search: '' }); searchInput.current?.focus(); }} aria-label="Xóa từ khóa tìm kiếm"><X size={18} aria-hidden="true" /></button>}
@@ -165,21 +179,15 @@ export function FacilityListPage() {
           </div>
           <div className="facilities-field">
             <label htmlFor="facilities-type">Loại hình cơ sở</label>
-            <select id="facilities-type" value={query.facilityTypeId ?? ''} disabled={types.status === 'loading'}
-              aria-describedby={types.error ? 'facilities-type-error' : undefined}
-              onChange={(event) => changeFilters({ facilityTypeId: event.target.value })}>
-              <option value="">{types.status === 'loading' ? 'Đang tải loại hình…' : 'Tất cả'}</option>
-              {unknownSelectedType && <option value={query.facilityTypeId}>Loại hình trong bộ lọc</option>}
-              {typeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-            </select>
+            <Role2Select id="facilities-type" label="Loại hình cơ sở" value={query.facilityTypeId ?? ''}
+              options={typeSelectOptions} disabled={types.status === 'loading'} invalid={!!types.error}
+              describedBy={types.error ? 'facilities-type-error' : undefined}
+              onChange={(facilityTypeId) => changeFilters({ facilityTypeId })} />
           </div>
           <div className="facilities-field">
             <label htmlFor="facilities-risk">Mức độ rủi ro</label>
-            <select id="facilities-risk" value={parsed.rawRisk} onChange={(event) => changeFilters({ riskLevel: event.target.value })}>
-              <option value="">Tất cả</option>
-              {!parsed.validRisk && <option value={parsed.rawRisk} disabled>Giá trị không hợp lệ</option>}
-              <option value="LOW">Thấp</option><option value="MEDIUM">Trung bình</option><option value="HIGH">Cao</option>
-            </select>
+            <Role2Select id="facilities-risk" label="Mức độ rủi ro" value={parsed.rawRisk} options={riskSelectOptions}
+              invalid={!parsed.validRisk} onChange={(riskLevel) => changeFilters({ riskLevel })} />
           </div>
           <button type="button" className="facilities-button facilities-reset" disabled={!canClear} onClick={clearFilters}><RotateCcw size={16} aria-hidden="true" />Xóa bộ lọc</button>
           <p id="facilities-district-help" className="facilities-filter-help">Quận/huyện được đối chiếu theo tên chính xác trong hồ sơ cơ sở.</p>
@@ -200,7 +208,10 @@ export function FacilityListPage() {
           {isLoading ? (
             <div className="facilities-state" role="status"><Loader2 className="facilities-loading-icon" size={26} aria-hidden="true" /><h2>{pending ? 'Đang cập nhật bộ lọc…' : 'Đang tải danh sách cơ sở…'}</h2><p>Vui lòng chờ trong giây lát.</p></div>
           ) : error ? (
-            <div className="facilities-state facilities-error" role="alert"><AlertCircle size={28} aria-hidden="true" /><h2>Chưa thể hiển thị danh sách</h2><p>{error.message}</p>
+            <div className="facilities-state facilities-error" role="alert"><AlertCircle size={28} aria-hidden="true" /><h2>
+              {error.code === 'FORBIDDEN' ? 'Không có quyền xem danh sách cơ sở'
+                : error.code === 'UNAUTHORIZED' ? 'Phiên đăng nhập đã hết hạn' : 'Chưa thể hiển thị danh sách'}
+            </h2><p>{error.message}</p>
               {canRetry && <button type="button" className="facilities-button" onClick={retryList}>Thử lại</button>}
               {error.code === 'BAD_REQUEST' && canClear && <button type="button" className="facilities-button" onClick={clearFilters}>Xóa bộ lọc</button>}
             </div>
@@ -222,11 +233,15 @@ export function FacilityListPage() {
         </div>
 
         <footer className="facilities-pagination">
-          <p aria-live="polite">{data ? `Hiển thị ${numberFormat.format(rowStart)}–${numberFormat.format(rowEnd)} trên ${numberFormat.format(data.meta.total)} cơ sở` : 'Kết quả được phân trang trên máy chủ'}</p>
+          {data && <p aria-live="polite">Hiển thị {numberFormat.format(rowStart)}–{numberFormat.format(rowEnd)} trên {numberFormat.format(data.meta.total)} cơ sở</p>}
           <nav aria-label="Phân trang cơ sở">
-            <button type="button" className="facilities-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page <= 1} onClick={() => changePage((data?.meta.page ?? 1) - 1)}><ChevronLeft size={16} aria-hidden="true" />Trước</button>
-            <span>{data ? data.meta.totalPages === 0 ? 'Không có trang dữ liệu' : `Trang ${data.meta.page} / ${data.meta.totalPages}` : 'Đang chờ dữ liệu'}</span>
-            <button type="button" className="facilities-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page >= data.meta.totalPages} onClick={() => changePage((data?.meta.page ?? 1) + 1)}>Sau<ChevronRight size={16} aria-hidden="true" /></button>
+            <button type="button" className="facilities-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page <= 1} onClick={() => changePage((data?.meta.page ?? 1) - 1)}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Trước</button>
+            <span>{data ? data.meta.totalPages === 0 ? 'Chưa có trang kết quả' : `Trang ${data.meta.page} / ${data.meta.totalPages}`
+              : error?.code === 'FORBIDDEN' ? 'Không có quyền xem dữ liệu'
+                : error?.code === 'UNAUTHORIZED' ? 'Phiên đăng nhập đã hết hạn'
+                  : error ? 'Không tải được dữ liệu'
+                    : isLoading ? 'Đang tải dữ liệu…' : list.status === 'canceled' ? 'Yêu cầu đã bị hủy' : 'Chưa có dữ liệu'}</span>
+            <button type="button" className="facilities-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page >= data.meta.totalPages} onClick={() => changePage((data?.meta.page ?? 1) + 1)}>Sau<ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
           </nav>
         </footer>
       </div>

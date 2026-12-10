@@ -6,10 +6,12 @@ import type { FacilitiesPagination, FacilityListItem } from '../facilities/facil
 import { ModalFocusScopeContext } from './modalFocusScopeContext';
 import { useProvisionFacilities } from './useProvisionFacilities';
 
-export function ProvisionFacilityLookup({ selected, onSelect, disabled }: {
+export function ProvisionFacilityLookup({ selected, onSelect, disabled, required = false, invalid = false }: {
   selected: FacilityListItem | null;
   onSelect: (facility: FacilityListItem | null) => void;
   disabled: boolean;
+  required?: boolean;
+  invalid?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -149,12 +151,13 @@ export function ProvisionFacilityLookup({ selected, onSelect, disabled }: {
   };
   return (
     <div className="users-facility-lookup form-label" ref={container} onBlur={handleBlur}>
-      <label htmlFor="owner-facility-id">Cơ sở cấp tài khoản</label>
+      <label htmlFor="owner-facility-id">Cơ sở cấp tài khoản{required && <> <span className="text-red-700" aria-hidden="true">*</span></>}</label>
       <div className="users-facility-input">
         <input id="owner-facility-id" ref={input} role="combobox" className="field-control"
-          aria-autocomplete="list" aria-expanded={visible} aria-controls={visible ? `${id}-list` : undefined}
+          aria-autocomplete="list" aria-required={required || undefined} aria-invalid={invalid || undefined}
+          aria-expanded={visible} aria-controls={visible ? `${id}-list` : undefined}
           aria-activedescendant={visible && options[activeIndex] ? `${id}-option-${activeIndex}` : undefined}
-          aria-describedby={`${id}-selection ${id}-policy`} disabled={disabled}
+          aria-describedby={[`${id}-selection`, `${id}-policy`, invalid ? `${id}-error` : ''].filter(Boolean).join(' ')} disabled={disabled}
           value={open ? search : selected?.name ?? search} placeholder="Tìm tên, mã hoặc địa chỉ cơ sở..."
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKeyDown}
           onChange={(event) => { setSearch(event.target.value); setPage(1); setOpen(true); }} />
@@ -164,6 +167,7 @@ export function ProvisionFacilityLookup({ selected, onSelect, disabled }: {
           <ChevronDown size={18} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
+      {invalid && <span id={`${id}-error`} role="alert" className="caption-copy mt-2 block font-medium text-red-700">Vui lòng chọn cơ sở chưa có tài khoản.</span>}
       {visible && createPortal(<div ref={results} data-modal-portal={modalFocusScopeId ?? undefined}
         className="users-facility-results"
         style={{ position: 'fixed', visibility: 'hidden' }}

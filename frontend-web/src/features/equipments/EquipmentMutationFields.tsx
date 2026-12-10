@@ -1,11 +1,13 @@
 import { useId } from 'react';
 import { EQUIPMENT_CONDITIONS } from './equipments.types';
 import type {
-  Equipment,
   EquipmentCondition,
   EquipmentFieldErrors,
 } from './equipments.types';
 import { EquipmentFacilityFilter } from './EquipmentFacilityFilter';
+import { EquipmentDateInput } from './EquipmentDateInput';
+import { Role2Select } from './Role2Select';
+import type { Role2SelectOption } from './role2Select.helpers';
 
 export interface EquipmentFacilityChoice {
   id: string;
@@ -32,10 +34,10 @@ interface EquipmentMutationFieldsProps {
   mode: 'create' | 'edit';
   values: EquipmentFormValues;
   errors: EquipmentFieldErrors;
-  equipment?: Equipment;
   fixedFacility?: EquipmentFacilityChoice;
   disabled: boolean;
   onChange: <Key extends keyof EquipmentFormValues>(key: Key, value: EquipmentFormValues[Key]) => void;
+  onDateDraftValidityChange: (field: 'installedAt' | 'lastInspectedAt' | 'expiresAt', invalid: boolean) => void;
 }
 
 const conditionLabels: Record<EquipmentCondition, string> = {
@@ -45,6 +47,10 @@ const conditionLabels: Record<EquipmentCondition, string> = {
   BROKEN: 'Hư hỏng',
   EXPIRED: 'Đã hết hạn',
 };
+const conditionSelectOptions: Role2SelectOption[] = EQUIPMENT_CONDITIONS.map((condition) => ({
+  value: condition,
+  label: conditionLabels[condition],
+}));
 
 function ErrorText({ id, message }: { id: string; message?: string }) {
   return message ? <span id={id} className="equipment-field-error">{message}</span> : null;
@@ -54,10 +60,10 @@ export function EquipmentMutationFields({
   mode,
   values,
   errors,
-  equipment,
   fixedFacility,
   disabled,
   onChange,
+  onDateDraftValidityChange,
 }: EquipmentMutationFieldsProps) {
   const id = useId();
   const fieldId = (field: string) => `${id}-${field}`;
@@ -72,14 +78,13 @@ export function EquipmentMutationFields({
           {fixedFacility ? (
             <>
               <label htmlFor={fieldId('facilityId')}>Cơ sở kinh doanh</label>
-              <select id={fieldId('facilityId')} value={fixedFacility.id} disabled>
-                <option value={fixedFacility.id}>
-                  {fixedFacility.name}{fixedFacility.code ? ` · ${fixedFacility.code}` : ''}
-                </option>
-              </select>
+              <Role2Select id={fieldId('facilityId')} label="Cơ sở kinh doanh" value={fixedFacility.id}
+                options={[{ value: fixedFacility.id, label: `${fixedFacility.name}${fixedFacility.code ? ` · ${fixedFacility.code}` : ''}` }]}
+                onChange={() => undefined} disabled />
             </>
           ) : (
-            <EquipmentFacilityFilter value={values.facility} onChange={(value) => onChange('facility', value)} />
+            <EquipmentFacilityFilter value={values.facility} onChange={(value) => onChange('facility', value)}
+              required invalid={!!errors.facilityId} describedBy={`${fieldId('facilityId')}-error`} />
           )}
           <ErrorText id={`${fieldId('facilityId')}-error`} message={errors.facilityId} />
         </div>
@@ -89,7 +94,6 @@ export function EquipmentMutationFields({
         <input id={fieldId('categoryCode')} data-dialog-autofocus name="categoryCode" autoComplete="off"
           value={values.categoryCode} onChange={(event) => onChange('categoryCode', event.target.value)}
           aria-invalid={!!errors.categoryCode} aria-describedby={describedBy('categoryCode')} required />
-        <small>Backend chưa cung cấp danh mục chọn sẵn; nhập mã nhóm theo nghiệp vụ.</small>
         <ErrorText id={`${fieldId('categoryCode')}-error`} message={errors.categoryCode} />
       </div>
       <div className="equipment-dialog-field">
@@ -103,13 +107,11 @@ export function EquipmentMutationFields({
         <label htmlFor={fieldId('brandModel')}>Hãng / model</label>
         <input id={fieldId('brandModel')} name="brandModel" value={values.brandModel}
           onChange={(event) => onChange('brandModel', event.target.value)} />
-        <small>Để trống khi thêm mới hoặc xóa giá trị đã lưu.</small>
       </div>
       <div className="equipment-dialog-field">
         <label htmlFor={fieldId('serialNo')}>Số sê-ri</label>
         <input id={fieldId('serialNo')} name="serialNo" value={values.serialNo}
           onChange={(event) => onChange('serialNo', event.target.value)} />
-        <small>Để trống khi thêm mới hoặc xóa giá trị đã lưu.</small>
       </div>
       <div className="equipment-dialog-field">
         <label htmlFor={fieldId('quantity')}>Số lượng</label>
@@ -120,12 +122,9 @@ export function EquipmentMutationFields({
       </div>
       <div className="equipment-dialog-field">
         <label htmlFor={fieldId('condition')}>Tình trạng thiết bị</label>
-        <select id={fieldId('condition')} name="condition" value={values.condition}
-          onChange={(event) => onChange('condition', event.target.value as EquipmentCondition)}>
-          {EQUIPMENT_CONDITIONS.map((condition) => (
-            <option key={condition} value={condition}>{conditionLabels[condition]}</option>
-          ))}
-        </select>
+        <Role2Select id={fieldId('condition')} label="Tình trạng thiết bị" value={values.condition}
+          options={conditionSelectOptions} onChange={(value) => onChange('condition', value as EquipmentCondition)}
+          disabled={disabled} />
       </div>
       <div className="equipment-dialog-field equipment-dialog-field-full">
         <label htmlFor={fieldId('locationNote')}>Vị trí lắp đặt / ghi chú <span aria-hidden="true">*</span></label>
@@ -136,32 +135,32 @@ export function EquipmentMutationFields({
       </div>
       <div className="equipment-dialog-field">
         <label htmlFor={fieldId('installedAt')}>Ngày lắp đặt</label>
-        <input id={fieldId('installedAt')} name="installedAt" type="date" value={values.installedAt}
-          onChange={(event) => onChange('installedAt', event.target.value)}
-          aria-invalid={!!errors.installedAt} aria-describedby={describedBy('installedAt')} />
-        {mode === 'edit' && equipment?.installedAt && <small>API hiện không hỗ trợ xóa ngày đã lưu.</small>}
-        <ErrorText id={`${fieldId('installedAt')}-error`} message={errors.installedAt} />
+        <EquipmentDateInput id={fieldId('installedAt')} name="installedAt" label="Ngày lắp đặt" value={values.installedAt}
+          onChange={(value) => onChange('installedAt', value)}
+          onDraftValidityChange={(invalid) => onDateDraftValidityChange('installedAt', invalid)}
+          errorMessage={errors.installedAt}
+          invalid={!!errors.installedAt} describedBy={describedBy('installedAt')} />
       </div>
       <div className="equipment-dialog-field">
         <label htmlFor={fieldId('lastInspectedAt')}>Ngày kiểm định gần nhất</label>
-        <input id={fieldId('lastInspectedAt')} name="lastInspectedAt" type="date" value={values.lastInspectedAt}
-          onChange={(event) => onChange('lastInspectedAt', event.target.value)}
-          aria-invalid={!!errors.lastInspectedAt} aria-describedby={describedBy('lastInspectedAt')} />
-        {mode === 'edit' && equipment?.lastInspectedAt && <small>API hiện không hỗ trợ xóa ngày đã lưu.</small>}
-        <ErrorText id={`${fieldId('lastInspectedAt')}-error`} message={errors.lastInspectedAt} />
+        <EquipmentDateInput id={fieldId('lastInspectedAt')} name="lastInspectedAt" label="Ngày kiểm định gần nhất" value={values.lastInspectedAt}
+          onChange={(value) => onChange('lastInspectedAt', value)}
+          onDraftValidityChange={(invalid) => onDateDraftValidityChange('lastInspectedAt', invalid)}
+          errorMessage={errors.lastInspectedAt}
+          invalid={!!errors.lastInspectedAt} describedBy={describedBy('lastInspectedAt')} />
       </div>
       <div className="equipment-dialog-field">
         <label htmlFor={fieldId('expiresAt')}>Hạn kiểm định / bảo dưỡng <span aria-hidden="true">*</span></label>
-        <input id={fieldId('expiresAt')} name="expiresAt" type="date" value={values.expiresAt}
-          onChange={(event) => onChange('expiresAt', event.target.value)}
-          aria-invalid={!!errors.expiresAt} aria-describedby={describedBy('expiresAt')} required />
-        <ErrorText id={`${fieldId('expiresAt')}-error`} message={errors.expiresAt} />
+        <EquipmentDateInput id={fieldId('expiresAt')} name="expiresAt" label="Hạn kiểm định / bảo dưỡng" value={values.expiresAt}
+          onChange={(value) => onChange('expiresAt', value)}
+          onDraftValidityChange={(invalid) => onDateDraftValidityChange('expiresAt', invalid)}
+          errorMessage={errors.expiresAt}
+          invalid={!!errors.expiresAt} describedBy={describedBy('expiresAt')} required />
       </div>
       <div className="equipment-dialog-field">
         <label htmlFor={fieldId('qrCode')}>Mã QR</label>
         <input id={fieldId('qrCode')} name="qrCode" value={values.qrCode}
           onChange={(event) => onChange('qrCode', event.target.value)} />
-        <small>Để trống khi thêm mới hoặc xóa giá trị đã lưu.</small>
       </div>
     </fieldset>
   );

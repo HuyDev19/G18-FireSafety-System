@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useAuthStore } from "../../stores/useAuthStore";
+import { Role2Select } from "../equipments/Role2Select";
+import type { Role2SelectOption } from "../equipments/role2Select.helpers";
 import "./userManagement.css";
 import {
   ChangePasswordModal,
@@ -35,6 +37,18 @@ import { PasswordResetResultDialog } from './PasswordResetResultDialog';
 
 type UserFilter = "ALL" | "ADMIN" | "LEADER" | "INSPECTOR" | "OWNER";
 type StatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
+const roleFilterOptions: Role2SelectOption[] = [
+  { value: "ALL", label: "Tất cả vai trò" },
+  { value: "ADMIN", label: "Quản trị viên" },
+  { value: "LEADER", label: "Lãnh đạo" },
+  { value: "INSPECTOR", label: "Cán bộ kiểm tra" },
+  { value: "OWNER", label: "Chủ cơ sở" },
+];
+const statusFilterOptions: Role2SelectOption[] = [
+  { value: "ALL", label: "Tất cả trạng thái" },
+  { value: "ACTIVE", label: "Đang hoạt động" },
+  { value: "INACTIVE", label: "Bị khóa" },
+];
 type PaginationItem = number | "ellipsis";
 
 const USERS_PER_PAGE = 10;
@@ -618,7 +632,7 @@ export function UserManagementPage() {
                   className="users-search-focus"
                   aria-label="Tập trung vào ô tìm kiếm người dùng"
                 >
-                  <Search size={17} aria-hidden="true" />
+                  <Search size={18} strokeWidth={1.75} aria-hidden="true" />
                 </button>
                 <input
                   id="users-search"
@@ -637,39 +651,29 @@ export function UserManagementPage() {
             <div className="users-filter-fields">
               <div className="users-filter-field">
                 <label htmlFor="users-role" className="form-label">Vai trò</label>
-                <select
+                <Role2Select
                   id="users-role"
+                  label="Vai trò"
                   value={roleFilter}
-                  onChange={(event) => {
-                    setRoleFilter(event.target.value as UserFilter);
+                  options={roleFilterOptions}
+                  onChange={(value) => {
+                    setRoleFilter(value as UserFilter);
                     setCurrentPage(1);
                   }}
-                  className="filter-control"
-                  aria-label="Lọc theo vai trò"
-                >
-                  <option value="ALL">Tất cả vai trò</option>
-                  <option value="ADMIN">Quản trị viên</option>
-                  <option value="LEADER">Lãnh đạo</option>
-                  <option value="INSPECTOR">Cán bộ kiểm tra</option>
-                  <option value="OWNER">Chủ cơ sở</option>
-                </select>
+                />
               </div>
               <div className="users-filter-field">
                 <label htmlFor="users-status" className="form-label">Trạng thái</label>
-                <select
+                <Role2Select
                   id="users-status"
+                  label="Trạng thái"
                   value={statusFilter}
-                  onChange={(event) => {
-                    setStatusFilter(event.target.value as StatusFilter);
+                  options={statusFilterOptions}
+                  onChange={(value) => {
+                    setStatusFilter(value as StatusFilter);
                     setCurrentPage(1);
                   }}
-                  className="filter-control"
-                  aria-label="Lọc theo trạng thái"
-                >
-                  <option value="ALL">Tất cả trạng thái</option>
-                  <option value="ACTIVE">Đang hoạt động</option>
-                  <option value="INACTIVE">Bị khóa</option>
-                </select>
+                />
               </div>
             </div>
           </div>

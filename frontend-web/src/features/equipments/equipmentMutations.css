@@ -1,10 +1,10 @@
 .equipment-dialog-overlay {
-  align-items: flex-start;
+  align-items: center;
   background: rgb(10 27 44 / 54%);
   display: flex;
   inset: 0;
   justify-content: center;
-  overflow-y: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   padding: 24px 12px;
   position: fixed;
@@ -16,9 +16,13 @@
   border-radius: 12px;
   box-shadow: 0 18px 48px rgb(10 27 44 / 26%);
   color: #172b3d;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   margin: auto;
   outline: 0;
-  overflow: visible;
+  overflow: hidden;
   width: min(100%, 700px);
 }
 .equipment-dialog-heading {
@@ -28,11 +32,12 @@
   gap: 16px;
   justify-content: space-between;
   padding: 18px 20px;
+  flex: 0 0 auto;
 }
 .equipment-dialog-heading h2 {
   color: #0d3b6e;
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 600;
   line-height: 26px;
   margin: 0;
 }
@@ -43,7 +48,7 @@
   margin: 4px 0 0;
 }
 .equipments-heading-row {
-  align-items: center;
+  align-items: flex-start;
   display: flex;
   gap: 16px;
   justify-content: space-between;
@@ -61,7 +66,7 @@
   padding: 10px 12px;
 }
 .equipments-row-actions { align-items: center; display: flex; gap: 7px; }
-.equipments-row-actions .equipments-button { min-height: 36px; padding: 0 9px; }
+.equipments-row-actions .equipments-button { min-height: 44px; padding: 0 9px; }
 .equipment-row-delete { color: #a3261c; }
 .equipment-row-delete:hover:not(:disabled) { background: #fff3f0; border-color: #d3a29b; }
 .equipment-dialog-close {
@@ -72,22 +77,19 @@
   color: #315574;
   cursor: pointer;
   display: inline-flex;
-  flex: 0 0 38px;
-  height: 38px;
+  flex: 0 0 44px;
+  height: 44px;
   justify-content: center;
 }
-.equipment-dialog-close:hover:not(:disabled) { background: #f2f7fb; }
-.equipment-dialog-close:focus-visible,
-.equipment-dialog-field input:focus-visible,
-.equipment-dialog-field select:focus-visible,
-.equipment-dialog-field textarea:focus-visible,
-.equipment-reconciliation-acknowledge input:focus-visible {
+.equipment-dialog-close:hover:not(:disabled) { background: #eef4fc; }
+.equipment-dialog-close:focus-visible, .equipment-dialog-field input:focus-visible, .equipment-dialog-field select:focus-visible, .equipment-dialog-field textarea:focus-visible, .equipment-date-control input:focus-visible, .equipment-date-trigger:focus-visible, .equipment-date-picker button:focus-visible, .equipment-reconciliation-acknowledge input:focus-visible {
   border-color: #1d5f9e;
-  outline: 3px solid #c2ddf5;
-  outline-offset: 1px;
+  outline: 2px solid #1d5f9e;
+  outline-offset: 0;
 }
 .equipment-dialog-close:disabled { cursor: not-allowed; opacity: .6; }
-.equipment-dialog-form { padding: 18px 20px 20px; }
+.equipment-dialog-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; }
+.equipment-dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px 20px; }
 .equipment-dialog-fieldset {
   border: 0;
   display: grid;
@@ -110,7 +112,7 @@
   font-weight: 600;
   line-height: 18px;
 }
-.equipment-dialog-field > label > span { color: #9c2f25; }
+.equipment-dialog-field > label > span, .equipment-dialog-field .equipments-field > label > span { color: #9c2f25; }
 .equipment-dialog-field input,
 .equipment-dialog-field select,
 .equipment-dialog-field textarea {
@@ -135,6 +137,12 @@
 .equipment-field-error { color: #a3261c; font-size: 12px; line-height: 17px; }
 .equipment-dialog-field .equipments-field { gap: 6px; }
 .equipment-dialog-field .equipments-facility-control { height: 44px; }
+.equipment-dialog-field .equipments-facility-control input { background: transparent; border: 0; border-radius: 0; box-shadow: none; height: 40px; outline: 0; padding: 0; }
+.equipment-dialog-field .equipments-facility-control:focus-within { border-color: #1d5f9e; outline: 2px solid #1d5f9e; outline-offset: 0; box-shadow: none; }
+.equipment-dialog-field .equipments-facility-control button:focus-visible { outline: 0; box-shadow: none; }
+.equipment-dialog-field .equipments-facility-control input:focus-visible { outline: 0; }
+.equipment-date-control:focus-within { border-radius: 8px; outline: 2px solid #1d5f9e; outline-offset: 2px; }
+.equipment-date-control :is(input, button):focus-visible { outline: 0; box-shadow: none; }
 .equipment-dialog-alert {
   align-items: flex-start;
   background: #fff3f0;
@@ -151,14 +159,16 @@
 .equipment-dialog-alert svg { flex: 0 0 auto; margin-top: 1px; }
 .equipment-dialog-actions {
   align-items: center;
+  background: #fff;
   border-top: 1px solid #d7e0e9;
   display: flex;
+  flex: 0 0 auto;
   gap: 10px;
   justify-content: flex-end;
-  margin-top: 18px;
-  padding-top: 16px;
+  margin: 0;
+  padding: 14px 20px 16px;
 }
-.equipment-dialog-actions .equipments-button { min-height: 42px; }
+.equipment-dialog-actions .equipments-button { min-height: 44px; }
 .equipment-dialog-primary { background: #0d3b6e; border-color: #0d3b6e; color: #fff; }
 .equipment-dialog-primary:hover:not(:disabled) { background: #092f59; border-color: #092f59; }
 .equipment-dialog-danger { background: #a3261c; border-color: #a3261c; color: #fff; }
@@ -205,19 +215,82 @@
   margin-top: 10px;
 }
 .equipment-reconciliation-acknowledge input { accent-color: #0d3b6e; flex: 0 0 auto; height: 16px; margin: 1px 0 0; width: 16px; }
-
+.equipment-date-field { min-width: 0; }
+.equipment-date-control { position: relative; }
+.equipment-date-control input { font-variant-numeric: tabular-nums; padding-right: 48px; }
+.equipment-date-control input::placeholder { color: #64748b; opacity: 1; }
+.equipment-date-trigger {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  height: 44px;
+  inset: 0 0 0 auto;
+  justify-content: center;
+  padding: 0;
+  position: absolute;
+  width: 44px;
+}
+.equipment-date-trigger:hover:not(:disabled) { background: #eff6ff; color: #0d3b6e; }
+.equipment-date-picker {
+  background: #fff;
+  border: 1px solid #8795a5;
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgb(15 23 42 / 18%);
+  inset: auto;
+  margin: 0;
+  max-width: 352px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  position: fixed;
+  width: 100%;
+  z-index: 110;
+}
+.equipment-date-picker button {
+  align-items: center;
+  background: #fff;
+  border: 0;
+  border-radius: 6px;
+  color: #0d3b6e;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px;
+}
+.equipment-date-picker button:hover:not(:disabled) { background: #eff6ff; }
+.equipment-date-picker button:disabled { color: #64748b; cursor: not-allowed; }
+.equipment-date-picker-heading,
+.equipment-date-picker-footer { align-items: center; display: flex; gap: 4px; justify-content: space-between; }
+.equipment-date-picker-heading > button { flex: 0 0 36px; }
+.equipment-date-picker-heading strong { color: #0f172a; font-size: 14px; text-align: center; }
+.equipment-date-picker table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+.equipment-date-picker :is(th, td) { border: 0; font-size: 13px; padding: 0; text-align: center; }
+.equipment-date-picker th { color: #475569; font-weight: 600; height: 30px; }
+.equipment-date-picker td button { font-size: 14px; width: 100%; }
+.equipment-date-picker [aria-selected="true"] button { background: #0d3b6e; color: #fff; font-weight: 700; }
+.equipment-date-picker [aria-current="date"] { border: 1px solid currentColor; font-weight: 700; }
+.equipment-date-picker-footer { border-top: 1px solid #dbe3ef; margin-top: 6px; padding-top: 4px; }
 @media (max-width: 540px) {
   .equipment-dialog-overlay { padding: 8px; }
+  .equipment-dialog { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
   .equipment-dialog { border-radius: 10px; width: 100%; }
   .equipment-dialog-heading { padding: 14px; }
-  .equipment-dialog-heading h2 { font-size: 17px; line-height: 23px; }
+  .equipment-dialog-heading h2 { font-size: 18px; line-height: 26px; }
   .equipment-dialog-heading p { max-width: 36ch; }
   .equipments-heading-row { align-items: flex-start; flex-direction: column; }
   .equipment-add-button { width: 100%; }
-  .equipment-dialog-form { padding: 14px; }
+  .equipment-dialog-body { padding: 14px; }
   .equipment-dialog-fieldset { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .equipment-dialog-field :is(input, select, textarea) { font-size: 16px; }
+  .equipment-dialog-field .role2-select__trigger { font-size: 16px; }
   .equipment-dialog-field-full { grid-column: auto; }
-  .equipment-dialog-actions { align-items: stretch; flex-direction: column-reverse; }
+  .equipment-dialog-actions { align-items: stretch; flex-direction: column-reverse; padding: 12px 14px; }
   .equipment-dialog-actions .equipments-button { min-height: 44px; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

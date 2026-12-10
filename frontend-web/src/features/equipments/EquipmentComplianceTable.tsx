@@ -171,7 +171,9 @@ export function EquipmentComplianceTable({
       ) : resource.status === 'error' ? (
         <div className="equipments-compliance-error" role="alert">
           <AlertCircle size={21} aria-hidden="true" />
-          <div><strong>Chưa thể tải đối chiếu</strong><p>{resource.error?.message}</p></div>
+          <div><strong>{resource.error?.code === 'FORBIDDEN' ? 'Không có quyền xem đối chiếu'
+            : resource.error?.code === 'UNAUTHORIZED' ? 'Phiên đăng nhập đã hết hạn'
+              : 'Chưa thể tải đối chiếu'}</strong><p>{resource.error?.message}</p></div>
           {canRetry && <button type="button" className="equipments-button" onClick={resource.retry}>Thử lại</button>}
         </div>
       ) : resource.status === 'canceled' ? (

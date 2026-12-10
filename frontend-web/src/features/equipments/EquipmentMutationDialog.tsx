@@ -51,6 +51,7 @@ export function EquipmentMutationDialog({
   onSuccess,
   onDataReload,
 }: EquipmentMutationDialogProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   const userId = useAuthStore((state) => state.user?.id);
   const token = useAuthStore((state) => state.token);
   const sessionRef = useRef({ userId, token });
@@ -59,6 +60,7 @@ export function EquipmentMutationDialog({
   const attemptRef = useRef<Attempt | null>(null);
   const [values, setValues] = useState(() => initialValues(mode, equipment, fixedFacility ?? defaultFacility));
   const [fieldErrors, setFieldErrors] = useState<EquipmentFieldErrors>({});
+  const [invalidDateDrafts, setInvalidDateDrafts] = useState<Partial<Record<'installedAt' | 'lastInspectedAt' | 'expiresAt', boolean>>>({});
   const [errorMessage, setErrorMessage] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const [reconciliation, setReconciliation] = useState<Reconciliation>(emptyReconciliation);
@@ -86,8 +88,14 @@ export function EquipmentMutationDialog({
     if (requestPendingRef.current) return;
     if (isEditingFields && !uncertain) {
       const nextErrors = validate(values, mode, equipment);
+      if (invalidDateDrafts.installedAt) nextErrors.installedAt = 'Ngày lắp đặt không hợp lệ.';
+      if (invalidDateDrafts.lastInspectedAt) nextErrors.lastInspectedAt = 'Ngày kiểm định không hợp lệ.';
+      if (invalidDateDrafts.expiresAt) nextErrors.expiresAt = 'Vui lòng nhập hạn kiểm định hợp lệ.';
       setFieldErrors(nextErrors);
-      if (Object.keys(nextErrors).length) return;
+      if (Object.keys(nextErrors).length) {
+        window.requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+        return;
+      }
     }
 
     setErrorMessage('');
@@ -224,25 +232,33 @@ export function EquipmentMutationDialog({
     setFieldErrors((current) => ({ ...current, [errorKey]: undefined }));
   }
 
+  function changeDateDraftValidity(field: 'installedAt' | 'lastInspectedAt' | 'expiresAt', invalid: boolean) {
+    setInvalidDateDrafts((current) => ({ ...current, [field]: invalid }));
+    if (!invalid) setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
   const title = mode === 'create' ? 'Thêm thiết bị PCCC'
     : mode === 'edit' ? 'Cập nhật thiết bị PCCC' : 'Xóa thiết bị PCCC';
   const description = mode === 'create'
-    ? 'Nhập thông tin theo dữ liệu bắt buộc của hệ thống.'
+    ? 'Nhập thông tin thiết bị và cơ sở quản lý.'
     : mode === 'edit'
-      ? 'Cập nhật thông tin thiết bị trong cùng cơ sở quản lý.'
+      ? 'Thông tin tùy chọn để trống sẽ được xóa; ngày đã lưu không thể xóa bằng biểu mẫu này.'
       : 'Thao tác xóa sẽ cập nhật lại điểm rủi ro của cơ sở.';
 
   return (
     <EquipmentDialogShell title={title} description={description} onClose={onClose} canClose={!busy}>
       {isEditingFields && (
-        <form className="equipment-dialog-form" onSubmit={(event) => void submit(event)} noValidate>
-          <EquipmentMutationFields mode={mode} values={values} errors={fieldErrors} equipment={equipment}
-            fixedFacility={fixedFacility} disabled={uncertain || busy} onChange={changeValue} />
-          {errorMessage && <p className="equipment-dialog-alert" role="alert"><AlertCircle size={18} aria-hidden="true" />{errorMessage}</p>}
-          {uncertain && <EquipmentReconciliationPanel state={reconciliation} acknowledged={acknowledged}
-            onAcknowledge={setAcknowledged} onCheck={() => void reconcile()} />}
+        <form ref={formRef} className="equipment-dialog-form" onSubmit={(event) => void submit(event)} noValidate>
+          <div className="equipment-dialog-body">
+            <EquipmentMutationFields mode={mode} values={values} errors={fieldErrors}
+              fixedFacility={fixedFacility} disabled={uncertain || busy} onChange={changeValue}
+              onDateDraftValidityChange={changeDateDraftValidity} />
+            {errorMessage && <p className="equipment-dialog-alert" role="alert"><AlertCircle size={18} aria-hidden="true" />{errorMessage}</p>}
+            {uncertain && <EquipmentReconciliationPanel state={reconciliation} acknowledged={acknowledged}
+              onAcknowledge={setAcknowledged} onCheck={() => void reconcile()} />}
+          </div>
           <footer className="equipment-dialog-actions">
-            <button type="button" className="equipments-button" onClick={onClose} disabled={busy}>Đóng</button>
+            <button type="button" className="equipments-button" onClick={onClose} disabled={busy}>Hủy</button>
             {uncertain ? (
               <button type="button" className="equipments-button equipment-dialog-primary" disabled={busy
                 || reconciliation.phase !== 'ready' || !reconciliation.canResubmit || !acknowledged}
@@ -261,14 +277,16 @@ export function EquipmentMutationDialog({
       )}
       {mode === 'delete' && (
         <div className="equipment-dialog-form">
-          <p className="equipment-delete-confirmation">
-            Bạn có chắc muốn xóa <strong>{equipment?.name ?? 'thiết bị này'}</strong>? Thao tác này không thể hoàn tác.
-          </p>
-          {errorMessage && <p className="equipment-dialog-alert" role="alert"><AlertCircle size={18} aria-hidden="true" />{errorMessage}</p>}
-          {uncertain && <EquipmentReconciliationPanel state={reconciliation} acknowledged={acknowledged}
-            onAcknowledge={setAcknowledged} onCheck={() => void reconcile()} />}
+          <div className="equipment-dialog-body">
+            <p className="equipment-delete-confirmation">
+              Bạn có chắc muốn xóa <strong>{equipment?.name ?? 'thiết bị này'}</strong>? Thao tác này không thể hoàn tác.
+            </p>
+            {errorMessage && <p className="equipment-dialog-alert" role="alert"><AlertCircle size={18} aria-hidden="true" />{errorMessage}</p>}
+            {uncertain && <EquipmentReconciliationPanel state={reconciliation} acknowledged={acknowledged}
+              onAcknowledge={setAcknowledged} onCheck={() => void reconcile()} />}
+          </div>
           <footer className="equipment-dialog-actions">
-            <button type="button" className="equipments-button" onClick={onClose} disabled={busy}>Đóng</button>
+            <button type="button" className="equipments-button" onClick={onClose} disabled={busy}>Hủy</button>
             {uncertain ? (
               <button type="button" className="equipments-button equipment-dialog-danger" disabled={busy
                 || reconciliation.phase !== 'ready' || !reconciliation.canResubmit || !acknowledged}

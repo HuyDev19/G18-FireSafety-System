@@ -4,6 +4,8 @@ import { useAuthStore } from '../../stores/useAuthStore';
 import { EquipmentComplianceTable } from './EquipmentComplianceTable';
 import { EquipmentFacilityFilter } from './EquipmentFacilityFilter';
 import { EquipmentMutationDialog } from './EquipmentMutationDialog';
+import { Role2Select } from './Role2Select';
+import type { Role2SelectOption } from './role2Select.helpers';
 import type {
   Equipment,
   EquipmentCondition,
@@ -22,6 +24,10 @@ const conditionLabels: Record<EquipmentCondition, string> = {
   BROKEN: 'Hư hỏng',
   EXPIRED: 'Đã hết hạn',
 };
+const conditionSelectOptions: Role2SelectOption[] = [
+  { value: '', label: 'Tất cả tình trạng' },
+  ...Object.entries(conditionLabels).map(([value, label]) => ({ value, label })),
+];
 const expiryLabels: Record<EquipmentExpiryStatus, string> = {
   VALID: 'Còn hạn',
   EXPIRING_SOON: 'Sắp hết hạn',
@@ -131,7 +137,7 @@ export function EquipmentManagementPage({
   }
 
   return (
-    <section className="equipments-page" aria-labelledby="equipments-title">
+    <section className={`equipments-page${facilityScope ? ' equipments-page--embedded' : ''}`} aria-labelledby="equipments-title">
       <header className="equipments-heading">
         <div className="equipments-heading-row">
           <div>
@@ -156,7 +162,7 @@ export function EquipmentManagementPage({
           <div className="equipments-field equipments-search-field">
             <label htmlFor="equipments-search">Tìm kiếm thiết bị</label>
             <div className="equipments-search-control">
-              <Search size={18} aria-hidden="true" />
+              <Search size={18} strokeWidth={1.75} aria-hidden="true" />
               <input id="equipments-search" type="search" autoComplete="off" placeholder="Tên, mã danh mục, model hoặc số sê-ri"
                 value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} />
             </div>
@@ -164,22 +170,18 @@ export function EquipmentManagementPage({
           {!facilityScope && <EquipmentFacilityFilter value={selectedFacility} onChange={(value) => { setSelectedFacility(value); setPage(1); }} />}
           <div className="equipments-field">
             <label htmlFor="equipments-condition">Tình trạng thiết bị</label>
-            <select id="equipments-condition" value={condition} onChange={(event) => {
-              setCondition(event.target.value as EquipmentCondition | '');
-              setPage(1);
-            }}>
-              <option value="">Tất cả tình trạng</option>
-              {(Object.keys(conditionLabels) as EquipmentCondition[]).map((value) => (
-                <option key={value} value={value}>{conditionLabels[value]}</option>
-              ))}
-            </select>
+            <Role2Select id="equipments-condition" label="Tình trạng thiết bị" value={condition}
+              options={conditionSelectOptions} onChange={(value) => {
+                setCondition(value as EquipmentCondition | '');
+                setPage(1);
+              }} />
           </div>
           <label className="equipments-expiring-filter">
             <input type="checkbox" checked={expiringSoon} onChange={(event) => { setExpiringSoon(event.target.checked); setPage(1); }} />
             <span>Sắp hết hạn trong 30 ngày</span>
           </label>
           <button type="button" className="equipments-button equipments-reset" disabled={!hasFilters} onClick={resetFilters}>
-            <RotateCcw size={16} aria-hidden="true" />Đặt lại bộ lọc
+            <RotateCcw size={16} aria-hidden="true" />Xóa bộ lọc
           </button>
         </form>
 
@@ -191,7 +193,10 @@ export function EquipmentManagementPage({
           {isLoading ? (
             <div className="equipments-state" role="status"><Loader2 className="equipments-loading-icon" size={26} aria-hidden="true" /><h2>{searchPending ? 'Đang cập nhật tìm kiếm…' : 'Đang tải danh sách thiết bị…'}</h2><p>Vui lòng chờ trong giây lát.</p></div>
           ) : error ? (
-            <div className="equipments-state equipments-error" role="alert"><AlertCircle size={28} aria-hidden="true" /><h2>Chưa thể hiển thị danh sách</h2><p>{error.message}</p>
+            <div className="equipments-state equipments-error" role="alert"><AlertCircle size={28} aria-hidden="true" /><h2>
+              {error.code === 'FORBIDDEN' ? 'Không có quyền xem danh sách thiết bị'
+                : error.code === 'UNAUTHORIZED' ? 'Phiên đăng nhập đã hết hạn' : 'Chưa thể hiển thị danh sách'}
+            </h2><p>{error.message}</p>
               {canRetry && <button type="button" className="equipments-button" onClick={list.retry}>Thử lại</button>}
             </div>
           ) : list.status === 'canceled' ? (
@@ -199,7 +204,7 @@ export function EquipmentManagementPage({
           ) : data && data.data.length === 0 ? (
             <div className="equipments-state"><Wrench size={30} aria-hidden="true" /><h2>{hasFilters ? 'Không tìm thấy thiết bị phù hợp' : 'Chưa có thiết bị trong phạm vi quản lý'}</h2>
               <p>{hasFilters ? 'Hãy điều chỉnh từ khóa hoặc bộ lọc để tìm lại.' : 'Danh sách sẽ hiển thị khi có thiết bị trong phạm vi được cấp quyền.'}</p>
-              {hasFilters && <button type="button" className="equipments-button" onClick={resetFilters}>Đặt lại bộ lọc</button>}
+              {hasFilters && <button type="button" className="equipments-button" onClick={resetFilters}>Xóa bộ lọc</button>}
             </div>
           ) : data ? (
             <div className="equipments-table-scroll" role="region" aria-label="Bảng thiết bị PCCC, có thể cuộn ngang" tabIndex={0}>
@@ -240,11 +245,15 @@ export function EquipmentManagementPage({
         </div>
 
         <footer className="equipments-pagination">
-          <p aria-live="polite">{data ? `Hiển thị ${numberFormat.format(rowStart)}–${numberFormat.format(rowEnd)} trên ${numberFormat.format(data.meta.total)} thiết bị` : 'Kết quả được phân trang trên máy chủ'}</p>
+          {data && <p aria-live="polite">Hiển thị {numberFormat.format(rowStart)}–{numberFormat.format(rowEnd)} trên {numberFormat.format(data.meta.total)} thiết bị</p>}
           <nav aria-label="Phân trang thiết bị">
-            <button type="button" className="equipments-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={16} aria-hidden="true" />Trước</button>
-            <span>{data ? data.meta.totalPages === 0 ? 'Không có trang dữ liệu' : `Trang ${data.meta.page} / ${data.meta.totalPages}` : 'Đang chờ dữ liệu'}</span>
-            <button type="button" className="equipments-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page >= data.meta.totalPages} onClick={() => setPage((value) => value + 1)}>Sau<ChevronRight size={16} aria-hidden="true" /></button>
+            <button type="button" className="equipments-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />Trước</button>
+            <span>{data ? data.meta.totalPages === 0 ? 'Chưa có trang kết quả' : `Trang ${data.meta.page} / ${data.meta.totalPages}`
+              : error?.code === 'FORBIDDEN' ? 'Không có quyền xem dữ liệu'
+                : error?.code === 'UNAUTHORIZED' ? 'Phiên đăng nhập đã hết hạn'
+                  : error ? 'Không tải được dữ liệu'
+                    : isLoading ? 'Đang tải dữ liệu…' : list.status === 'canceled' ? 'Yêu cầu đã bị hủy' : 'Chưa có dữ liệu'}</span>
+            <button type="button" className="equipments-button" disabled={!data || data.meta.totalPages === 0 || data.meta.page >= data.meta.totalPages} onClick={() => setPage((value) => value + 1)}>Sau<ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" /></button>
           </nav>
         </footer>
       </div>

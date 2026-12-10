@@ -196,7 +196,7 @@ export function ModalShell({
                 className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
                 aria-label="Đóng cửa sổ"
               >
-                <X size={18} />
+                <X size={18} strokeWidth={1.75} />
               </button>
             )}
           </div>
@@ -237,6 +237,7 @@ export function ProvisionOwnerModal({
   onClose,
   onSubmit,
 }: ProvisionOwnerModalProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState<ProvisionOwnerFormState>({
     email: "",
     fullName: "",
@@ -247,6 +248,7 @@ export function ProvisionOwnerModal({
     email: false,
     phoneNumber: false,
   });
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [selectedFacility, setSelectedFacility] = useState<FacilityListItem | null>(null);
   const update = (field: keyof ProvisionOwnerFormState, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -256,14 +258,18 @@ export function ProvisionOwnerModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSubmitting) return;
+    setSubmitAttempted(true);
+    setTouched({ fullName: true, email: true, phoneNumber: true });
+    if (provisionInvalid) {
+      window.requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
     const payload: ProvisionOwnerPayload = {
       email: form.email.trim(),
       fullName: form.fullName.trim(),
-      // API nhận số điện thoại dạng 10 chữ số liên tiếp sau khi chuẩn hóa.
-      phone: normalizedPhone,
+      ...(normalizedPhone ? { phone: normalizedPhone } : {}),
       facilityId: selectedFacility?.id ?? "",
     };
-    if (provisionInvalid) return;
 
     await onSubmit(payload);
   };
@@ -273,7 +279,7 @@ export function ProvisionOwnerModal({
   };
 
   const showFieldError = (field: keyof typeof touched) =>
-    touched[field];
+    touched[field] || submitAttempted;
   const fullNameInvalid =
     form.fullName.trim().length === 0 ||
     !/[\p{L}]/u.test(form.fullName);
@@ -289,7 +295,6 @@ export function ProvisionOwnerModal({
     fullNameInvalid ||
     form.email.trim().length === 0 ||
     emailInvalid ||
-    form.phoneNumber.trim().length === 0 ||
     phoneInvalid ||
     !facilitySelectionReady;
   return (
@@ -300,13 +305,14 @@ export function ProvisionOwnerModal({
       canClose={!isSubmitting}
     >
       <form
+        ref={formRef}
         noValidate
         onSubmit={handleSubmit}
         className="space-y-5 px-6 py-6"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="form-label block space-y-2">
-            Họ và tên
+            Họ và tên <span className="text-red-700" aria-hidden="true">*</span>
             <input
               id="owner-full-name"
               required
@@ -329,7 +335,7 @@ export function ProvisionOwnerModal({
             )}
           </label>
           <label className="form-label block space-y-2">
-            Email đăng nhập
+            Email đăng nhập <span className="text-red-700" aria-hidden="true">*</span>
             <input
               id="owner-email"
               required
@@ -360,37 +366,32 @@ export function ProvisionOwnerModal({
               )}
           </label>
           <label className="form-label block">
-            <span className="block">Số điện thoại</span>
+            <span className="block">Số điện thoại (không bắt buộc)</span>
             <input
               id="owner-phone"
-              required
               inputMode="tel"
               value={form.phoneNumber}
               onChange={(event) => update("phoneNumber", event.target.value)}
               onBlur={() => markTouched("phoneNumber")}
               placeholder="090 000 0000"
               aria-invalid={
-                showFieldError("phoneNumber") &&
-                (form.phoneNumber.trim().length === 0 || phoneInvalid)
+                showFieldError("phoneNumber") && phoneInvalid
               }
               aria-describedby={
-                showFieldError("phoneNumber") &&
-                (form.phoneNumber.trim().length === 0 || phoneInvalid)
+                showFieldError("phoneNumber") && phoneInvalid
                   ? "owner-phone-error"
                   : undefined
               }
               className="field-control mt-2"
             />
-            {showFieldError("phoneNumber") &&
-              (form.phoneNumber.trim().length === 0 || phoneInvalid) && (
+            {showFieldError("phoneNumber") && phoneInvalid && (
                 <span id="owner-phone-error" role="alert" className="caption-copy mt-2 block font-medium text-red-600">
-                  {form.phoneNumber.trim().length === 0
-                    ? "Vui lòng nhập số điện thoại."
-                    : "Số điện thoại phải có 10 chữ số và bắt đầu bằng 03, 05, 07, 08 hoặc 09."}
+                  Số điện thoại phải có 10 chữ số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.
                 </span>
               )}
           </label>
-          <ProvisionFacilityLookup selected={selectedFacility} onSelect={setSelectedFacility} disabled={isSubmitting} />
+          <ProvisionFacilityLookup selected={selectedFacility} onSelect={setSelectedFacility} disabled={isSubmitting}
+            required invalid={submitAttempted && !facilitySelectionReady} />
         </div>
 
         <div className="body-copy rounded-xl bg-blue-50 px-4 py-3 text-blue-800">
@@ -414,7 +415,7 @@ export function ProvisionOwnerModal({
           </button>
           <button
             type="submit"
-            disabled={isSubmitting || provisionInvalid}
+            disabled={isSubmitting}
             className="button-primary"
           >
             {isSubmitting && <Loader2 size={16} className="animate-spin" />}
