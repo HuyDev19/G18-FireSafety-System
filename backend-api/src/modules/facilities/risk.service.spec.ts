@@ -67,51 +67,75 @@ describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
     });
   });
 
-  describe('TRIGGER 1: onInspectionApproved (Tăng điểm khi Leader duyệt PC03)', () => {
-    const mockFacility = {
-      id: 'fac-1',
-      riskScore: 40,
-      riskLevel: RiskLevelCode.MEDIUM,
-      violations: [
-        { id: 'vio-1', severity: 'CRITICAL', status: 'OPEN' }, // +15đ
-        { id: 'vio-2', severity: 'MAJOR', status: 'OPEN' },    // +8đ
-        { id: 'vio-3', severity: 'MAJOR', status: 'OPEN' },    // +8đ (Tổng +31đ)
-      ],
-    };
+  describe('TRIGGER 1: onInspectionApproved (Đồng bộ 4 nhóm FR-03 khi Leader duyệt PC03)', () => {
+    it('should recalculate 4-group risk score (e.g. 58 -> 66 HIGH), update lastInspectedAt, and log RiskScoreHistory', async () => {
+      // Cơ sở ban đầu: type 20 + scale 20 + equipment 18 (thiếu 3/4) + history 0 = 58đ (MEDIUM)
+      // Sau duyệt PC03 có thêm 1 MAJOR (+8đ) -> 20 + 20 + 18 + 8 = 66đ (HIGH)
+      const futureDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+      mockPrisma.facility.findFirst
+        .mockResolvedValueOnce({
+          id: 'fac-1',
+          riskScore: 58,
+          riskLevel: RiskLevelCode.MEDIUM,
+        })
+        .mockResolvedValueOnce({
+          id: 'fac-1',
+          areaM2: 1200,
+          floors: 7, // scale = 20
+          riskScore: 58,
+          riskLevel: RiskLevelCode.MEDIUM,
+          riskOverridden: false,
+          facilityType: {
+            baseRiskScore: 20,
+            requiredEquipments: [{ code: 'EXTINGUISHER', minQuantity: 100 }],
+          },
+          equipments: [
+            // 28 good out of 100 -> missing 72/100 -> round(0.72 * 25) = 18đ
+            { categoryCode: 'EXTINGUISHER', quantity: 28, condition: 'GOOD', expiresAt: futureDate },
+          ],
+          violations: [{ id: 'vio-1', severity: 'MAJOR', status: 'OPEN' }], // +8đ
+          incidents: [],
+        });
+      mockPrisma.inspection.findUnique.mockResolvedValue({
+        id: 'insp-1',
+        result: 'FAILED',
+        status: 'APPROVED',
+      });
 
-    const mockInspection = {
-      id: 'insp-1',
-      result: 'FAILED',
-      status: 'APPROVED',
-    };
-
-    it('should increase risk score, change level to HIGH, and log RiskScoreHistory on approve', async () => {
-      mockPrisma.facility.findUnique.mockResolvedValue(mockFacility);
-      mockPrisma.inspection.findUnique.mockResolvedValue(mockInspection);
-
-      const mockHistoryRecord = {
-        id: 'hist-1',
-        facilityId: 'fac-1',
-        inspectionId: 'insp-1',
-        scoreBefore: 40,
-        scoreAfter: 71,
-        triggerEvent: 'INSPECTION_APPROVED',
-      };
+      const txFacilityUpdate = jest.fn().mockResolvedValue({});
+      const txRiskAssessmentCreate = jest.fn().mockResolvedValue({ id: 'ra-1' });
+      const txHistoryCreate = jest.fn().mockResolvedValue({ id: 'hist-1' });
 
       mockPrisma.$transaction.mockImplementation(async (callback: any) => {
         return callback({
-          facility: { update: jest.fn().mockResolvedValue({}) },
-          riskScoreHistory: { create: jest.fn().mockResolvedValue(mockHistoryRecord) },
+          facility: {
+            findFirst: mockPrisma.facility.findFirst,
+            update: txFacilityUpdate,
+          },
+          riskAssessment: { create: txRiskAssessmentCreate },
+          riskScoreHistory: { create: txHistoryCreate },
         });
       });
 
       const result = await service.onInspectionApproved('fac-1', 'insp-1', 'leader-1');
 
-      expect(result.scoreBefore).toBe(40);
-      expect(result.scoreAfter).toBe(71); // 40 + 15 + 8 + 8 = 71
+      expect(result.scoreBefore).toBe(58);
+      expect(result.scoreAfter).toBe(66);
       expect(result.riskLevel).toBe(RiskLevelCode.HIGH);
       expect(result.riskScoreHistoryId).toBe('hist-1');
 
+      expect(txRiskAssessmentCreate).toHaveBeenCalledTimes(1);
+      expect(txHistoryCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            facilityId: 'fac-1',
+            inspectionId: 'insp-1',
+            scoreBefore: 58,
+            scoreAfter: 66,
+            triggerEvent: 'INSPECTION_APPROVED',
+          }),
+        }),
+      );
       expect(mockAudit.createLog).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'INSPECTION_APPROVED_RISK_UPDATE',
@@ -122,52 +146,71 @@ describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
     });
   });
 
-  describe('TRIGGER 2: onViolationResolved (Giảm điểm khi Cán bộ nghiệm thu RESOLVED)', () => {
-    const mockFacility = {
-      id: 'fac-1',
-      riskScore: 70,
-      riskLevel: RiskLevelCode.HIGH,
-    };
-
-    const mockViolation = {
-      id: 'vio-1',
-      facilityId: 'fac-1',
-      inspectionId: 'insp-1',
-      severity: 'CRITICAL',
-      status: 'FIXING',
-    };
-
-    it('should deduct penalty score, lower risk level to MEDIUM, and log RiskScoreHistory on resolve', async () => {
-      mockPrisma.facility.findUnique.mockResolvedValue(mockFacility);
-      mockPrisma.violation.findUnique.mockResolvedValue(mockViolation);
-
-      const mockHistoryRecord = {
-        id: 'hist-2',
+  describe('TRIGGER 2: onViolationResolved (Đồng bộ 4 nhóm FR-03 khi nghiệm thu RESOLVED)', () => {
+    it('should mark RESOLVED then recalculate 4-group risk (66 -> 58 MEDIUM) and log RiskScoreHistory', async () => {
+      const futureDate = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+      mockPrisma.facility.findFirst
+        .mockResolvedValueOnce({
+          id: 'fac-1',
+          riskScore: 66,
+          riskLevel: RiskLevelCode.HIGH,
+        })
+        .mockResolvedValueOnce({
+          id: 'fac-1',
+          areaM2: 1200,
+          floors: 7, // 20đ
+          riskScore: 66,
+          riskLevel: RiskLevelCode.HIGH,
+          riskOverridden: false,
+          facilityType: {
+            baseRiskScore: 20,
+            requiredEquipments: [{ code: 'EXTINGUISHER', minQuantity: 100 }],
+          },
+          equipments: [
+            { categoryCode: 'EXTINGUISHER', quantity: 28, condition: 'GOOD', expiresAt: futureDate }, // 18đ
+          ],
+          violations: [], // Sau khi RESOLVED, không còn vi phạm mở -> 0đ
+          incidents: [],
+        });
+      mockPrisma.violation.findUnique.mockResolvedValue({
+        id: 'vio-1',
         facilityId: 'fac-1',
         inspectionId: 'insp-1',
-        scoreBefore: 70,
-        scoreAfter: 40,
-        triggerEvent: 'VIOLATION_RESOLVED',
-      };
+        severity: 'MAJOR',
+        status: 'FIXING',
+      });
+
+      const txViolationUpdate = jest.fn().mockResolvedValue({});
+      const txFacilityUpdate = jest.fn().mockResolvedValue({});
+      const txRiskAssessmentCreate = jest.fn().mockResolvedValue({ id: 'ra-2' });
+      const txHistoryCreate = jest.fn().mockResolvedValue({ id: 'hist-2' });
 
       mockPrisma.$transaction.mockImplementation(async (callback: any) => {
         return callback({
-          violation: { update: jest.fn().mockResolvedValue({}) },
-          facility: { update: jest.fn().mockResolvedValue({}) },
-          riskScoreHistory: { create: jest.fn().mockResolvedValue(mockHistoryRecord) },
+          violation: { update: txViolationUpdate },
+          facility: {
+            findFirst: mockPrisma.facility.findFirst,
+            update: txFacilityUpdate,
+          },
+          riskAssessment: { create: txRiskAssessmentCreate },
+          riskScoreHistory: { create: txHistoryCreate },
         });
       });
 
       const result = await service.onViolationResolved('fac-1', 'vio-1', 'inspector-1', {
-        deduction: 30,
         resolutionNote: 'Đã bổ sung bình chữa cháy đạt kiểm định',
       });
 
-      expect(result.scoreBefore).toBe(70);
-      expect(result.scoreAfter).toBe(40); // 70 - 30 = 40
-      expect(result.riskLevel).toBe(RiskLevelCode.MEDIUM); // Hạ từ HIGH về MEDIUM
+      expect(result.scoreBefore).toBe(66);
+      expect(result.scoreAfter).toBe(58);
+      expect(result.riskLevel).toBe(RiskLevelCode.MEDIUM);
       expect(result.riskScoreHistoryId).toBe('hist-2');
-
+      expect(txViolationUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'vio-1' },
+          data: expect.objectContaining({ status: 'RESOLVED' }),
+        }),
+      );
       expect(mockAudit.createLog).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'VIOLATION_RESOLVED_RISK_UPDATE',
@@ -232,6 +275,25 @@ describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
       };
 
       await expect(service.getRiskScoreHistories('fac-q1', inspectorQ1)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('should reject scoped LEADER (Quận 1) viewing risk history of facility in Bình Tân (403 IDOR)', async () => {
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        ...facilityRecord,
+        district: 'Quận Bình Tân',
+      });
+
+      const scopedLeaderQ1: AuthenticatedUser = {
+        id: 'leader-q1',
+        email: 'leader.q1@pccc.gov.vn',
+        role: RoleCode.LEADER,
+        areaCode: 'Quận 1',
+        fullName: 'Lãnh đạo Q1',
+      };
+
+      await expect(service.getRiskScoreHistories('fac-q1', scopedLeaderQ1)).rejects.toThrow(
         ForbiddenException,
       );
     });

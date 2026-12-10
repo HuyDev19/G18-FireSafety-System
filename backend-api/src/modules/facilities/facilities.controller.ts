@@ -8,18 +8,35 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { RoleCode } from '@prisma/client';
+import { Response } from 'express';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CreateFacilityDto } from './dto/create-facility.dto';
+import { ImportExcelQueryDto } from './dto/import-excel.dto';
 import { OverrideRiskDto } from './dto/override-risk.dto';
 import { QueryFacilitiesDto } from './dto/query-facilities.dto';
 import { UpdateFacilityDto } from './dto/update-facility.dto';
+import {
+  FacilitiesExcelService,
+  MAX_EXCEL_FILE_SIZE_BYTES,
+} from './facilities-excel.service';
 import { FacilitiesService } from './facilities.service';
 import { RiskService } from './risk.service';
 
@@ -31,6 +48,7 @@ import { RiskService } from './risk.service';
 export class FacilitiesController {
   constructor(
     private readonly facilitiesService: FacilitiesService,
+    private readonly facilitiesExcelService: FacilitiesExcelService,
     private readonly riskService: RiskService,
   ) {}
 
@@ -49,6 +67,60 @@ export class FacilitiesController {
     @Query() query: QueryFacilitiesDto,
   ) {
     return this.facilitiesService.getMapMarkers(currentUser, query);
+  }
+
+  @Get('import-template')
+  @Roles(RoleCode.ADMIN, RoleCode.INSPECTOR)
+  @ApiOperation({
+    summary: 'Tải file Excel mẫu (.xlsx) phục vụ nhập cơ sở PCCC hàng loạt (FR-13)',
+  })
+  @ApiResponse({ status: 200, description: 'Trả về tệp .xlsx mẫu kèm danh mục loại hình' })
+  async downloadImportTemplate(@Res() res: Response) {
+    const buffer = await this.facilitiesExcelService.generateImportTemplate();
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': 'attachment; filename="mau-nhap-co-so-pccc.xlsx"',
+      'Content-Length': buffer.length,
+    });
+    res.send(buffer);
+  }
+
+  @Post('import-excel')
+  @Roles(RoleCode.ADMIN, RoleCode.INSPECTOR)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_EXCEL_FILE_SIZE_BYTES },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Tệp Excel (.xlsx, tối đa 5MB)',
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'Upload & nhập hàng loạt cơ sở PCCC từ Excel (hỗ trợ ?dryRun=true để xem trước)',
+  })
+  @ApiResponse({ status: 201, description: 'Kiểm tra hoặc nhập danh sách cơ sở thành công' })
+  async importExcel(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File,
+    @Query() query: ImportExcelQueryDto,
+    @Ip() ipAddress: string,
+  ) {
+    return this.facilitiesExcelService.importFromExcel(currentUser, file, {
+      dryRun: query.dryRun,
+      ipAddress,
+    });
   }
 
   @Get()

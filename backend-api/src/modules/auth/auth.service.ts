@@ -149,6 +149,16 @@ export class AuthService {
     };
   }
 
+  private getMfaTempSecret(): string {
+    const mfaSecret = this.configService.get<string>('JWT_MFA_SECRET');
+    if (mfaSecret) {
+      return mfaSecret;
+    }
+    const jwtSecret =
+      this.configService.get<string>('JWT_SECRET') || 'super_secret_jwt_key_pccc_g18';
+    return `${jwtSecret}:mfa`;
+  }
+
   /**
    * 1. Đăng nhập Cổng Cán bộ nội bộ (MFA bước 1)
    */
@@ -197,7 +207,7 @@ export class AuthService {
       const tempToken = await this.jwtService.signAsync(
         { sub: user.id, isTempMfa: true },
         {
-          secret: this.configService.get<string>('JWT_SECRET') || 'super_secret_jwt_key_pccc_g18',
+          secret: this.getMfaTempSecret(),
           expiresIn: '5m',
         },
       );
@@ -229,7 +239,7 @@ export class AuthService {
     let payload: TempMfaPayload;
     try {
       payload = await this.jwtService.verifyAsync<TempMfaPayload>(dto.tempToken, {
-        secret: this.configService.get<string>('JWT_SECRET') || 'super_secret_jwt_key_pccc_g18',
+        secret: this.getMfaTempSecret(),
       });
     } catch {
       throw new UnauthorizedException('Phiên xác thực MFA đã hết hạn hoặc không hợp lệ');
