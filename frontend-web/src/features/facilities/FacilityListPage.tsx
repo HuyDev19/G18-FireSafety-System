@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Building2, ChevronLeft, ChevronRight, Loader2, RotateCcw, Search, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Building2, ChevronLeft, ChevronRight, FileSpreadsheet, Loader2, RotateCcw, Search, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { Role2Select } from '../equipments/Role2Select';
 import type { Role2SelectOption } from '../equipments/role2Select.helpers';
 import { FacilitiesApiError } from './facilities.api';
 import type { FacilitiesQuery, FacilityListItem } from './facilities.types';
+import { FacilitiesExcelImportController } from './FacilitiesExcelImportController';
+import { canImportFacilitiesExcel } from './facilitiesExcel.helpers';
 import { useFacilityList } from './useFacilityList';
 import './facilities.css';
 
@@ -53,6 +55,7 @@ export function FacilityListPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchInput = useRef<HTMLInputElement>(null);
+  const [isExcelDialogOpen, setIsExcelDialogOpen] = useState(false);
   const parsed = useMemo(() => {
     const rawRisk = normalize(searchParams.get('riskLevel') ?? '');
     const validRisk = rawRisk === '' || rawRisk === 'LOW' || rawRisk === 'MEDIUM' || rawRisk === 'HIGH';
@@ -74,7 +77,8 @@ export function FacilityListPage() {
     });
   }, [location.key, query.search, query.district]);
   const pending = normalize(inputs.search) !== query.search || normalize(inputs.district) !== query.district;
-  const { list, types, retryList, retryTypes } = useFacilityList(query, !pending && parsed.validRisk, location.key);
+  const { list, types, listAttempt, retryList, retryTypes } = useFacilityList(query, !pending && parsed.validRisk, location.key);
+  const canImportExcel = canImportFacilitiesExcel(user?.role);
 
   function changeFilters(patch: Partial<Record<typeof filterKeys[number], string>>, replace = false) {
     const next = new URLSearchParams(searchParams);
@@ -157,9 +161,24 @@ export function FacilityListPage() {
   return (
     <section className="facilities-page facilities-list-page" aria-labelledby="facilities-title">
       <header className="facilities-page-heading">
-        <h1 id="facilities-title">{user?.role === 'OWNER' ? 'Cơ sở của tôi' : 'Quản lý cơ sở PCCC'}</h1>
-        <p>Tra cứu hồ sơ, rủi ro và thời hạn kiểm tra.</p>
+        <div>
+          <h1 id="facilities-title">{user?.role === 'OWNER' ? 'Cơ sở của tôi' : 'Quản lý cơ sở PCCC'}</h1>
+          <p>Tra cứu hồ sơ, rủi ro và thời hạn kiểm tra.</p>
+        </div>
+        {canImportExcel && <button type="button" className="facilities-button facilities-excel-open"
+          onClick={() => setIsExcelDialogOpen(true)}>
+          <FileSpreadsheet size={17} strokeWidth={1.75} aria-hidden="true" />Nhập Excel
+        </button>}
       </header>
+
+      {canImportExcel && <FacilitiesExcelImportController
+        open={isExcelDialogOpen}
+        onClose={() => setIsExcelDialogOpen(false)}
+        listAttempt={listAttempt}
+        listStatus={list.status}
+        validRiskFilter={parsed.validRisk}
+        retryList={retryList}
+      />}
 
       <div className="facilities-panel">
         <form className="facilities-filters" aria-label="Tìm kiếm và lọc cơ sở" onSubmit={(event) => { event.preventDefault(); changeFilters({}); }}>

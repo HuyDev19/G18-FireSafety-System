@@ -74,5 +74,11 @@ export function useFacilityList(query: FacilitiesQuery, enabled: boolean, naviga
     && listState.attempt === listAttempt ? listState.result : loading;
   const types: Resource<FacilityType[]> = typesState?.user === user && typesState.token === token
     && typesState.attempt === typesAttempt ? typesState.result : loading;
-  return { list, types, retryList: () => setListAttempt((value) => value + 1), retryTypes: () => setTypesAttempt((value) => value + 1) };
+  return {
+    list,
+    types,
+    listAttempt,
+    retryList: () => setListAttempt((value) => value + 1),
+    retryTypes: () => setTypesAttempt((value) => value + 1),
+  };
 }
