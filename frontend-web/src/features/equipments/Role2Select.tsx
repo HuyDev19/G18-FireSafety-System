@@ -255,6 +255,9 @@ export function Role2Select({
             aria-selected={value === option.value}
             aria-disabled={option.disabled || undefined}
             data-active={index === activeIndex ? 'true' : undefined}
+            onMouseDown={(event) => {
+              if (event.button === 0) event.preventDefault();
+            }}
             onPointerMove={() => {
               if (!option.disabled) setActiveIndex(index);
             }}
