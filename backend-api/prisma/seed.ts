@@ -1,9 +1,142 @@
-import { PrismaClient, RoleCode, RiskLevelCode, FacilityStatus } from '@prisma/client';
+import { Prisma, PrismaClient, RoleCode, RiskLevelCode, FacilityStatus } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
+import { buildInspectionHash } from '../src/modules/inspections/inspection-rules';
 
 const prisma = new PrismaClient();
 
+type DemoActor = { id: string; fullName: string; role: RoleCode };
+type DemoAction = 'CREATE' | 'SAVE_DRAFT' | 'SUBMIT' | 'REJECT' | 'APPROVE';
+type DemoChange = { field: string; before: Prisma.InputJsonValue | null; after: Prisma.InputJsonValue | null };
+
+async function seedInspectionHistory(tx: Prisma.TransactionClient, dedicated: boolean,
+  report: { id: string; scheduleId: string }, status: string, started: Date,
+  inspector: DemoActor, leader: DemoActor, changes: DemoChange[], reviewNote?: string, approvedAt?: Date) {
+  const events: [DemoAction, DemoActor, DemoChange[]][] = [
+    ['CREATE', inspector, [{ field: 'status', before: null, after: 'DRAFT' }]],
+    ['SAVE_DRAFT', inspector, changes],
+  ];
+  if (['SUBMITTED', 'REJECTED', 'APPROVED'].includes(status)) events.push(['SUBMIT', inspector, [{ field: 'status', before: 'DRAFT', after: 'SUBMITTED' }]]);
+  if (status === 'REJECTED' || status === 'APPROVED') events.push([status === 'REJECTED' ? 'REJECT' : 'APPROVE', leader, [{ field: 'status', before: 'SUBMITTED', after: status }]]);
+  for (const [i, [action, actor, delta]] of events.entries()) {
+    const at = action === 'APPROVE' && approvedAt ? approvedAt : new Date(started.getTime() + i * 60000);
+    const note = action === 'REJECT' ? reviewNote : null;
+    if (dedicated) {
+      // Optional PC03 audit migration installed by the API team.
+      await tx.$executeRaw`INSERT INTO "InspectionAuditLog"
+        ("id","inspectionId","scheduleId","actorId","actorName","actorRole","action","createdAt","changes","note","userAgent")
+        SELECT ${randomUUID()},${report.id},${report.scheduleId},${actor.id},${actor.fullName},${actor.role}::"RoleCode",
+          ${action}::"InspectionAuditAction",${at},${JSON.stringify(delta)}::jsonb,${note ?? null},'prisma-seed'
+        WHERE NOT EXISTS (SELECT 1 FROM "InspectionAuditLog" WHERE "inspectionId"=${report.id}
+          AND "action"=${action}::"InspectionAuditAction" AND "userAgent"='prisma-seed')`;
+    } else {
+      const where = { entity: 'INSPECTION', entityId: report.id, action,
+        afterData: { path: ['source'], equals: 'prisma-seed' } };
+      if (!await tx.auditLog.findFirst({ where, select: { id: true } })) {
+        await tx.auditLog.create({ data: { entity: where.entity, entityId: report.id, action, userId: actor.id, createdAt: at,
+          afterData: { source: 'prisma-seed', scheduleId: report.scheduleId, actorName: actor.fullName,
+            actorRole: actor.role, changes: delta, note: note ?? null } } });
+      }
+    }
+  }
+}
+
+const criteriaData = [
+  // Nhóm 1: Lối thoát nạn
+  { groupName: 'Lối & Đường thoát nạn', content: 'Lối đi, hành lang, cầu thang thoát nạn thông thoáng, không có vật cản trở.', weight: 10, isMandatory: true },
+  { groupName: 'Lối & Đường thoát nạn', content: 'Cửa thoát nạn mở theo chiều thoát, không khóa trái, tay nắm panic bar hoạt động tốt.', weight: 8, isMandatory: true },
+  { groupName: 'Lối & Đường thoát nạn', content: 'Đèn chiếu sáng sự cố và đèn Exit chỉ dẫn thoát nạn hoạt động bình thường khi mất điện lưới.', weight: 7, isMandatory: true },
+  // Nhóm 2: Hệ thống báo cháy tự động
+  { groupName: 'Hệ thống Báo cháy tự động', content: 'Tủ trung tâm báo cháy hoạt động bình thường, không hiển thị lỗi mất nguồn/mất zone.', weight: 10, isMandatory: true },
+  { groupName: 'Hệ thống Báo cháy tự động', content: 'Đầu báo khói/nhiệt không bị bám bụi bẩn, không bị che khuất trong bán kính 0.5m.', weight: 6, isMandatory: false },
+  { groupName: 'Hệ thống Báo cháy tự động', content: 'Nút ấn báo cháy khẩn cấp và chuông/còi báo động hoạt động tốt khi kích hoạt thử nghiệm.', weight: 8, isMandatory: true },
+  // Nhóm 3: Phương tiện & Hệ thống Chữa cháy
+  { groupName: 'Phương tiện Chữa cháy ban đầu', content: 'Bình chữa cháy xách tay đủ số lượng, bố trí đúng vị trí, áp suất kim đồng hồ ở vạch xanh.', weight: 8, isMandatory: true },
+  { groupName: 'Phương tiện Chữa cháy ban đầu', content: 'Hạn kiểm định và bảo dưỡng bình chữa cháy còn hiệu lực (< 12 tháng từ lần nạp sạc gần nhất).', weight: 7, isMandatory: true },
+  { groupName: 'Hệ thống Cấp nước Chữa cháy', content: 'Máy bơm chữa cháy chính và máy bơm dự phòng khởi động tự động bình thường khi tụt áp.', weight: 10, isMandatory: true },
+  { groupName: 'Hệ thống Cấp nước Chữa cháy', content: 'Họng nước vách tường có đủ cuộn vòi, lăng phun, áp lực nước tại lăng đạt chuẩn (>= 2.5 bar).', weight: 8, isMandatory: true },
+  // Nhóm 4: An toàn Hệ thống Điện
+  { groupName: 'An toàn Hệ thống Điện', content: 'Hệ thống dây dẫn điện bọc ống chống cháy, không câu móc tùy tiện hoặc để trần tiếp xúc vật liệu dễ cháy.', weight: 8, isMandatory: true },
+  { groupName: 'An toàn Hệ thống Điện', content: 'Tủ điện có trang bị Aptomat chống giật, chống quá tải phù hợp công suất tiêu thụ thực tế.', weight: 7, isMandatory: true },
+  { groupName: 'An toàn Hệ thống Điện', content: 'Bố trí biển cảnh báo nguy hiểm điện và ngắt nguồn điện khu vực không sử dụng ngoài giờ làm việc.', weight: 5, isMandatory: false },
+  // Nhóm 5: Hồ sơ & Phương án PCCC
+  { groupName: 'Hồ sơ Quản lý & Phương án PCCC', content: 'Có Giấy chứng nhận thẩm duyệt thiết kế và Văn bản chấp thuận nghiệm thu PCCC theo quy định.', weight: 10, isMandatory: true },
+  { groupName: 'Hồ sơ Quản lý & Phương án PCCC', content: 'Phương án chữa cháy và cứu nạn cứu hộ (CNCH) của cơ sở được cấp có thẩm quyền phê duyệt.', weight: 7, isMandatory: true },
+  { groupName: 'Hồ sơ Quản lý & Phương án PCCC', content: 'Đội PCCC cơ sở được huấn luyện nghiệp vụ, có chứng nhận huấn luyện PCCC & CNCH còn hiệu lực.', weight: 6, isMandatory: true },
+];
+
+async function seedInspectionExamples() {
+  const account = (email: string) => prisma.user.findUniqueOrThrow({
+    where: { email }, select: { id: true, fullName: true, role: true },
+  });
+  const [inspectorUser, leaderUser, adminUser] = await Promise.all([
+    account('canbo@pccc.gov.vn'), account('lanhdao@pccc.gov.vn'), account('admin@pccc.gov.vn'),
+  ]);
+  const [{ present }] = await prisma.$queryRaw<{ present: boolean }[]>`SELECT to_regclass('"InspectionAuditLog"') IS NOT NULL AS present`;
+  const demoCriteria = await prisma.inspectionCriteria.findMany({
+    where: { content: { in: criteriaData.map(c => c.content) } }, select: { id: true, content: true },
+  });
+  const checklist = criteriaData.map(({ content }, index) => {
+    const criterion = demoCriteria.find(c => c.content === content);
+    if (!criterion) throw new Error('Thiếu tiêu chí mẫu: ' + content);
+    return { ...criterion, label: 'TC-' + String(index + 1).padStart(2, '0') + ' · ' + content };
+  });
+  const approvedSample = await prisma.inspection.findFirstOrThrow({
+    where: { facility: { code: 'CS-HCM-BTA-001' }, status: 'APPROVED',
+      schedule: { plannedDate: new Date('2026-11-19T08:30:00+07:00'), inspectionType: 'PERIODIC' } },
+    select: { id: true, scheduleId: true, startedAt: true, approvedAt: true,
+      items: { select: { criteriaId: true, result: true, note: true } } },
+  });
+  await prisma.$transaction(tx => seedInspectionHistory(tx, present, approvedSample, 'APPROVED',
+    approvedSample.startedAt, inspectorUser, leaderUser, approvedSample.items.map(i => ({
+      field: checklist.find(c => c.id === i.criteriaId)?.label ?? i.criteriaId, before: null, after: { result: i.result, note: i.note },
+    })), undefined, approvedSample.approvedAt));
+
+  const samples = [
+    ['CS-HCM-Q1-001', 'PLANNED', null, 8],
+    ['CS-HCM-Q1-002', 'IN_PROGRESS', 'DRAFT', 0],
+    ['CS-HCM-Q3-001', 'IN_PROGRESS', 'DRAFT', 1],
+    ['CS-HCM-Q3-002', 'IN_PROGRESS', 'SUBMITTED', 0],
+    ['CS-HCM-Q1-003', 'IN_PROGRESS', 'REJECTED', 0],
+    ['CS-HCM-Q3-003', 'OVERDUE', null, -7],
+  ] as const;
+  for (const [code, scheduleStatus, reportStatus, days] of samples) {
+    const fixture = 'PC03-DEMO-' + code;
+    const scheduleId = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${fixture}))`;
+      const existing = await tx.auditLog.findFirst({ where: { entity: 'INSPECTION_SCHEDULE', action: 'CREATE',
+        afterData: { path: ['fixture'], equals: fixture } }, select: { entityId: true } });
+      const schedule = existing && await tx.inspectionSchedule.findUnique({ where: { id: existing.entityId }, select: { id: true } });
+      if (schedule) return schedule.id; // Keep approvals, reassignments and edits made after the first seed.
+      const facility = await tx.facility.findUniqueOrThrow({ where: { code }, select: { id: true } });
+      const startedAt = new Date(Date.now() - 10 * 60000);
+      const plannedDate = new Date(startedAt);
+      plannedDate.setUTCDate(plannedDate.getUTCDate() + days);
+      plannedDate.setUTCHours(1, 30, 0, 0);
+      const created = await tx.inspectionSchedule.create({ data: { facilityId: facility.id, inspectorId: inspectorUser.id,
+        inspectionType: 'PERIODIC', plannedDate, status: scheduleStatus }, select: { id: true } });
+      await tx.auditLog.create({ data: { entity: 'INSPECTION_SCHEDULE', entityId: created.id, action: 'CREATE',
+        userId: adminUser.id, createdAt: startedAt, afterData: { fixture } } });
+      if (reportStatus) {
+        const rows = reportStatus === 'DRAFT' ? checklist.slice(0, 2) : checklist;
+        const reviewNote = reportStatus === 'REJECTED' ? 'Bổ sung phần trình bày của đại diện cơ sở.' : undefined;
+        const report = await tx.inspection.upsert({ where: { scheduleId: created.id }, update: {}, create: {
+          scheduleId: created.id, facilityId: facility.id, inspectorId: inspectorUser.id,
+          status: reportStatus, startedAt, attendees: [inspectorUser.fullName], reviewNote,
+          submittedAt: reportStatus === 'DRAFT' ? undefined : new Date(startedAt.getTime() + 120000),
+          items: { create: rows.map(c => ({ criteriaId: c.id, result: 'PASS', imageUrls: [] })) },
+        }, select: { id: true, scheduleId: true } });
+        await seedInspectionHistory(tx, present, report, reportStatus, startedAt, inspectorUser, leaderUser,
+          rows.map(c => ({ field: c.label, before: null, after: { result: 'PASS', note: null } })), reviewNote);
+      }
+      return created.id;
+    });
+    console.log(`   ✅ PC03 ${code}: /inspections/${scheduleId}`);
+  }
+}
+
 async function main() {
+  if (process.argv.includes('--pc03-only')) return seedInspectionExamples();
   console.log('🚀 [SEED] Bắt đầu nạp dữ liệu Idempotent lên Database Cloud...');
 
   // ============================================================================
@@ -247,29 +380,7 @@ async function main() {
   // 3. DANH MỤC TIÊU CHÍ CHECKLIST KIỂM TRA (FR-06)
   // ============================================================================
   console.log('📌 [SEED 3/5] Nạp 16 tiêu chí checklist kiểm tra hiện trường...');
-  const criteriaData = [
-    // Nhóm 1: Lối thoát nạn
-    { groupName: 'Lối & Đường thoát nạn', content: 'Lối đi, hành lang, cầu thang thoát nạn thông thoáng, không có vật cản trở.', weight: 10, isMandatory: true },
-    { groupName: 'Lối & Đường thoát nạn', content: 'Cửa thoát nạn mở theo chiều thoát, không khóa trái, tay nắm panic bar hoạt động tốt.', weight: 8, isMandatory: true },
-    { groupName: 'Lối & Đường thoát nạn', content: 'Đèn chiếu sáng sự cố và đèn Exit chỉ dẫn thoát nạn hoạt động bình thường khi mất điện lưới.', weight: 7, isMandatory: true },
-    // Nhóm 2: Hệ thống báo cháy tự động
-    { groupName: 'Hệ thống Báo cháy tự động', content: 'Tủ trung tâm báo cháy hoạt động bình thường, không hiển thị lỗi mất nguồn/mất zone.', weight: 10, isMandatory: true },
-    { groupName: 'Hệ thống Báo cháy tự động', content: 'Đầu báo khói/nhiệt không bị bám bụi bẩn, không bị che khuất trong bán kính 0.5m.', weight: 6, isMandatory: false },
-    { groupName: 'Hệ thống Báo cháy tự động', content: 'Nút ấn báo cháy khẩn cấp và chuông/còi báo động hoạt động tốt khi kích hoạt thử nghiệm.', weight: 8, isMandatory: true },
-    // Nhóm 3: Phương tiện & Hệ thống Chữa cháy
-    { groupName: 'Phương tiện Chữa cháy ban đầu', content: 'Bình chữa cháy xách tay đủ số lượng, bố trí đúng vị trí, áp suất kim đồng hồ ở vạch xanh.', weight: 8, isMandatory: true },
-    { groupName: 'Phương tiện Chữa cháy ban đầu', content: 'Hạn kiểm định và bảo dưỡng bình chữa cháy còn hiệu lực (< 12 tháng từ lần nạp sạc gần nhất).', weight: 7, isMandatory: true },
-    { groupName: 'Hệ thống Cấp nước Chữa cháy', content: 'Máy bơm chữa cháy chính và máy bơm dự phòng khởi động tự động bình thường khi tụt áp.', weight: 10, isMandatory: true },
-    { groupName: 'Hệ thống Cấp nước Chữa cháy', content: 'Họng nước vách tường có đủ cuộn vòi, lăng phun, áp lực nước tại lăng đạt chuẩn (>= 2.5 bar).', weight: 8, isMandatory: true },
-    // Nhóm 4: An toàn Hệ thống Điện
-    { groupName: 'An toàn Hệ thống Điện', content: 'Hệ thống dây dẫn điện bọc ống chống cháy, không câu móc tùy tiện hoặc để trần tiếp xúc vật liệu dễ cháy.', weight: 8, isMandatory: true },
-    { groupName: 'An toàn Hệ thống Điện', content: 'Tủ điện có trang bị Aptomat chống giật, chống quá tải phù hợp công suất tiêu thụ thực tế.', weight: 7, isMandatory: true },
-    { groupName: 'An toàn Hệ thống Điện', content: 'Bố trí biển cảnh báo nguy hiểm điện và ngắt nguồn điện khu vực không sử dụng ngoài giờ làm việc.', weight: 5, isMandatory: false },
-    // Nhóm 5: Hồ sơ & Phương án PCCC
-    { groupName: 'Hồ sơ Quản lý & Phương án PCCC', content: 'Có Giấy chứng nhận thẩm duyệt thiết kế và Văn bản chấp thuận nghiệm thu PCCC theo quy định.', weight: 10, isMandatory: true },
-    { groupName: 'Hồ sơ Quản lý & Phương án PCCC', content: 'Phương án chữa cháy và cứu nạn cứu hộ (CNCH) của cơ sở được cấp có thẩm quyền phê duyệt.', weight: 7, isMandatory: true },
-    { groupName: 'Hồ sơ Quản lý & Phương án PCCC', content: 'Đội PCCC cơ sở được huấn luyện nghiệp vụ, có chứng nhận huấn luyện PCCC & CNCH còn hiệu lực.', weight: 6, isMandatory: true },
-  ];
+
 
   for (const crit of criteriaData) {
     const existing = await prisma.inspectionCriteria.findFirst({
@@ -1145,7 +1256,8 @@ async function main() {
             categoryCode: 'EXTINGUISHER',
             name: 'Bình chữa cháy bột ABC MFZ4',
             brandModel: 'Dragon Powder MFZ4',
-            quantity: 8,
+            // CS-HCM-BTA-001 (Nhựa Duy Tân): 9 bình để RiskService tính tròn 58 -> 66 -> 58 khi duyệt PC03; các cơ sở khác giữ 8.
+            quantity: f.code === 'CS-HCM-BTA-001' ? 9 : 8,
             locationNote: 'Hành lang các tầng 1 - 3',
             expiresAt: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000), // Sắp hết hạn (còn 20 ngày -> Trigger FR-04 cảnh báo)
             condition: 'GOOD',
@@ -1171,6 +1283,11 @@ async function main() {
             condition: 'GOOD',
           },
         ],
+      });
+    } else if (f.code === 'CS-HCM-BTA-001') {
+      await prisma.equipment.updateMany({
+        where: { facilityId: facility.id, categoryCode: 'EXTINGUISHER', brandModel: 'Dragon Powder MFZ4', quantity: 8 },
+        data: { quantity: 9 },
       });
     }
 
@@ -1201,26 +1318,7 @@ async function main() {
   const duyTanFacility = await prisma.facility.findFirst({
     where: { code: 'CS-HCM-BTA-001' }, // Công ty CP SX Nhựa Duy Tân (HIGH) - tình huống DEMO
   });
-  if (duyTanFacility) {
-    const existingViolation = await prisma.violation.findFirst({
-      where: { facilityId: duyTanFacility.id },
-    });
-    if (!existingViolation) {
-      // Vi phạm 1: bình chữa cháy (khớp kịch bản báo cáo tuần)
-      await prisma.violation.create({
-        data: {
-          facilityId: duyTanFacility.id,
-          description: '02 bình chữa cháy bột MFZ4 tại khu vực sản xuất có kim đồng hồ áp suất tụt về vạch đỏ (hết áp lực).',
-          severity: 'MAJOR', // risk.service: MINOR +3đ, MAJOR +8đ -> 58 + 8 = 66 (HIGH)
-          legalBasis: 'Điểm a Khoản 2 Điều 21 Nghị định 106/2025/NĐ-CP',
-          actionTaken: 'Yêu cầu nạp sạc lại hoặc thay bình mới và gửi ảnh chụp minh chứng nghiệm thu.',
-          deadline: PC03_REMEDIATION_DEADLINE, // = Inspection.remediationDeadline
-          status: 'OPEN',
-          evidenceImageUrls: ['https://images.unsplash.com/photo-1542385151-efd9000785a0?w=800'],
-        },
-      });
-    }
-  }
+
 
 
     // ========================================================================
@@ -1297,6 +1395,28 @@ async function main() {
       //      Chỉ động vào bản ghi chưa gắn biên bản nào (inspectionId = null) hoặc đã gắn đúng PC03 này
       //      -> không tạo trùng, không đụng vi phạm của biên bản khác do E2E sinh ra.
       //      Cập nhật cả bản ghi cũ trên Neon (trước đây MINOR + deadline = now + 7 ngày).
+      const existingViolation = await prisma.violation.findFirst({
+        where: {
+          facilityId: duyTanFacility.id, description: { contains: 'MFZ4' },
+          OR: [{ inspectionId: null }, { inspectionId: pc03Inspection.id }],
+        },
+      });
+      if (!existingViolation) {
+        // Vi phạm 1: bình chữa cháy (khớp kịch bản báo cáo tuần)
+        await prisma.violation.create({
+          data: {
+            facilityId: duyTanFacility.id,
+            inspectionId: pc03Inspection.id,
+            description: '02 bình chữa cháy bột MFZ4 tại khu vực sản xuất có kim đồng hồ áp suất tụt về vạch đỏ (hết áp lực).',
+            severity: 'MAJOR', // risk.service: MINOR +3đ, MAJOR +8đ -> 58 + 8 = 66 (HIGH)
+            legalBasis: 'Điểm a Khoản 2 Điều 21 Nghị định 106/2025/NĐ-CP',
+            actionTaken: 'Yêu cầu nạp sạc lại hoặc thay bình mới và gửi ảnh chụp minh chứng nghiệm thu.',
+            deadline: PC03_REMEDIATION_DEADLINE, // = Inspection.remediationDeadline
+            status: 'OPEN',
+            evidenceImageUrls: ['https://images.unsplash.com/photo-1542385151-efd9000785a0?w=800'],
+          },
+        });
+      }
       const linkedV1 = await prisma.violation.updateMany({
         where: {
           facilityId: duyTanFacility.id,
@@ -1367,17 +1487,26 @@ async function main() {
         };
       });
 
-      await prisma.inspectionItem.deleteMany({ where: { inspectionId: pc03Inspection.id } });
-      await prisma.inspectionItem.createMany({ data: pc03Items });
+      const pdfHash = buildInspectionHash({
+        id: pc03Inspection.id, approvedAt: pc03ApprovedAt.toISOString(), facilityId: duyTanFacility.id,
+        scheduleId: pc03Schedule.id, conclusion: pc03Data.conclusion, items: pc03Items,
+      });
+      await prisma.$transaction([
+        prisma.inspectionItem.deleteMany({ where: { inspectionId: pc03Inspection.id } }),
+        prisma.inspectionItem.createMany({ data: pc03Items }),
+        prisma.inspection.update({ where: { id: pc03Inspection.id }, data: { pdfHash } }),
+      ]);
 
       console.log(
-        `   ✅ PC03 Nhựa Duy Tân: Schedule ${pc03Schedule.id} | Inspection ${pc03Inspection.id} | gắn Vi phạm 1: ${linkedV1.count}`,
+        `   ✅ PC03 Nhựa Duy Tân: Schedule ${pc03Schedule.id} | Inspection ${pc03Inspection.id} | gắn Vi phạm 1: ${linkedV1.count} | xóa Vi phạm 2: ${removedV2.count}`,
       );
     }
 
   } // Kết thúc hàm seedFacilities()
 
   await seedFacilities()
+
+  await seedInspectionExamples();
 
   console.log(`   ✅ Đã nạp 40 cơ sở PCCC demo tại 9 khu vực TP.HCM`);
   console.log(`   ✅ Đã phân bổ đầy đủ 3 mức rủi ro: LOW (Xanh), MEDIUM (Vàng), HIGH (Đỏ)`);
