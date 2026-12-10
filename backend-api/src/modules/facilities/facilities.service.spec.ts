@@ -170,7 +170,7 @@ describe('FacilitiesService (FR-02 CRUD, Scope & Override Risk)', () => {
       await expect(service.findById(inspectorQ1, 'fac-q10')).rejects.toThrow(ForbiddenException);
     });
 
-    it('should reject scoped LEADER (Quận 1) accessing, updating, or overriding facility in Bình Tân (403 IDOR)', async () => {
+    it('should reject scoped LEADER (Quận 1) accessing or overriding facility in Bình Tân (403 IDOR)', async () => {
       const scopedLeaderQ1: AuthenticatedUser = {
         id: 'leader-q1',
         email: 'leader.q1@pccc.gov.vn',
@@ -192,7 +192,7 @@ describe('FacilitiesService (FR-02 CRUD, Scope & Override Risk)', () => {
       await expect(
         service.overrideRisk(scopedLeaderQ1, 'fac-bt', {
           riskLevel: RiskLevelCode.HIGH,
-          reason: 'Kiểm tra vượt phạm vi',
+          reason: 'Kiểm tra vượt địa bàn',
         }),
       ).rejects.toThrow(ForbiddenException);
     });
