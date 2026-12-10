@@ -13,7 +13,16 @@ export interface GisFacilityPoint {
   riskScore: number;
   status?: FacilityStatus;
   hasOpenViolation?: boolean;
-  nextInspectionDue?: string;
+  nextInspectionDue?: string | null;
+}
+
+export function isFacilityOverdue(
+  facility: Pick<GisFacilityPoint, 'nextInspectionDue'>,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!facility.nextInspectionDue) return false;
+  const dueMs = Date.parse(facility.nextInspectionDue);
+  return Number.isFinite(dueMs) && dueMs < nowMs;
 }
 
 /**
@@ -30,7 +39,7 @@ export const DEMO_GIS_FACILITIES: GisFacilityPoint[] = [
     latitude: 10.7285,
     longitude: 106.6121,
     riskLevel: 'HIGH',
-    riskScore: 78,
+    riskScore: 66,
     hasOpenViolation: true,
   },
   {
