@@ -148,24 +148,27 @@ export function GisMapPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-76px)] p-4 sm:p-6 space-y-4 max-w-7xl mx-auto">
-      {/* Header & Legend */}
-      <div className="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <section
+      aria-labelledby="gis-map-title"
+      className="flex flex-col h-[calc(100vh-116px)] min-h-[640px] space-y-5"
+    >
+      {/* Header & Legend — aligned with AppLayout page headers */}
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] leading-[34px] font-bold text-[#0d3b6e]">
+          <h1
+            id="gis-map-title"
+            className="text-[24px] sm:text-[28px] leading-[1.3] tracking-[-0.02em] font-bold text-[#0d3b6e]"
+          >
             Bản đồ PCCC
           </h1>
-          <p className="text-sm text-slate-600 mt-1 flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-            <span>
-              Giám sát vị trí cơ sở, mức nguy hiểm cháy nổ và tình trạng kiểm tra trên địa bàn TP. Hồ Chí Minh
-            </span>
+          <p className="mt-1.5 text-[14px] sm:text-[15px] leading-[1.6] text-[#475569]">
+            Giám sát vị trí cơ sở, mức nguy hiểm cháy nổ và tình trạng kiểm tra trên địa bàn TP.HCM.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
               dataSource === 'live'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -184,25 +187,25 @@ export function GisMapPage() {
             )}
           </span>
 
-          <div className="flex items-center gap-3 text-xs font-semibold bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+          <div className="flex items-center gap-3 text-xs font-semibold bg-white px-3 py-1.5 rounded-lg border border-[#dbe3ef]">
             <span className="flex items-center gap-1.5 text-rose-600">
-              <span className="w-3 h-3 rounded-full bg-rose-600 inline-block shadow-sm" />
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" />
               Cao (&ge; 65đ)
             </span>
             <span className="flex items-center gap-1.5 text-amber-600">
-              <span className="w-3 h-3 rounded-full bg-amber-500 inline-block shadow-sm" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
               TB (35–64đ)
             </span>
             <span className="flex items-center gap-1.5 text-emerald-600">
-              <span className="w-3 h-3 rounded-full bg-emerald-600 inline-block shadow-sm" />
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" />
               Thấp (0–34đ)
             </span>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Filter & Search toolbar (2-row balanced layout) */}
-      <div className="bg-white px-4 py-3 rounded-xl shadow-sm border border-slate-200 space-y-2.5 text-sm">
+      <div className="bg-white px-4 py-3 rounded-xl border border-[#dbe3ef] space-y-2.5 text-sm">
         {/* Row 1: Search + Primary Selects + Reload */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Quick Search & Fly-to */}
@@ -426,7 +429,7 @@ export function GisMapPage() {
       </div>
 
       {/* Map View */}
-      <div className="flex-1 min-h-[500px] bg-slate-100 rounded-xl overflow-hidden relative shadow-sm">
+      <div className="flex-1 min-h-[500px] bg-slate-100 rounded-xl border border-[#dbe3ef] overflow-hidden relative">
         <GisMapContainer
           facilities={filteredFacilities}
           mapMode={mapMode}
@@ -435,6 +438,6 @@ export function GisMapPage() {
           onSelectFacility={(facilityId) => navigate(`/facilities/${facilityId}`)}
         />
       </div>
-    </div>
+    </section>
   );
 }
