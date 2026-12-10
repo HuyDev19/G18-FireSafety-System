@@ -40,17 +40,28 @@ type EquipmentDialogState =
   | { mode: 'create' }
   | { mode: 'edit' | 'delete'; equipment: Equipment };
 
+interface EquipmentFacilityScope {
+  id: string;
+  code: string;
+  name: string;
+}
+
+interface EquipmentManagementPageProps {
+  onMutationSuccess?: (result: EquipmentMutationSuccess) => void;
+  facilityScope?: EquipmentFacilityScope;
+}
+
 export function EquipmentManagementPage({
   onMutationSuccess,
-}: {
-  onMutationSuccess?: (result: EquipmentMutationSuccess) => void;
-} = {}) {
+  facilityScope,
+}: EquipmentManagementPageProps = {}) {
   const user = useAuthStore((state) => state.user);
   const mutationFocusRef = useRef<HTMLDivElement>(null);
   const canMutate = user?.role === 'ADMIN' || user?.role === 'INSPECTOR';
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
-  const [facility, setFacility] = useState<{ id: string; code: string; name: string } | null>(null);
+  const [selectedFacility, setSelectedFacility] = useState<EquipmentFacilityScope | null>(null);
+  const facility = facilityScope ?? selectedFacility;
   const [condition, setCondition] = useState<EquipmentCondition | ''>('');
   const [expiringSoon, setExpiringSoon] = useState(false);
   const [page, setPage] = useState(1);
@@ -72,11 +83,14 @@ export function EquipmentManagementPage({
     page,
     limit: pageSize,
     ...(search ? { search } : {}),
-    ...(facility ? { facilityId: facility.id } : {}),
+    ...(!facilityScope && selectedFacility ? { facilityId: selectedFacility.id } : {}),
     ...(condition ? { condition } : {}),
     ...(expiringSoon ? { expiringWithinDays: 30, includeExpired: false } : {}),
-  }), [page, search, facility, condition, expiringSoon]);
-  const list = useEquipments(query, { enabled: !searchPending });
+  }), [page, search, facilityScope, selectedFacility, condition, expiringSoon]);
+  const list = useEquipments(query, {
+    enabled: !searchPending,
+    ...(facilityScope ? { facilityId: facilityScope.id } : {}),
+  });
   const result = list.data;
   const correctingPage = !!result && (result.meta.totalPages === 0 ? page !== 1 : page > result.meta.totalPages);
 
@@ -88,7 +102,7 @@ export function EquipmentManagementPage({
   const data = searchPending || correctingPage ? null : result;
   const error = list.error;
   const canRetry = error && !['UNAUTHORIZED', 'FORBIDDEN', 'BAD_REQUEST'].includes(error.code);
-  const hasFilters = !!(searchDraft || facility || condition || expiringSoon);
+  const hasFilters = !!(searchDraft || (!facilityScope && facility) || condition || expiringSoon);
   const rowStart = data && data.data.length ? (data.meta.page - 1) * data.meta.limit + 1 : 0;
   const rowEnd = data && data.data.length ? rowStart + data.data.length - 1 : 0;
   const isLoading = searchPending || correctingPage || list.status === 'loading';
@@ -96,7 +110,7 @@ export function EquipmentManagementPage({
   function resetFilters() {
     setSearchDraft('');
     setSearch('');
-    setFacility(null);
+    if (!facilityScope) setSelectedFacility(null);
     setCondition('');
     setExpiringSoon(false);
     setPage(1);
@@ -121,8 +135,12 @@ export function EquipmentManagementPage({
       <header className="equipments-heading">
         <div className="equipments-heading-row">
           <div>
-            <h1 id="equipments-title">Quản lý thiết bị PCCC</h1>
-            <p>Theo dõi tình trạng, cơ sở quản lý và thời hạn thiết bị.</p>
+            {facilityScope
+              ? <h2 id="equipments-title">Thiết bị PCCC</h2>
+              : <h1 id="equipments-title">Quản lý thiết bị PCCC</h1>}
+            <p>{facilityScope
+              ? 'Danh sách thiết bị, định mức bắt buộc và tình trạng tại cơ sở.'
+              : 'Theo dõi tình trạng, cơ sở quản lý và thời hạn thiết bị.'}</p>
           </div>
           {canMutate && (
             <button type="button" className="equipments-button equipment-add-button" onClick={() => setDialog({ mode: 'create' })}>
@@ -143,7 +161,7 @@ export function EquipmentManagementPage({
                 value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} />
             </div>
           </div>
-          <EquipmentFacilityFilter value={facility} onChange={(value) => { setFacility(value); setPage(1); }} />
+          {!facilityScope && <EquipmentFacilityFilter value={selectedFacility} onChange={(value) => { setSelectedFacility(value); setPage(1); }} />}
           <div className="equipments-field">
             <label htmlFor="equipments-condition">Tình trạng thiết bị</label>
             <select id="equipments-condition" value={condition} onChange={(event) => {
@@ -196,8 +214,8 @@ export function EquipmentManagementPage({
                       {equipment.serialNo && <small>Sê-ri: {equipment.serialNo}</small>}
                     </th>
                     <td className="equipments-facility-cell">
-                      <strong>{equipment.facility?.name ?? 'Cơ sở trong phạm vi được cấp quyền'}</strong>
-                      {equipment.facility?.code && <span>{equipment.facility.code}</span>}
+                      <strong>{equipment.facility?.name ?? facility?.name ?? 'Cơ sở trong phạm vi được cấp quyền'}</strong>
+                      {(equipment.facility?.code ?? facility?.code) && <span>{equipment.facility?.code ?? facility?.code}</span>}
                     </td>
                     <td>{numberFormat.format(equipment.quantity)}</td>
                     <td><span className={`equipments-badge equipments-condition-${equipment.condition.toLowerCase().replace(/_/g, '-')}`}>{conditionLabels[equipment.condition]}</span></td>
@@ -238,6 +256,7 @@ export function EquipmentManagementPage({
           mode={dialog.mode}
           equipment={dialog.mode === 'create' ? undefined : dialog.equipment}
           defaultFacility={facility}
+          fixedFacility={facilityScope}
           onClose={() => setDialog(null)}
           onSuccess={handleMutationSuccess}
           onDataReload={reloadEquipmentData}

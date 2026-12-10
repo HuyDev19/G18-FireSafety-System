@@ -36,6 +36,7 @@ interface EquipmentMutationDialogProps {
   mode: DialogMode;
   equipment?: Equipment;
   defaultFacility?: EquipmentFacilityChoice | null;
+  fixedFacility?: EquipmentFacilityChoice;
   onClose: () => void;
   onSuccess: (result: EquipmentMutationSuccess) => void;
   onDataReload: () => void;
@@ -45,6 +46,7 @@ export function EquipmentMutationDialog({
   mode,
   equipment,
   defaultFacility,
+  fixedFacility,
   onClose,
   onSuccess,
   onDataReload,
@@ -55,7 +57,7 @@ export function EquipmentMutationDialog({
   const onCloseRef = useRef(onClose);
   const requestPendingRef = useRef(false);
   const attemptRef = useRef<Attempt | null>(null);
-  const [values, setValues] = useState(() => initialValues(mode, equipment, defaultFacility));
+  const [values, setValues] = useState(() => initialValues(mode, equipment, fixedFacility ?? defaultFacility));
   const [fieldErrors, setFieldErrors] = useState<EquipmentFieldErrors>({});
   const [errorMessage, setErrorMessage] = useState('');
   const [uncertain, setUncertain] = useState(false);
@@ -100,7 +102,7 @@ export function EquipmentMutationDialog({
         const result = await deleteEquipment(equipment.id);
         closeOnSuccess(successFromDelete(result));
       } else if (mode === 'create') {
-        const facilityId = values.facility?.id;
+        const facilityId = fixedFacility?.id ?? values.facility?.id;
         if (!facilityId) return;
         const input = { ...payloadFields(values), facilityId };
         const attempt: Attempt = { mode: 'create', input };
@@ -235,7 +237,7 @@ export function EquipmentMutationDialog({
       {isEditingFields && (
         <form className="equipment-dialog-form" onSubmit={(event) => void submit(event)} noValidate>
           <EquipmentMutationFields mode={mode} values={values} errors={fieldErrors} equipment={equipment}
-            disabled={uncertain || busy} onChange={changeValue} />
+            fixedFacility={fixedFacility} disabled={uncertain || busy} onChange={changeValue} />
           {errorMessage && <p className="equipment-dialog-alert" role="alert"><AlertCircle size={18} aria-hidden="true" />{errorMessage}</p>}
           {uncertain && <EquipmentReconciliationPanel state={reconciliation} acknowledged={acknowledged}
             onAcknowledge={setAcknowledged} onCheck={() => void reconcile()} />}

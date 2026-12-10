@@ -5,7 +5,10 @@ import type { FacilityDetail } from './facilities.types';
 import { useFacilityDetail } from './useFacilityDetail';
 import { useFacilityRiskHistory } from './useFacilityRiskHistory';
 import { FacilityRiskHistoryPanel } from './FacilityRiskHistoryPanel';
+import { EquipmentManagementPage } from '../equipments/EquipmentManagementPage';
+import type { EquipmentMutationSuccess } from '../equipments/equipments.types';
 import './facilities.css';
+import './facility-equipment-sync.css';
 
 const tabs = [
   { id: 'general', label: 'Thông tin chung' },
@@ -114,8 +117,12 @@ function GeneralInformation({ facility: f }: { facility: FacilityDetail }) {
   </div>;
 }
 
-function DetailContent({ facility, navigationKey }: { facility: FacilityDetail; navigationKey: string }) {
-  const { history, retry } = useFacilityRiskHistory(facility.id, navigationKey);
+function DetailContent({ facility, navigationKey, onEquipmentMutationSuccess }: {
+  facility: FacilityDetail;
+  navigationKey: string;
+  onEquipmentMutationSuccess: (result: EquipmentMutationSuccess) => void;
+}) {
+  const { history, retry, refresh } = useFacilityRiskHistory(facility.id, navigationKey);
   const [active, setActive] = useState(0);
   const instanceId = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -155,10 +162,25 @@ function DetailContent({ facility, navigationKey }: { facility: FacilityDetail; 
       {tabs.map((tab, index) => <div key={tab.id} id={panelId(index)} role="tabpanel" aria-labelledby={tabId(index)}
         hidden={active !== index} tabIndex={0} className="facilities-detail-tab-content">
         {active === index && (index === 0 ? <><h2 className="facilities-sr-only">Thông tin chung</h2><GeneralInformation facility={facility} /><FacilityRiskHistoryPanel history={history} onRetry={retry} /></> :
+          tab.id === 'equipment' ? <EquipmentManagementPage
+            facilityScope={{ id: facility.id, code: facility.code, name: facility.name }}
+            onMutationSuccess={(result) => {
+              if (result.facilityId !== facility.id) return;
+              refresh();
+              onEquipmentMutationSuccess(result);
+            }}
+          /> :
           <section className="facilities-detail-placeholder">
             <h2>{tab.label}</h2><p>Chức năng đang được tích hợp.</p>
             <p>Nội dung chi tiết của phân hệ sẽ được bổ sung tại đây.</p>
           </section>)}
+        {active === index && tab.id === 'equipment' && history.status === 'loading'
+          && <p className="facilities-detail-note" role="status">Đang đồng bộ lịch sử biến động điểm rủi ro…</p>}
+        {active === index && tab.id === 'equipment' && history.status === 'error'
+          && <div className="facilities-detail-sync-error" role="alert">
+            <p>Chưa thể đồng bộ lịch sử biến động điểm rủi ro: {history.error.message}</p>
+            <button type="button" className="facilities-button" onClick={refresh}>Thử lại lịch sử</button>
+          </div>}
       </div>)}
     </div>
   </>;
@@ -167,16 +189,27 @@ function DetailContent({ facility, navigationKey }: { facility: FacilityDetail; 
 export function FacilityDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const location = useLocation();
-  const { detail, retry } = useFacilityDetail(id, location.key);
+  const { detail, retry, refresh, refreshing, refreshError } = useFacilityDetail(id, location.key);
   const error = detail.error;
   const canRetry = error && !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'].includes(error.code);
+  function handleEquipmentMutation(result: EquipmentMutationSuccess) {
+    if (detail.status === 'success' && result.facilityId === detail.data?.id) refresh();
+  }
   const title = error?.code === 'NOT_FOUND' ? 'Không tìm thấy cơ sở'
     : error?.code === 'FORBIDDEN' ? 'Không có quyền xem cơ sở'
     : error?.code === 'UNAUTHORIZED' ? 'Phiên đăng nhập đã hết hạn'
     : error?.code === 'BAD_REQUEST' ? 'Mã định danh cơ sở không hợp lệ' : 'Chưa thể tải hồ sơ cơ sở';
   return <section className="facilities-page facilities-detail-page" aria-labelledby="facility-detail-title">
     <Link className="facilities-detail-back" to={listReturnPath(location.state)}><ArrowLeft size={17} aria-hidden="true" />Quay lại danh sách cơ sở</Link>
-    {detail.status === 'success' && detail.data ? <DetailContent key={id + ':' + location.key} facility={detail.data} navigationKey={location.key} /> : <>
+    {detail.status === 'success' && detail.data ? <>
+      {refreshing && <p className="facilities-sr-only" role="status">Đang đồng bộ hồ sơ cơ sở sau khi cập nhật thiết bị.</p>}
+      {refreshError && <div className="facilities-detail-sync-error" role="alert">
+        <p>Thiết bị đã được lưu nhưng chưa thể đồng bộ hồ sơ cơ sở: {refreshError.message}</p>
+        <button type="button" className="facilities-button" onClick={refresh}>Thử lại đồng bộ</button>
+      </div>}
+      <DetailContent key={id + ':' + location.key} facility={detail.data} navigationKey={location.key}
+        onEquipmentMutationSuccess={handleEquipmentMutation} />
+    </> : <>
       <header className="facilities-page-heading"><h1 id="facility-detail-title">Chi tiết cơ sở PCCC</h1></header>
       <div className="facilities-panel" aria-busy={detail.status === 'loading'}>
         {detail.status === 'loading' ? <div className="facilities-state" role="status"><Loader2 size={26} aria-hidden="true" className="facilities-loading-icon" /><h2>Đang tải hồ sơ cơ sở…</h2><p>Vui lòng chờ trong giây lát.</p></div>

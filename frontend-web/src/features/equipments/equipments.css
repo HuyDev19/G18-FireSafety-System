@@ -7,7 +7,7 @@
   padding: 24px;
 }
 .equipments-heading { margin: 0 0 20px; }
-.equipments-heading h1 {
+.equipments-heading :is(h1, h2) {
   color: var(--equipment-navy);
   font-size: 26px;
   font-weight: 700;
@@ -281,7 +281,7 @@
 @media (max-width: 600px) {
   .equipments-page { padding: 18px 12px; }
   .equipments-heading { margin-bottom: 16px; }
-  .equipments-heading h1 { font-size: 24px; line-height: 32px; }
+  .equipments-heading :is(h1, h2) { font-size: 24px; line-height: 32px; }
   .equipments-filters { grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 13px; }
   .equipments-search-field { grid-column: auto; }
   .equipments-reset { justify-self: stretch; }

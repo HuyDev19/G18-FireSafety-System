@@ -33,6 +33,7 @@ interface EquipmentMutationFieldsProps {
   values: EquipmentFormValues;
   errors: EquipmentFieldErrors;
   equipment?: Equipment;
+  fixedFacility?: EquipmentFacilityChoice;
   disabled: boolean;
   onChange: <Key extends keyof EquipmentFormValues>(key: Key, value: EquipmentFormValues[Key]) => void;
 }
@@ -54,6 +55,7 @@ export function EquipmentMutationFields({
   values,
   errors,
   equipment,
+  fixedFacility,
   disabled,
   onChange,
 }: EquipmentMutationFieldsProps) {
@@ -67,7 +69,18 @@ export function EquipmentMutationFields({
       <legend className="equipments-sr-only">Thông tin thiết bị</legend>
       {mode === 'create' && (
         <div className="equipment-dialog-field equipment-dialog-field-full">
-          <EquipmentFacilityFilter value={values.facility} onChange={(value) => onChange('facility', value)} />
+          {fixedFacility ? (
+            <>
+              <label htmlFor={fieldId('facilityId')}>Cơ sở kinh doanh</label>
+              <select id={fieldId('facilityId')} value={fixedFacility.id} disabled>
+                <option value={fixedFacility.id}>
+                  {fixedFacility.name}{fixedFacility.code ? ` · ${fixedFacility.code}` : ''}
+                </option>
+              </select>
+            </>
+          ) : (
+            <EquipmentFacilityFilter value={values.facility} onChange={(value) => onChange('facility', value)} />
+          )}
           <ErrorText id={`${fieldId('facilityId')}-error`} message={errors.facilityId} />
         </div>
       )}
