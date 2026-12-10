@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { EquipmentsModule } from './modules/equipments/equipments.module';
 import { FacilitiesModule } from './modules/facilities/facilities.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { InspectionsModule } from './modules/inspections/inspections.module';
@@ -19,6 +20,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     UsersModule,
     FacilitiesModule,
+    EquipmentsModule,
     SchedulesModule,
     InspectionsModule,
   ],
