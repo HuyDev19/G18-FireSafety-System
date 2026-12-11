@@ -268,43 +268,74 @@ describe('UsersService - Identity Provisioning (FR-01)', () => {
   });
 
   describe('findAll (Area Scope & Filters)', () => {
-    it('should apply area scope filter for scoped LEADER (including ownedFacilities)', async () => {
-      const scopedLeader: AuthenticatedUser = {
-        id: 'leader-q1',
-        email: 'leader.q1@pccc.gov.vn',
+    it('should match multi-district areaCode (e.g. Quận 7, TP. Thủ Đức), ownedFacilities, and assignedFacilities for scoped LEADER', async () => {
+      const leaderQ7: AuthenticatedUser = {
+        id: 'leader-q7',
+        email: 'lanhdao.q7@pccc.gov.vn',
         role: RoleCode.LEADER,
-        areaCode: 'Quận 1, Quận 3',
-        fullName: 'Lãnh đạo Q1-Q3',
+        areaCode: 'Quận 7, TP. Thủ Đức',
+        fullName: 'Lãnh đạo Q7 - Thủ Đức',
       };
 
-      mockPrisma.user.count.mockResolvedValue(1);
-      mockPrisma.user.findMany.mockResolvedValue([{ id: 'user-q1' }]);
+      mockPrisma.user.findMany.mockResolvedValue([
+        {
+          id: 'canbo2',
+          email: 'canbo2@pccc.gov.vn',
+          areaCode: 'Quận 7, TP. Thủ Đức',
+          ownedFacilities: [],
+          assignedFacilities: [],
+        },
+        {
+          id: 'canbo-thuduc',
+          email: 'cb.td@pccc.gov.vn',
+          areaCode: 'TP. Thủ Đức',
+          ownedFacilities: [],
+          assignedFacilities: [],
+        },
+        {
+          id: 'canbo-assigned-q7',
+          email: 'cb.assigned@pccc.gov.vn',
+          areaCode: null,
+          ownedFacilities: [],
+          assignedFacilities: [{ district: 'Quận 7' }],
+        },
+        {
+          id: 'owner-q7',
+          email: 'owner.q7@example.com',
+          areaCode: null,
+          ownedFacilities: [{ district: 'Quận 7' }],
+          assignedFacilities: [],
+        },
+        {
+          id: 'canbo-q1',
+          email: 'canbo@pccc.gov.vn',
+          areaCode: 'Quận 1, Quận 3',
+          ownedFacilities: [],
+          assignedFacilities: [],
+        },
+      ]);
 
-      const result = await service.findAll(scopedLeader, { page: 1, limit: 10 });
+      const result = await service.findAll(leaderQ7, { page: 1, limit: 10 });
 
-      expect(result.meta.total).toBe(1);
+      expect(result.meta.total).toBe(4);
+      expect(result.data.map((u) => u.id)).toEqual([
+        'canbo2',
+        'canbo-thuduc',
+        'canbo-assigned-q7',
+        'owner-q7',
+      ]);
       expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            AND: expect.arrayContaining([
-              { deletedAt: null },
-              {
-                OR: [
-                  { areaCode: { in: ['Quận 1', 'Quận 3'] } },
-                  {
-                    ownedFacilities: {
-                      some: { district: { in: ['Quận 1', 'Quận 3'] }, deletedAt: null },
-                    },
-                  },
-                ],
-              },
-            ]),
-          },
+          where: { AND: [{ deletedAt: null }] },
+          select: expect.objectContaining({
+            assignedFacilities: expect.any(Object),
+            ownedFacilities: expect.any(Object),
+          }),
         }),
       );
     });
 
-    it('should filter by query.areaCode when provided', async () => {
+    it('should filter by query.areaCode token-by-token without matching Quận 10 when filtering Quận 1', async () => {
       const adminUser: AuthenticatedUser = {
         id: 'admin-1',
         email: 'admin@pccc.gov.vn',
@@ -312,28 +343,53 @@ describe('UsersService - Identity Provisioning (FR-01)', () => {
         fullName: 'Admin',
       };
 
-      mockPrisma.user.count.mockResolvedValue(0);
-      mockPrisma.user.findMany.mockResolvedValue([]);
+      mockPrisma.user.findMany.mockResolvedValue([
+        {
+          id: 'canbo-q1-q3',
+          areaCode: 'Quận 1, Quận 3',
+          ownedFacilities: [],
+          assignedFacilities: [],
+        },
+        {
+          id: 'canbo-q10',
+          areaCode: 'Quận 10, Quận 11',
+          ownedFacilities: [],
+          assignedFacilities: [],
+        },
+        {
+          id: 'canbo-assigned-q1',
+          areaCode: null,
+          ownedFacilities: [],
+          assignedFacilities: [{ district: 'Quận 1' }],
+        },
+      ]);
 
-      await service.findAll(adminUser, { page: 1, limit: 20, areaCode: 'Quận 10' });
+      const result = await service.findAll(adminUser, {
+        page: 1,
+        limit: 20,
+        areaCode: 'Quận 1',
+      });
 
+      expect(result.meta.total).toBe(2);
+      expect(result.data.map((u) => u.id)).toEqual(['canbo-q1-q3', 'canbo-assigned-q1']);
+    });
+
+    it('should paginate correctly on DB when ADMIN queries without areaCode', async () => {
+      const adminUser: AuthenticatedUser = {
+        id: 'admin-1',
+        email: 'admin@pccc.gov.vn',
+        role: RoleCode.ADMIN,
+        fullName: 'Admin',
+      };
+
+      mockPrisma.user.count.mockResolvedValue(25);
+      mockPrisma.user.findMany.mockResolvedValue([{ id: 'u1' }]);
+
+      const result = await service.findAll(adminUser, { page: 2, limit: 10 });
+
+      expect(result.meta).toEqual({ page: 2, limit: 10, total: 25, totalPages: 3 });
       expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            AND: expect.arrayContaining([
-              {
-                OR: [
-                  { areaCode: { in: ['Quận 10'] } },
-                  {
-                    ownedFacilities: {
-                      some: { district: { in: ['Quận 10'] }, deletedAt: null },
-                    },
-                  },
-                ],
-              },
-            ]),
-          },
-        }),
+        expect.objectContaining({ skip: 10, take: 10 }),
       );
     });
   });
