@@ -2,18 +2,20 @@ import axios from 'axios';
 import { apiClient } from '../../../services/apiClient';
 import type { ApiResponse, RiskLevelCode } from '../../../types/pccc.types';
 import type { Result } from './constants';
-import { getFacilityById } from '../../facilities/facilities.api';
+import { FacilitiesApiError, getFacilityById } from '../../facilities/facilities.api';
 import { legacyAssignees, legacyAudit, legacyList } from './legacyRegister';
 
 export type Criterion = {
   id: string; groupName: string; content: string; isMandatory: boolean; facilityTypeId?: string | null;
 };
+type Pc03FacilityDetails = { facilityTypeId: string; address: string; ward: string; ownerName: string };
 export type ScheduleRow = {
   id: string; plannedDate: string; updatedAt: string; status: 'PLANNED' | 'IN_PROGRESS' | 'OVERDUE' | 'COMPLETED' | 'CANCELLED';
-  facility: { id: string; name: string; code: string; ward?: string; district?: string }; inspector: { id: string; fullName: string };
+  facility: { id: string; name: string; code: string; district?: string } & Partial<Pc03FacilityDetails>;
+  inspector: { id: string; fullName: string };
 };
 export type Schedule = ScheduleRow & {
-  facility: { facilityTypeId: string; address: string; ward: string; district: string; ownerName: string };
+  facility: Pc03FacilityDetails & { district: string };
 };
 type Assessment = { criteriaId: string; result: Result; note: string | null; imageUrls: string[] };
 export type SaveDraft = {
@@ -80,12 +82,25 @@ export function getCriteria(signal: AbortSignal) {
   return get<Criterion[]>('/inspections/criteria', signal);
 }
 
+function hasPc03FacilityDetails(facility: ScheduleRow['facility']): facility is ScheduleRow['facility'] & Pc03FacilityDetails {
+  return !!facility.facilityTypeId && facility.address !== undefined && facility.ward !== undefined && facility.ownerName !== undefined;
+}
+
 export async function getContext(scheduleId: string, signal: AbortSignal): Promise<InspectionContext> {
   const [context, allCriteria] = await Promise.all([
     get<Pick<InspectionContext, 'schedule' | 'report'>>('/inspections/schedules/' + scheduleId, signal).catch(async error => {
       if (!missingEndpoint(error)) throw error;
       const [row, report] = await Promise.all([get<ScheduleRow>('/schedules/' + scheduleId, signal), getReport(scheduleId, signal)]);
-      const { data: f } = await getFacilityById(row.facility.id, signal);
+      if (hasPc03FacilityDetails(row.facility)) {
+        return { schedule: { ...row, facility: { ...row.facility, district: row.facility.district ?? '' } }, report };
+      }
+      const { data: f } = await getFacilityById(row.facility.id, signal).catch((error: unknown) => {
+        if ((axios.isAxiosError(error) && error.response?.status === 403)
+          || (error instanceof FacilitiesApiError && error.status === 403)) {
+          throw new Error('Máy chủ chưa trả đủ thông tin cơ sở trong lịch kiểm tra. Vui lòng liên hệ quản trị viên cập nhật API.');
+        }
+        throw error;
+      });
       return { schedule: { ...row, facility: { ...row.facility, ward: f.ward, district: f.district,
         facilityTypeId: f.facilityTypeId, address: f.address, ownerName: f.ownerName } }, report };
     }),
