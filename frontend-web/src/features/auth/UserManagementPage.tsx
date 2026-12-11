@@ -184,7 +184,7 @@ function extractApiData<T>(response: unknown): T {
   }
 
   if (!envelope) {
-    throw new Error("Dữ liệu phản hồi không hợp lệ.");
+    throw new Error("Không thể đọc thông tin người dùng.");
   }
 
   if (!envelope.success) {
@@ -699,13 +699,13 @@ export function UserManagementPage() {
               <thead className="bg-[#f8fafc]">
                 <tr>
                   <th scope="col" className="table-heading px-5 py-3">Người dùng</th>
-                  <th scope="col" className="table-heading px-5 py-3">Vai trò</th>
+                  <th scope="col" className="table-heading px-5 py-3 users-cell-centered">Vai trò</th>
                   <th scope="col" className="table-heading px-5 py-3">Số điện thoại</th>
-                  <th scope="col" className="table-heading px-5 py-3">Trạng thái</th>
-                  <th scope="col" className="table-heading px-5 py-3">
+                  <th scope="col" className="table-heading px-5 py-3 users-cell-centered">Trạng thái</th>
+                  <th scope="col" className="table-heading px-5 py-3 users-cell-centered users-cell-date">
                     Ngày tạo
                   </th>
-                  {canManageUserActions && <th scope="col" className="table-heading px-5 py-3 text-right">
+                  {canManageUserActions && <th scope="col" className="table-heading px-5 py-3 users-cell-centered">
                     Thao tác
                   </th>}
                 </tr>
@@ -756,7 +756,7 @@ export function UserManagementPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4 users-cell-centered">
                         <span
                           className={`users-role-badge ${roleBadgeClasses[user.role]}`}
                         >
@@ -766,7 +766,7 @@ export function UserManagementPage() {
                       <td className="px-5 py-4 text-slate-600">
                         {user.phone ?? "—"}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-5 py-4 users-cell-centered">
                         <span
                           className={`inline-flex items-center gap-1.5 text-xs font-semibold ${user.isActive ? "text-emerald-700" : "text-red-700"}`}
                         >
@@ -776,10 +776,10 @@ export function UserManagementPage() {
                           {user.isActive ? "Đang hoạt động" : "Bị khóa"}
                         </span>
                       </td>
-                      <td className="px-5 py-4 text-slate-600">
+                      <td className="px-5 py-4 text-slate-600 users-cell-centered users-cell-date">
                         {formatDate(user.createdAt)}
                       </td>
-                      {canManageUserActions && <td className="px-5 py-4 text-right">
+                      {canManageUserActions && <td className="px-5 py-4 users-cell-centered">
                         <div className="users-row-actions">
                           <button
                             type="button"

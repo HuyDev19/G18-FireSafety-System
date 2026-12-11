@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Building2, ChevronLeft, ChevronRight, FileSpreadsheet, Loader2, RotateCcw, Search, X } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { Role2Select } from '../equipments/Role2Select';
@@ -54,6 +54,13 @@ export function FacilityListPage() {
   const user = useAuthStore((state) => state.user);
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigationType = useNavigationType();
+  const ownQueryUpdate = useRef<string | null>(null);
+  const updateSearchParams = useCallback((next: URLSearchParams, replace = false) => {
+    ownQueryUpdate.current = next.toString();
+    setSearchParams(next, { replace });
+  }, [setSearchParams]);
+  const [isComposing, setIsComposing] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const [isExcelDialogOpen, setIsExcelDialogOpen] = useState(false);
   const parsed = useMemo(() => {
@@ -68,14 +75,21 @@ export function FacilityListPage() {
     return { query, rawRisk, validRisk };
   }, [searchParams]);
   const { query } = parsed;
-  const [draft, setDraft] = useState({ key: location.key, search: query.search ?? '', district: query.district ?? '' });
-  // A history navigation uses URL values immediately, before any effect can run.
-  const inputs = draft.key === location.key ? draft : { key: location.key, search: query.search ?? '', district: query.district ?? '' };
+  const urlSearch = searchParams.get('search') ?? '';
+  const urlDistrict = searchParams.get('district') ?? '';
+  const [draft, setDraft] = useState({ key: location.key, search: urlSearch, district: urlDistrict });
+  // Keep raw input through our own URL writes; history/external navigation restores URL values.
+  const preserveDraft = navigationType !== 'POP' && ownQueryUpdate.current === searchParams.toString();
+  const inputs = draft.key === location.key || preserveDraft
+    ? draft : { key: location.key, search: urlSearch, district: urlDistrict };
   useEffect(() => {
     setDraft((current) => current.key === location.key ? current : {
-      key: location.key, search: query.search ?? '', district: query.district ?? '',
+      key: location.key,
+      search: preserveDraft ? current.search : urlSearch,
+      district: preserveDraft ? current.district : urlDistrict,
     });
-  }, [location.key, query.search, query.district]);
+    ownQueryUpdate.current = null;
+  }, [location.key, preserveDraft, urlSearch, urlDistrict]);
   const pending = normalize(inputs.search) !== query.search || normalize(inputs.district) !== query.district;
   const { list, types, listAttempt, retryList, retryTypes } = useFacilityList(query, !pending && parsed.validRisk, location.key);
   const canImportExcel = canImportFacilitiesExcel(user?.role);
@@ -88,12 +102,12 @@ export function FacilityListPage() {
       if (value) next.set(field, value); else next.delete(field);
     }
     next.delete('page');
-    setSearchParams(next, { replace });
+    updateSearchParams(next, replace);
   }
   function changePage(page: number, replace = false) {
     const next = new URLSearchParams(searchParams);
     if (page > 1) next.set('page', String(page)); else next.delete('page');
-    setSearchParams(next, { replace });
+    updateSearchParams(next, replace);
   }
   function clearFilters() {
     setDraft({ key: location.key, search: '', district: '' });
@@ -102,7 +116,7 @@ export function FacilityListPage() {
   }
 
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || isComposing) return;
     const timer = window.setTimeout(() => {
       const next = new URLSearchParams(searchParams);
       for (const [field, value] of [['search', inputs.search], ['district', inputs.district]]) {
@@ -110,10 +124,10 @@ export function FacilityListPage() {
         if (normalized) next.set(field, normalized); else next.delete(field);
       }
       next.delete('page');
-      setSearchParams(next, { replace: true });
+      updateSearchParams(next, true);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [pending, inputs.search, inputs.district, searchParams, setSearchParams]);
+  }, [pending, isComposing, inputs.search, inputs.district, searchParams, updateSearchParams]);
 
   useEffect(() => {
     const next = new URLSearchParams(searchParams);
@@ -121,8 +135,8 @@ export function FacilityListPage() {
     for (const [field, value] of [['page', query.page], ['limit', query.limit]] as const) {
       if (next.has(field) && next.get(field) !== String(value)) { next.set(field, String(value)); changed = true; }
     }
-    if (changed) setSearchParams(next, { replace: true });
-  }, [query.page, query.limit, searchParams, setSearchParams]);
+    if (changed) updateSearchParams(next, true);
+  }, [query.page, query.limit, searchParams, updateSearchParams]);
 
   const result = list.data;
   const targetPage = result ? Math.max(1, Math.min(result.meta.page, result.meta.totalPages)) : query.page ?? 1;
@@ -131,8 +145,8 @@ export function FacilityListPage() {
     if (!correctingPage) return;
     const next = new URLSearchParams(searchParams);
     if (targetPage > 1) next.set('page', String(targetPage)); else next.delete('page');
-    setSearchParams(next, { replace: true });
-  }, [correctingPage, targetPage, searchParams, setSearchParams]);
+    updateSearchParams(next, true);
+  }, [correctingPage, targetPage, searchParams, updateSearchParams]);
 
   const data = !correctingPage && !pending && parsed.validRisk ? result : null;
   const error = parsed.validRisk ? list.error : new FacilitiesApiError('BAD_REQUEST');
@@ -181,20 +195,22 @@ export function FacilityListPage() {
       />}
 
       <div className="facilities-panel">
-        <form className="facilities-filters" aria-label="Tìm kiếm và lọc cơ sở" onSubmit={(event) => { event.preventDefault(); changeFilters({}); }}>
+        <form className="facilities-filters" aria-label="Tìm kiếm và lọc cơ sở" onSubmit={(event) => { event.preventDefault(); if (!isComposing) changeFilters({}); }}>
           <div className="facilities-search-field">
             <label htmlFor="facilities-search">Tìm kiếm cơ sở</label>
             <div className="facilities-search-control">
               <Search size={18} strokeWidth={1.75} aria-hidden="true" />
               <input ref={searchInput} id="facilities-search" type="search" autoComplete="off" placeholder="Mã, tên, địa chỉ, chủ cơ sở"
-                value={inputs.search} onChange={(event) => setDraft({ ...inputs, search: event.target.value })} />
+                value={inputs.search} onCompositionStart={() => setIsComposing(true)} onCompositionEnd={() => setIsComposing(false)}
+                onChange={(event) => setDraft({ ...inputs, search: event.target.value })} />
               {inputs.search && <button type="button" onClick={() => { changeFilters({ search: '' }); setDraft({ ...inputs, search: '' }); searchInput.current?.focus(); }} aria-label="Xóa từ khóa tìm kiếm"><X size={18} aria-hidden="true" /></button>}
             </div>
           </div>
           <div className="facilities-field facilities-district-field">
             <label htmlFor="facilities-district">Quận/huyện</label>
             <input id="facilities-district" type="text" placeholder="Nhập tên quận/huyện" value={inputs.district}
-              aria-describedby="facilities-district-help" onChange={(event) => setDraft({ ...inputs, district: event.target.value })} />
+              aria-describedby="facilities-district-help" onCompositionStart={() => setIsComposing(true)} onCompositionEnd={() => setIsComposing(false)}
+              onChange={(event) => setDraft({ ...inputs, district: event.target.value })} />
           </div>
           <div className="facilities-field">
             <label htmlFor="facilities-type">Loại hình cơ sở</label>

@@ -101,7 +101,7 @@ function GeneralInformation({ facility: f }: { facility: FacilityDetail }) {
             <div className="facilities-detail-history-heading"><strong>{number(assessment.score)} / 100</strong><RiskBadge level={assessment.riskLevel} /></div>
             <p>{date(assessment.assessedAt, true)} · {assessment.isManual ? 'Đánh giá thủ công' : 'Đánh giá tự động'}</p>
             {assessment.reason?.trim() && <p>Lý do: {assessment.reason}</p>}
-          </li>)}</ol> : <p>Chưa có thông tin lịch sử đánh giá trong hồ sơ trả về.</p>}
+          </li>)}</ol> : <p>Chưa có lịch sử đánh giá rủi ro.</p>}
         </div>
       </InfoGroup>
       <InfoGroup title="Thông tin kiểm tra" fields={[

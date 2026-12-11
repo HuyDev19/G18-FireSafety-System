@@ -308,103 +308,106 @@ export function ProvisionOwnerModal({
         ref={formRef}
         noValidate
         onSubmit={handleSubmit}
-        className="space-y-5 px-6 py-6"
+        className="users-provision-form"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="form-label block space-y-2">
-            Họ và tên <span className="text-red-700" aria-hidden="true">*</span>
-            <input
-              id="owner-full-name"
-              required
-              value={form.fullName}
-              onChange={(event) => update("fullName", event.target.value)}
-              onBlur={() => markTouched("fullName")}
-              placeholder="Nguyễn Văn An"
-              aria-invalid={showFieldError("fullName") && fullNameInvalid}
-              aria-describedby={
-                showFieldError("fullName") && fullNameInvalid
-                  ? "owner-full-name-error"
-                  : undefined
-              }
-              className="field-control"
-            />
-            {showFieldError("fullName") && fullNameInvalid && (
-              <span id="owner-full-name-error" role="alert" className="caption-copy block font-medium text-red-600">
-                Vui lòng nhập họ và tên có ít nhất một chữ cái.
-              </span>
-            )}
-          </label>
-          <label className="form-label block space-y-2">
-            Email đăng nhập <span className="text-red-700" aria-hidden="true">*</span>
-            <input
-              id="owner-email"
-              required
-              type="email"
-              value={form.email}
-              onChange={(event) => update("email", event.target.value)}
-              onBlur={() => markTouched("email")}
-              placeholder="chucoso@doanhnghiep.vn"
-              aria-invalid={
-                showFieldError("email") &&
-                (form.email.trim().length === 0 || emailInvalid)
-              }
-              aria-describedby={
-                showFieldError("email") &&
-                (form.email.trim().length === 0 || emailInvalid)
-                  ? "owner-email-error"
-                  : undefined
-              }
-              className="field-control"
-            />
-            {showFieldError("email") &&
-              (form.email.trim().length === 0 || emailInvalid) && (
-                <span id="owner-email-error" role="alert" className="caption-copy block font-medium text-red-600">
-                  {form.email.trim().length === 0
-                    ? "Vui lòng nhập email."
-                    : "Vui lòng nhập email hợp lệ."}
+        <div className="users-provision-body">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="form-label block space-y-2">
+              Họ và tên <span className="text-red-700" aria-hidden="true">*</span>
+              <input
+                id="owner-full-name"
+                required
+                value={form.fullName}
+                onChange={(event) => update("fullName", event.target.value)}
+                onBlur={() => markTouched("fullName")}
+                placeholder="Nguyễn Văn An"
+                aria-invalid={showFieldError("fullName") && fullNameInvalid}
+                aria-describedby={
+                  showFieldError("fullName") && fullNameInvalid
+                    ? "owner-full-name-error"
+                    : undefined
+                }
+                className="field-control"
+              />
+              {showFieldError("fullName") && fullNameInvalid && (
+                <span id="owner-full-name-error" role="alert" className="caption-copy block font-medium text-red-600">
+                  {form.fullName.trim().length === 0
+                    ? "Vui lòng nhập họ và tên."
+                    : "Vui lòng nhập họ và tên có ít nhất một chữ cái."}
                 </span>
               )}
-          </label>
-          <label className="form-label block">
-            <span className="block">Số điện thoại (không bắt buộc)</span>
-            <input
-              id="owner-phone"
-              inputMode="tel"
-              value={form.phoneNumber}
-              onChange={(event) => update("phoneNumber", event.target.value)}
-              onBlur={() => markTouched("phoneNumber")}
-              placeholder="090 000 0000"
-              aria-invalid={
-                showFieldError("phoneNumber") && phoneInvalid
-              }
-              aria-describedby={
-                showFieldError("phoneNumber") && phoneInvalid
-                  ? "owner-phone-error"
-                  : undefined
-              }
-              className="field-control mt-2"
-            />
-            {showFieldError("phoneNumber") && phoneInvalid && (
-                <span id="owner-phone-error" role="alert" className="caption-copy mt-2 block font-medium text-red-600">
-                  Số điện thoại phải có 10 chữ số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.
-                </span>
-              )}
-          </label>
-          <ProvisionFacilityLookup selected={selectedFacility} onSelect={setSelectedFacility} disabled={isSubmitting}
-            required invalid={submitAttempted && !facilitySelectionReady} />
-        </div>
+            </label>
+            <label className="form-label block space-y-2">
+              Email đăng nhập <span className="text-red-700" aria-hidden="true">*</span>
+              <input
+                id="owner-email"
+                required
+                type="email"
+                value={form.email}
+                onChange={(event) => update("email", event.target.value)}
+                onBlur={() => markTouched("email")}
+                placeholder="chucoso@doanhnghiep.vn"
+                aria-invalid={
+                  showFieldError("email") &&
+                  (form.email.trim().length === 0 || emailInvalid)
+                }
+                aria-describedby={
+                  showFieldError("email") &&
+                  (form.email.trim().length === 0 || emailInvalid)
+                    ? "owner-email-error"
+                    : undefined
+                }
+                className="field-control"
+              />
+              {showFieldError("email") &&
+                (form.email.trim().length === 0 || emailInvalid) && (
+                  <span id="owner-email-error" role="alert" className="caption-copy block font-medium text-red-600">
+                    {form.email.trim().length === 0
+                      ? "Vui lòng nhập email."
+                      : "Vui lòng nhập email hợp lệ."}
+                  </span>
+                )}
+            </label>
+            <label className="users-provision-phone form-label block">
+              <span className="block">Số điện thoại (không bắt buộc)</span>
+              <input
+                id="owner-phone"
+                inputMode="tel"
+                value={form.phoneNumber}
+                onChange={(event) => update("phoneNumber", event.target.value)}
+                onBlur={() => markTouched("phoneNumber")}
+                placeholder="090 000 0000"
+                aria-invalid={
+                  showFieldError("phoneNumber") && phoneInvalid
+                }
+                aria-describedby={
+                  showFieldError("phoneNumber") && phoneInvalid
+                    ? "owner-phone-error"
+                    : undefined
+                }
+                className="field-control mt-2"
+              />
+              {showFieldError("phoneNumber") && phoneInvalid && (
+                  <span id="owner-phone-error" role="alert" className="caption-copy mt-2 block font-medium text-red-600">
+                    Số điện thoại phải có 10 chữ số và bắt đầu bằng 03, 05, 07, 08 hoặc 09.
+                  </span>
+                )}
+            </label>
+            <ProvisionFacilityLookup selected={selectedFacility} onSelect={setSelectedFacility} disabled={isSubmitting}
+              required invalid={submitAttempted && !facilitySelectionReady} />
+          </div>
 
-        <div className="body-copy rounded-xl bg-blue-50 px-4 py-3 text-blue-800">
-          Mật khẩu tạm thời sẽ được sinh tự động. Chủ cơ sở bắt buộc đổi mật
-          khẩu ở lần đăng nhập đầu tiên.
-        </div>
+          <div className="users-provision-guidance body-copy rounded-xl bg-blue-50 px-4 py-3 text-blue-800">
+            Mật khẩu được tạo tự động và phải đổi khi đăng nhập lần đầu.
+          </div>
 
-        {error && (
-          <p role="alert" className="body-copy rounded-lg bg-red-50 px-4 py-3 text-red-700">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">
+          {error && (
+            <p role="alert" className="body-copy rounded-lg bg-red-50 px-4 py-3 text-red-700">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="users-provision-footer flex justify-end gap-3 border-t border-slate-100 pt-5">
           <button
             type="button"
             onClick={onClose}

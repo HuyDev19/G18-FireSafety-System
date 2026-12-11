@@ -85,10 +85,10 @@ export function validate(
   if (values.installedAt && !dateToIso(values.installedAt)) errors.installedAt = 'Ngày lắp đặt không hợp lệ.';
   if (values.lastInspectedAt && !dateToIso(values.lastInspectedAt)) errors.lastInspectedAt = 'Ngày kiểm định không hợp lệ.';
   if (mode === 'edit' && equipment?.installedAt && !values.installedAt) {
-    errors.installedAt = 'Backend không hỗ trợ xóa ngày lắp đặt đã lưu; hãy giữ nguyên hoặc nhập ngày mới.';
+    errors.installedAt = 'Không thể xóa ngày lắp đặt đã lưu; hãy giữ nguyên hoặc nhập ngày mới.';
   }
   if (mode === 'edit' && equipment?.lastInspectedAt && !values.lastInspectedAt) {
-    errors.lastInspectedAt = 'Backend không hỗ trợ xóa ngày kiểm định đã lưu; hãy giữ nguyên hoặc nhập ngày mới.';
+    errors.lastInspectedAt = 'Không thể xóa ngày kiểm định đã lưu; hãy giữ nguyên hoặc nhập ngày mới.';
   }
   return errors;
 }

@@ -195,8 +195,8 @@
   font-size: 13px;
   line-height: 20px;
 }
-.facilities-list-page .facilities-table thead th { padding-block: 12px; color: #475569; line-height: 20px; }
-.facilities-list-page .facilities-table tbody :is(td, th) { padding-block: 12px; }
+.facilities-list-page .facilities-table thead th { padding-block: 11px; color: #475569; font-size: 13px; font-weight: 600; line-height: 20px; }
+.facilities-list-page .facilities-table tbody :is(td, th) { padding-block: 10px; }
 .facilities-list-page .facilities-status-active { padding-inline: 0; background: transparent; color: #475569; font-weight: 500; }
 .facilities-list-page .facilities-state { min-height: 240px; padding: 32px 16px; }
 .facilities-list-page .facilities-pagination { padding: 12px 16px; }
@@ -270,18 +270,19 @@
 .facilities-list-page .facilities-table thead th,
 .facilities-list-page .facilities-table tbody :is(td, th) { padding-inline: 12px; }
 .facilities-list-page .facilities-table :is(th, td):first-child { padding-left: 16px; }
-.facilities-list-page .facilities-table thead th:nth-child(1) { width: 17%; }
-.facilities-list-page .facilities-table thead th:nth-child(2) { width: 15%; }
+.facilities-list-page .facilities-table thead th:nth-child(1) { width: 18%; }
+.facilities-list-page .facilities-table thead th:nth-child(2) { width: 14%; }
 .facilities-list-page .facilities-table :is(th, td):nth-child(2) { min-width: 0; }
-.facilities-list-page .facilities-table thead th:nth-child(4) { width: 160px; }
+.facilities-list-page .facilities-table thead th:nth-child(3) { width: 18%; }
+.facilities-list-page .facilities-table thead th:nth-child(4) { width: 15%; }
 .facilities-list-page .facilities-table :is(th, td):nth-child(n+5) { padding-inline: 8px; }
 .facilities-list-page .facilities-table :is(th, td):last-child { padding-right: 16px; }
-.facilities-list-page .facilities-table thead th:nth-child(5) { width: 106px; }
-.facilities-list-page .facilities-table thead th:nth-child(6) { width: 134px; }
-.facilities-list-page .facilities-table thead th:nth-child(7) { width: 100px; white-space: nowrap; }
-.facilities-list-page .facilities-table thead th:nth-child(8) { width: 128px; }
+.facilities-list-page .facilities-table thead th:nth-child(5) { width: 8%; }
+.facilities-list-page .facilities-table thead th:nth-child(6) { width: 9%; }
+.facilities-list-page .facilities-table thead th:nth-child(7) { width: 9%; white-space: nowrap; }
+.facilities-list-page .facilities-table thead th:nth-child(8) { width: 9%; }
 .facilities-list-page .facilities-identity, .facilities-list-page .facilities-address { min-width: 0; max-width: none; }
-.facilities-list-page .facilities-inspector { color: #334155; font-weight: 500; word-break: normal; overflow-wrap: break-word; }
+.facilities-list-page .facilities-inspector { color: #334155; font-weight: 400; word-break: normal; overflow-wrap: break-word; }
 .facilities-list-page .facilities-area-label { font-weight: 600; }
 .facilities-list-page .facilities-status-dot { color: #047857; background: currentColor; }
 .facilities-list-page .facilities-detail-link { min-height: 44px; font-size: 14px; line-height: 20px; }
@@ -289,7 +290,8 @@
 .facilities-list-page .facilities-button { color: #334155; font-size: 14px; line-height: 20px; }
 /* Facility identity first; identifiers and scope stay secondary. */
 .facilities-list-page .facilities-name { display: block; font-weight: 600; }
-.facilities-list-page .facilities-code { margin: 4px 0 0; overflow-wrap: anywhere; }
+.facilities-list-page .facilities-code { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.facilities-list-page .facilities-secondary { font-size: 13px; }
 .facilities-list-page .facilities-list-total { color: #0d3b6e; font-weight: 600; white-space: nowrap; }
 
 /* Facility Detail polish: preserve the approved list and Risk History styles. */

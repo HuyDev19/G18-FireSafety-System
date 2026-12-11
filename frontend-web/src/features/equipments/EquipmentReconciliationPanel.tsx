@@ -1,4 +1,4 @@
-import { Loader2, RotateCcw } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import type { Equipment } from './equipments.types';
 import type { Reconciliation } from './equipmentMutation.helpers';
 
@@ -20,7 +20,7 @@ export function EquipmentReconciliationPanel({
         <>
           {state.phase === 'error' && <p role="alert">{state.message}</p>}
           <button type="button" className="equipments-button" onClick={onCheck}>
-            <RotateCcw size={16} aria-hidden="true" />Tải lại dữ liệu để kiểm tra
+            <RefreshCw size={16} aria-hidden="true" />Tải lại dữ liệu để kiểm tra
           </button>
         </>
       ) : state.phase === 'loading' ? (

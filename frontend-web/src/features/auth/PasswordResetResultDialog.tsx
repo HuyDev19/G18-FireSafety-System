@@ -44,7 +44,7 @@ export function PasswordResetResultDialog({ result, onClose }: {
           <p className="caption-copy">Chỉ hiển thị trong cửa sổ này. Hãy chuyển mật khẩu qua kênh an toàn trước khi đóng.</p>
           <p className="users-reset-copy-status caption-copy" role="status" aria-live="polite">{copyStatus}</p>
         </> : <p role="alert" className="body-copy">
-          Máy chủ đã tiếp nhận yêu cầu nhưng không trả về mật khẩu tạm thời hợp lệ.
+          Yêu cầu đã được tiếp nhận nhưng chưa thể xác nhận mật khẩu tạm thời hợp lệ.
           Mật khẩu có thể đã được đặt lại. Hãy xác minh với quản trị viên trước khi thực hiện lại.
         </p>}
         <div className="users-reset-footer"><button type="button" className="button-primary" onClick={onClose}>Đóng</button></div>

@@ -65,10 +65,25 @@
   margin: -5px 0 16px;
   padding: 10px 12px;
 }
-.equipments-row-actions { align-items: center; display: flex; gap: 7px; }
-.equipments-row-actions .equipments-button { min-height: 44px; padding: 0 9px; }
-.equipment-row-delete { color: #a3261c; }
-.equipment-row-delete:hover:not(:disabled) { background: #fff3f0; border-color: #d3a29b; }
+.equipments-row-actions { align-items: center; display: inline-flex; gap: 4px; justify-content: center; }
+.equipments-row-actions .equipment-row-action {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #475569;
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 44px;
+  height: 44px;
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+}
+.equipments-row-actions .equipment-row-action:hover:not(:disabled) { background: #eef4fc; color: #0d3b6e; }
+.equipments-row-actions .equipment-row-action:disabled { cursor: not-allowed; opacity: .6; }
+.equipments-row-actions .equipment-row-delete { color: #a3261c; }
+.equipments-row-actions .equipment-row-delete:hover:not(:disabled) { background: #fff3f0; color: #a3261c; }
 .equipment-dialog-close {
   align-items: center;
   background: #fff;
