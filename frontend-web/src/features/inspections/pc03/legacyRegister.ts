@@ -76,10 +76,16 @@ export async function legacyList(page: number, query: RegisterQuery, signal: Abo
   const total = query.status ? rows.length : matches.length;
   if (query.status) rows = rows.slice(start, start + 20);
   if (rows.length) {
-    await Promise.all([...new Set(rows.map(r => r.facility.id))].map(async id => {
-      const { data } = await getFacilityById(id, signal);
-      for (const row of rows.filter(r => r.facility.id === id)) row.facility.ward = data.ward;
+    const rowsMissingWard = rows.filter(row => !row.facility.ward);
+    const facilityIds = new Set(rowsMissingWard.map(row => row.facility.id));
+    await Promise.all([...facilityIds].map(async id => {
+      const facility = await getFacilityById(id, signal).catch(() => null);
+      if (!facility) return;
+      for (const row of rowsMissingWard) {
+        if (row.facility.id === id) row.facility.ward = facility.data.ward;
+      }
     }));
+    signal.throwIfAborted();
     if (canReadGeneralLog()) {
       const [reports, scheduleLogs] = await Promise.all(['INSPECTION', 'INSPECTION_SCHEDULE'].map(entity =>
         allPages<GeneralLog>('/audit-logs', { entity }, signal)));
