@@ -131,7 +131,7 @@ function getErrorMessage(error: unknown) {
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message;
   }
-  return "Không thể kết nối máy chủ. Vui lòng kiểm tra API và thử lại.";
+  return "Không thể kết nối hệ thống. Vui lòng thử lại.";
 }
 
 function isApiEnvelope<T>(value: unknown): value is ApiEnvelope<T> {
@@ -172,11 +172,11 @@ function extractApiData<T>(response: unknown): T {
   }
 
   if (!envelope) {
-    throw new Error("Phản hồi API không đúng định dạng.");
+    throw new Error("Dữ liệu phản hồi không hợp lệ.");
   }
 
   if (!envelope.success) {
-    throw new Error(envelope.message || "API không thể trả về dữ liệu.");
+    throw new Error(envelope.message || "Chưa thể tải dữ liệu. Vui lòng thử lại.");
   }
 
   return envelope.data;

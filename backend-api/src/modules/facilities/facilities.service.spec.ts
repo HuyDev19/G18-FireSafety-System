@@ -169,6 +169,33 @@ describe('FacilitiesService (FR-02 CRUD, Scope & Override Risk)', () => {
 
       await expect(service.findById(inspectorQ1, 'fac-q10')).rejects.toThrow(ForbiddenException);
     });
+
+    it('should reject scoped LEADER (Quận 1) accessing or overriding facility in Bình Tân (403 IDOR)', async () => {
+      const scopedLeaderQ1: AuthenticatedUser = {
+        id: 'leader-q1',
+        email: 'leader.q1@pccc.gov.vn',
+        role: RoleCode.LEADER,
+        areaCode: 'Quận 1',
+        fullName: 'Lãnh đạo Q1',
+      };
+
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        id: 'fac-bt',
+        district: 'Quận Bình Tân',
+        ownerUserId: 'owner-bt',
+        assignedInspectorId: 'inspector-bt',
+        facilityType: { name: 'Kho' },
+        _count: { equipments: 0, violations: 0, incidents: 0, documents: 0, schedules: 0 },
+      });
+
+      await expect(service.findById(scopedLeaderQ1, 'fac-bt')).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.overrideRisk(scopedLeaderQ1, 'fac-bt', {
+          riskLevel: RiskLevelCode.HIGH,
+          reason: 'Kiểm tra vượt địa bàn',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 
   describe('create & update', () => {

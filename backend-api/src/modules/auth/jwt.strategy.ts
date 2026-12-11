@@ -6,10 +6,11 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 
 export interface JwtPayload {
   sub: string;
-  email: string;
-  role: string;
+  email?: string;
+  role?: string;
   areaCode?: string | null;
-  fullName: string;
+  fullName?: string;
+  isTempMfa?: boolean;
 }
 
 @Injectable()
@@ -26,6 +27,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
+    if (payload.isTempMfa) {
+      throw new UnauthorizedException('Token tạm MFA không được phép truy cập API');
+    }
+
     const user = await this.prisma.user.findFirst({
       where: {
         id: payload.sub,
@@ -58,4 +63,3 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return user;
   }
 }
-

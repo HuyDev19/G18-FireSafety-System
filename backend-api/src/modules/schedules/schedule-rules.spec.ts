@@ -1,11 +1,15 @@
+import { BadRequestException } from '@nestjs/common';
 import { RiskLevelCode } from '@prisma/client';
 import {
   addWorkingDays,
   countWorkingDaysBetween,
   getRecurrenceMonths,
   isAtLeastWorkingDaysAhead,
+  isWorkingDay,
   MIN_NOTICE_WORKING_DAYS,
+  ScheduleStatus,
   suggestNextDate,
+  validateStatusTransition,
 } from './schedule-rules';
 
 describe('schedule-rules', () => {
@@ -59,6 +63,66 @@ describe('schedule-rules', () => {
       expect(suggestNextDate(planned, RiskLevelCode.LOW).toISOString()).toBe(
         '2027-12-01T08:30:00.000Z',
       );
+    });
+  });
+
+  describe('Ngày lễ và isWorkingDay (2026-2027)', () => {
+    it('2027-01-01 (Thứ 6, ngày lễ) -> false; 2027-02-04 -> false', () => {
+      expect(isWorkingDay(new Date('2027-01-01T08:00:00.000Z'))).toBe(false);
+      expect(isWorkingDay(new Date('2027-02-04T08:00:00.000Z'))).toBe(false);
+    });
+
+    it('2027-01-05 (Thứ 3) -> true; Thứ 7, Chủ nhật -> false', () => {
+      expect(isWorkingDay(new Date('2027-01-05T08:00:00.000Z'))).toBe(true);
+      expect(isWorkingDay(new Date('2027-01-02T08:00:00.000Z'))).toBe(false);
+      expect(isWorkingDay(new Date('2027-01-03T08:00:00.000Z'))).toBe(false);
+    });
+
+    it('truyền holidays rỗng thì 2027-01-01 -> true', () => {
+      const emptyHolidays = new Set<string>();
+      expect(isWorkingDay(new Date('2027-01-01T08:00:00.000Z'), emptyHolidays)).toBe(true);
+    });
+
+    it('addWorkingDays và countWorkingDaysBetween bỏ qua ngày lễ và cuối tuần', () => {
+      const wed = new Date('2026-12-30T08:00:00.000Z');
+      const mon = new Date('2027-01-04T09:00:00.000Z');
+      expect(addWorkingDays(wed, 2).toISOString()).toBe('2027-01-04T00:00:00.000Z');
+      expect(countWorkingDaysBetween(wed, mon)).toBe(2);
+    });
+  });
+
+  describe('validateStatusTransition (dời ngày & OVERDUE -> PLANNED)', () => {
+    it('CANCELLED hoặc COMPLETED khi có đổi ngày -> 400', () => {
+      expect(() =>
+        validateStatusTransition(
+          ScheduleStatus.CANCELLED,
+          ScheduleStatus.CANCELLED,
+          true,
+          'Dời ngày',
+        ),
+      ).toThrow(BadRequestException);
+      expect(() =>
+        validateStatusTransition(
+          ScheduleStatus.COMPLETED,
+          ScheduleStatus.COMPLETED,
+          true,
+          'Dời ngày',
+        ),
+      ).toThrow(BadRequestException);
+    });
+
+    it('OVERDUE -> PLANNED không đổi ngày -> 400; có đổi ngày -> hợp lệ', () => {
+      expect(() =>
+        validateStatusTransition(ScheduleStatus.OVERDUE, ScheduleStatus.PLANNED, false),
+      ).toThrow(BadRequestException);
+      expect(() =>
+        validateStatusTransition(
+          ScheduleStatus.OVERDUE,
+          ScheduleStatus.PLANNED,
+          true,
+          'Dời lịch sang ngày mới',
+        ),
+      ).not.toThrow();
     });
   });
 });

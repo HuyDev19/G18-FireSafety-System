@@ -21,7 +21,8 @@ export function parseAreaCodes(areaCodeStr?: string | null): string[] {
 
 /**
  * Kiểm tra xem người dùng có quyền trên khu vực `targetDistrict` hay không.
- * ADMIN và LEADER hoặc tài khoản có areaCode = 'ALL' có quyền trên toàn bộ địa bàn.
+ * Chỉ ADMIN hoặc tài khoản có areaCode = 'ALL' có quyền trên toàn bộ địa bàn.
+ * LEADER có areaCode cụ thể (VD: 'Quận 1') vẫn phải so khớp CHÍNH XÁC để chống IDOR.
  * So khớp CHÍNH XÁC (Exact Match), không dùng chuỗi con (substring) để tránh trường hợp
  * "Quận 1" bị nhầm lẫn quyền với "Quận 10" hay "Quận 11".
  */
@@ -30,7 +31,7 @@ export function isAreaAllowed(
   targetDistrict?: string | null,
   userRole?: string,
 ): boolean {
-  if (userRole === 'ADMIN' || userRole === 'LEADER') {
+  if (userRole === 'ADMIN') {
     return true;
   }
   if (!targetDistrict) {
