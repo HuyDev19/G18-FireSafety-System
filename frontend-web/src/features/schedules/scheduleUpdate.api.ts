@@ -54,6 +54,7 @@ const businessMessages: Record<string, string> = {
   'Ngày dự kiến mới không được sớm hơn đầu ngày hôm nay': 'Ngày dự kiến mới không được nằm trong quá khứ.',
   'Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc (NĐ 105/2025 Điều 14)': 'Lịch định kỳ phải được báo trước tối thiểu 3 ngày làm việc. Vui lòng chọn ngày khác.',
   'Vui lòng nhập ghi chú lý do (rescheduleNote) khi dời ngày hoặc hủy lịch kiểm tra': 'Vui lòng nhập lý do dời hoặc hủy lịch.',
+  'Lịch kiểm tra định kỳ không được đặt vào cuối tuần hoặc ngày lễ': 'Lịch định kỳ không được đặt vào cuối tuần hoặc ngày lễ.',
 };
 
 export async function updateSchedule(schedule: Schedule, action: ScheduleAction, actor: ScheduleActor | null,
