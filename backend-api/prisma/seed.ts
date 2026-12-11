@@ -140,9 +140,9 @@ async function main() {
   console.log('🚀 [SEED] Bắt đầu nạp dữ liệu Idempotent lên Database Cloud...');
 
   // ============================================================================
-  // 1. TÀI KHOẢN NGƯỜI DÙNG (4 VAI TRÒ CHUẨN FR-01)
+  // 1. TÀI KHOẢN NGƯỜI DÙNG (7 TÀI KHOẢN CHUẨN PHÂN VÙNG FR-01 & DEMO IDOR)
   // ============================================================================
-  console.log('📌 [SEED 1/5] Khởi tạo 4 tài khoản đại diện vai trò...');
+  console.log('📌 [SEED 1/5] Khởi tạo 7 tài khoản đại diện vai trò & địa bàn...');
   const saltRounds = 10;
   const defaultPasswordHash = await bcrypt.hash('password123', saltRounds);
 
@@ -170,6 +170,7 @@ async function main() {
     update: {
       fullName: 'Đại tá Trần Văn Dũng - Lãnh đạo PCCC TP.HCM',
       role: RoleCode.LEADER,
+      areaCode: null,
       isActive: true,
       phone: '0908889999',
     },
@@ -179,6 +180,28 @@ async function main() {
       fullName: 'Đại tá Trần Văn Dũng - Lãnh đạo PCCC TP.HCM',
       phone: '0908889999',
       role: RoleCode.LEADER,
+      areaCode: null,
+      isActive: true,
+      mustChangePassword: false,
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: 'lanhdao.q7@pccc.gov.vn' },
+    update: {
+      fullName: 'Thượng tá Lê Quốc Bảo - Lãnh đạo Khu vực Q7 - Thủ Đức',
+      role: RoleCode.LEADER,
+      areaCode: 'Quận 7, TP. Thủ Đức',
+      isActive: true,
+      phone: '0908887766',
+    },
+    create: {
+      email: 'lanhdao.q7@pccc.gov.vn',
+      passwordHash: defaultPasswordHash,
+      fullName: 'Thượng tá Lê Quốc Bảo - Lãnh đạo Khu vực Q7 - Thủ Đức',
+      phone: '0908887766',
+      role: RoleCode.LEADER,
+      areaCode: 'Quận 7, TP. Thủ Đức',
       isActive: true,
       mustChangePassword: false,
     },
@@ -189,7 +212,7 @@ async function main() {
     update: {
       fullName: 'Trung úy Nguyễn Hoàng Long - Cán bộ Kiểm tra',
       role: RoleCode.INSPECTOR,
-      areaCode: 'Quận 1, Quận 3',
+      areaCode: 'Quận 1, Quận 3, Bình Tân',
       isActive: true,
       phone: '0912345678',
     },
@@ -199,24 +222,55 @@ async function main() {
       fullName: 'Trung úy Nguyễn Hoàng Long - Cán bộ Kiểm tra',
       phone: '0912345678',
       role: RoleCode.INSPECTOR,
-      areaCode: 'Quận 1, Quận 3',
+      areaCode: 'Quận 1, Quận 3, Bình Tân',
       isActive: true,
       mustChangePassword: false,
     },
   });
 
-  const ownerUser = await prisma.user.upsert({
-    where: { email: 'chucoso@anlac.vn' },
+  const inspectorUser2 = await prisma.user.upsert({
+    where: { email: 'canbo2@pccc.gov.vn' },
     update: {
-      fullName: 'Phạm Minh Tuấn - Đại diện Chủ Cơ sở PCCC',
+      fullName: 'Đại úy Võ Minh Khang - Cán bộ Kiểm tra Khu vực Q7 - Thủ Đức',
+      role: RoleCode.INSPECTOR,
+      areaCode: 'Quận 7, TP. Thủ Đức',
+      isActive: true,
+      phone: '0912345679',
+    },
+    create: {
+      email: 'canbo2@pccc.gov.vn',
+      passwordHash: defaultPasswordHash,
+      fullName: 'Đại úy Võ Minh Khang - Cán bộ Kiểm tra Khu vực Q7 - Thủ Đức',
+      phone: '0912345679',
+      role: RoleCode.INSPECTOR,
+      areaCode: 'Quận 7, TP. Thủ Đức',
+      isActive: true,
+      mustChangePassword: false,
+    },
+  });
+
+  // Chuyển đổi an toàn tài khoản demo cũ chucoso@anlac.vn -> chucoso@duytan.vn (không tạo rác trùng lặp)
+  const legacyOwner = await prisma.user.findUnique({ where: { email: 'chucoso@anlac.vn' }, select: { id: true } });
+  const existingDuyTanOwner = await prisma.user.findUnique({ where: { email: 'chucoso@duytan.vn' }, select: { id: true } });
+  if (legacyOwner && !existingDuyTanOwner) {
+    await prisma.user.update({
+      where: { id: legacyOwner.id },
+      data: { email: 'chucoso@duytan.vn' },
+    });
+  }
+
+  const ownerUser = await prisma.user.upsert({
+    where: { email: 'chucoso@duytan.vn' },
+    update: {
+      fullName: 'Phạm Minh Tuấn - Đại diện Công ty CP SX Nhựa Duy Tân',
       role: RoleCode.OWNER,
       isActive: true,
       phone: '0987654321',
     },
     create: {
-      email: 'chucoso@anlac.vn',
+      email: 'chucoso@duytan.vn',
       passwordHash: defaultPasswordHash,
-      fullName: 'Phạm Minh Tuấn - Đại diện Chủ Cơ sở PCCC',
+      fullName: 'Phạm Minh Tuấn - Đại diện Công ty CP SX Nhựa Duy Tân',
       phone: '0987654321',
       role: RoleCode.OWNER,
       isActive: true,
@@ -224,7 +278,26 @@ async function main() {
     },
   });
 
-  console.log(`   ✅ Đã khởi tạo 4 Users: ADMIN, LEADER, INSPECTOR, OWNER (Password mặc định: password123)`);
+  const ownerRexUser = await prisma.user.upsert({
+    where: { email: 'chucoso@rexsaigon.vn' },
+    update: {
+      fullName: 'Nguyễn Thị Lan Anh - Đại diện Khách sạn Rex Sài Gòn',
+      role: RoleCode.OWNER,
+      isActive: true,
+      phone: '0987654322',
+    },
+    create: {
+      email: 'chucoso@rexsaigon.vn',
+      passwordHash: defaultPasswordHash,
+      fullName: 'Nguyễn Thị Lan Anh - Đại diện Khách sạn Rex Sài Gòn',
+      phone: '0987654322',
+      role: RoleCode.OWNER,
+      isActive: true,
+      mustChangePassword: false,
+    },
+  });
+
+  console.log(`   ✅ Đã khởi tạo 7 Users: ADMIN, 2 LEADER, 2 INSPECTOR, 2 OWNER (Password mặc định: password123)`);
 
   // ============================================================================
   // 2. DANH MỤC LOẠI HÌNH CƠ SỞ (FR-02, FR-03, FR-04)
@@ -424,7 +497,7 @@ async function main() {
       builtYear: null,
       ownerName: 'Ban quản lý Khách sạn Rex Sài Gòn',
       ownerPhone: '0900000001',
-      ownerEmail: 'cs-hcm-q1-001@demo.local',
+      ownerEmail: 'chucoso@rexsaigon.vn',
       lat: 10.77587887447524,
       lng: 106.70135315416914,
       riskScore: 40,
@@ -1001,7 +1074,7 @@ async function main() {
       builtYear: null,
       ownerName: 'Ban quản lý Công ty Cổ Phần Sản Xuất Nhựa Duy Tân',
       ownerPhone: '0900000031',
-      ownerEmail: 'chucoso@anlac.vn',
+      ownerEmail: 'chucoso@duytan.vn',
       lat: 10.721726054904853,
       lng: 106.61202838586914,
       riskScore: 66, // Sau khi duyệt PC03 (58 + 8đ MAJOR) -> HIGH. Khi nghiệm thu RESOLVED sẽ hạ về 58 (MEDIUM)
@@ -1186,9 +1259,23 @@ async function main() {
     throw new Error('[SEED] Danh sách cơ sở phải có đúng 40 mã khác nhau');
   }
 
+  const INSPECTOR_1_DISTRICTS = new Set(['Quận 1', 'Quận 3', 'Bình Tân']);
+  const INSPECTOR_2_DISTRICTS = new Set(['Quận 7', 'TP. Thủ Đức']);
+  const OWNER_USER_BY_CODE: Record<string, string> = {
+    'CS-HCM-BTA-001': ownerUser.id,
+    'CS-HCM-Q1-001': ownerRexUser.id,
+  };
+
   for (const f of sampleFacilities) {
     const fTypeId = typeMap[f.typeCode];
     if (!fTypeId) throw new Error(`Thiếu FacilityType: ${f.typeCode} (${f.code})`);
+
+    const defaultOwnerUserId = OWNER_USER_BY_CODE[f.code] ?? null;
+    const defaultInspectorId = INSPECTOR_1_DISTRICTS.has(f.district)
+      ? inspectorUser.id
+      : INSPECTOR_2_DISTRICTS.has(f.district)
+        ? inspectorUser2.id
+        : null;
 
     const facility = await prisma.facility.upsert({
       where: { code: f.code },
@@ -1205,8 +1292,8 @@ async function main() {
         ownerName: f.ownerName,
         ownerPhone: f.ownerPhone,
         ownerEmail: f.ownerEmail,
-        ownerUserId: ownerUser.id,
-        assignedInspectorId: inspectorUser.id,
+        ...(defaultOwnerUserId ? { ownerUserId: defaultOwnerUserId } : {}),
+        ...(defaultInspectorId ? { assignedInspectorId: defaultInspectorId } : {}),
         latitude: f.lat,
         longitude: f.lng,
         riskScore: f.riskScore,
@@ -1229,8 +1316,8 @@ async function main() {
         ownerName: f.ownerName,
         ownerPhone: f.ownerPhone,
         ownerEmail: f.ownerEmail,
-        ownerUserId: ownerUser.id,
-        assignedInspectorId: inspectorUser.id,
+        ownerUserId: defaultOwnerUserId,
+        assignedInspectorId: defaultInspectorId,
         latitude: f.lat,
         longitude: f.lng,
         riskScore: f.riskScore,
@@ -1313,6 +1400,25 @@ async function main() {
       });
     }
   }
+
+  // Dọn liên kết seed cũ trên Cloud DB (chỉ gỡ đúng ownerUser/inspectorUser thừa, KHÔNG ghi đè tài khoản OWNER/phân công tạo mới qua UI)
+  const detachedOwners = await prisma.facility.updateMany({
+    where: {
+      ownerUserId: { in: [ownerUser.id, ...(legacyOwner ? [legacyOwner.id] : [])] },
+      code: { notIn: ['CS-HCM-BTA-001'] },
+    },
+    data: { ownerUserId: null },
+  });
+  const detachedInspectors = await prisma.facility.updateMany({
+    where: {
+      assignedInspectorId: inspectorUser.id,
+      district: { notIn: Array.from(INSPECTOR_1_DISTRICTS) },
+    },
+    data: { assignedInspectorId: null },
+  });
+  console.log(
+    `   ✅ Phân vùng dữ liệu demo: gỡ ${detachedOwners.count} liên kết OWNER thừa, ${detachedInspectors.count} liên kết INSPECTOR ngoài địa bàn`,
+  );
 
     // Khởi tạo Vi phạm mẫu để test quy trình 2 bước FR-07 và khớp kịch bản báo cáo tuần
   const duyTanFacility = await prisma.facility.findFirst({

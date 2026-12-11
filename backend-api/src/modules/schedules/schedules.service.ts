@@ -29,7 +29,19 @@ import {
 } from './schedule-rules';
 
 const SCHEDULE_INCLUDE = {
-  facility: { select: { id: true, code: true, name: true, district: true, riskLevel: true } },
+  facility: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      district: true,
+      riskLevel: true,
+      facilityTypeId: true,
+      address: true,
+      ward: true,
+      ownerName: true,
+    },
+  },
   inspector: { select: { id: true, fullName: true } },
 } as const;
 
@@ -39,7 +51,7 @@ export class SchedulesService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly lifecycleService: ScheduleLifecycleService,
-  ) {}
+  ) { }
 
   async syncOverdueSchedules(now: Date = new Date()): Promise<number> {
     return this.lifecycleService.syncOverdueSchedules(now);
@@ -78,7 +90,7 @@ export class SchedulesService {
     ) {
       throw new BadRequestException(
         'Lịch kiểm tra định kỳ phải được báo trước tối thiểu 3 ngày làm việc ' +
-          '(NĐ 105/2025 Điều 14)',
+        '(NĐ 105/2025 Điều 14)',
       );
     }
     const hasDuplicate = await this.lifecycleService.findDuplicate(dto.facilityId, plannedDate);
