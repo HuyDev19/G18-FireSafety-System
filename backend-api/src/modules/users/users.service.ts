@@ -10,7 +10,7 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { isAreaAllowed, parseAreaCodes } from '../../common/utils/area.util';
+import { isAreaAllowed, normalizeNfc, parseAreaCodes } from '../../common/utils/area.util';
 import { AuditService } from '../audit/audit.service';
 import { CreateStaffUserDto } from './dto/create-staff-user.dto';
 import { ProvisionOwnerDto } from './dto/provision-owner.dto';
@@ -233,6 +233,28 @@ export class UsersService {
     return newUser;
   }
 
+  private userMatchesAreas(
+    user: {
+      areaCode?: string | null;
+      ownedFacilities?: Array<{ district: string }>;
+      assignedFacilities?: Array<{ district: string }>;
+    },
+    targetAreas: string[],
+  ): boolean {
+    const targetSet = new Set(targetAreas.map((area) => normalizeNfc(area)));
+    const userAreas = parseAreaCodes(user.areaCode);
+    if (userAreas.some((area) => targetSet.has(area))) {
+      return true;
+    }
+    if (user.ownedFacilities?.some((fac) => targetSet.has(normalizeNfc(fac.district)))) {
+      return true;
+    }
+    if (user.assignedFacilities?.some((fac) => targetSet.has(normalizeNfc(fac.district)))) {
+      return true;
+    }
+    return false;
+  }
+
   /**
    * Danh sách người dùng theo phạm vi và phân quyền
    */
@@ -257,19 +279,12 @@ export class UsersService {
       });
     }
 
+    const areaFilterGroups: string[][] = [];
+
     if (query.areaCode) {
       const requestedAreas = parseAreaCodes(query.areaCode);
       if (requestedAreas.length > 0 && !requestedAreas.includes('ALL')) {
-        andConditions.push({
-          OR: [
-            { areaCode: { in: requestedAreas } },
-            {
-              ownedFacilities: {
-                some: { district: { in: requestedAreas }, deletedAt: null },
-              },
-            },
-          ],
-        });
+        areaFilterGroups.push(requestedAreas);
       }
     }
 
@@ -280,19 +295,77 @@ export class UsersService {
       !parseAreaCodes(currentUser.areaCode).includes('ALL')
     ) {
       const allowedAreas = parseAreaCodes(currentUser.areaCode);
-      andConditions.push({
-        OR: [
-          { areaCode: { in: allowedAreas } },
-          {
-            ownedFacilities: {
-              some: { district: { in: allowedAreas }, deletedAt: null },
-            },
-          },
-        ],
-      });
+      if (allowedAreas.length > 0) {
+        areaFilterGroups.push(allowedAreas);
+      }
     }
 
     const where: Prisma.UserWhereInput = { AND: andConditions };
+    const userListSelect = {
+      id: true,
+      email: true,
+      fullName: true,
+      phone: true,
+      role: true,
+      areaCode: true,
+      isActive: true,
+      isTwoFactorEnabled: true,
+      mustChangePassword: true,
+      failedLoginCount: true,
+      lockedUntil: true,
+      lastLoginAt: true,
+      createdAt: true,
+      updatedAt: true,
+      provisionedBy: {
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+        },
+      },
+      ownedFacilities: {
+        where: { deletedAt: null },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          district: true,
+        },
+      },
+      assignedFacilities: {
+        where: { deletedAt: null },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          district: true,
+        },
+      },
+    } satisfies Prisma.UserSelect;
+
+    if (areaFilterGroups.length > 0) {
+      const candidates = await this.prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: userListSelect,
+      });
+
+      const filtered = candidates.filter((user) =>
+        areaFilterGroups.every((group) => this.userMatchesAreas(user, group)),
+      );
+      const total = filtered.length;
+      const items = filtered.slice(skip, skip + limit);
+
+      return {
+        data: items,
+        meta: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    }
 
     const [total, items] = await Promise.all([
       this.prisma.user.count({ where }),
@@ -301,37 +374,7 @@ export class UsersService {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          phone: true,
-          role: true,
-          areaCode: true,
-          isActive: true,
-          isTwoFactorEnabled: true,
-          mustChangePassword: true,
-          failedLoginCount: true,
-          lockedUntil: true,
-          lastLoginAt: true,
-          createdAt: true,
-          updatedAt: true,
-          provisionedBy: {
-            select: {
-              id: true,
-              fullName: true,
-              email: true,
-            },
-          },
-          ownedFacilities: {
-            select: {
-              id: true,
-              code: true,
-              name: true,
-              district: true,
-            },
-          },
-        },
+        select: userListSelect,
       }),
     ]);
 
@@ -377,6 +420,15 @@ export class UsersService {
             assignedInspectorId: true,
           },
         },
+        assignedFacilities: {
+          where: { deletedAt: null },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            district: true,
+          },
+        },
       },
     });
 
@@ -412,8 +464,11 @@ export class UsersService {
       const hasFacilityInScope = user.ownedFacilities.some((fac) =>
         isAreaAllowed(currentUser.areaCode, fac.district),
       );
+      const hasAssignedInScope = user.assignedFacilities?.some((fac) =>
+        isAreaAllowed(currentUser.areaCode, fac.district),
+      );
 
-      if (!hasAreaOverlap && !hasFacilityInScope) {
+      if (!hasAreaOverlap && !hasFacilityInScope && !hasAssignedInScope) {
         throw new ForbiddenException(
           'Lãnh đạo không có quyền xem tài khoản ngoài địa bàn phụ trách',
         );
