@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface FacilitiesExcelDialogShellProps {
+  expanded?: boolean;
   title: string;
   description: string;
   canClose: boolean;
@@ -13,6 +14,7 @@ interface FacilitiesExcelDialogShellProps {
 }
 
 export function FacilitiesExcelDialogShell({
+  expanded = false,
   title,
   description,
   canClose,
@@ -105,12 +107,17 @@ export function FacilitiesExcelDialogShell({
     };
   }, []);
 
+  useEffect(() => {
+    const body = dialogRef.current?.querySelector<HTMLElement>('.fac-excel-body');
+    if (body) body.scrollTop = 0;
+  }, [expanded]);
+
   return (
     <div className="fac-excel-overlay" role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && canCloseRef.current) onCloseRef.current();
       }}>
-      <div ref={dialogRef} className="fac-excel-dialog" role="dialog" aria-modal="true"
+      <div ref={dialogRef} className={`fac-excel-dialog${expanded ? ' fac-excel-dialog-preview' : ''}`} role="dialog" aria-modal="true"
         aria-labelledby={titleId} aria-describedby={descriptionId} aria-busy={busy} tabIndex={-1}>
         <header className="fac-excel-header">
           <div>

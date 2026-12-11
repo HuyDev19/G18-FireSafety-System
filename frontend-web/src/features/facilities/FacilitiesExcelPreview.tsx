@@ -40,14 +40,21 @@ export function FacilitiesExcelPreview({
   commitMessage,
   commitValidation,
 }: FacilitiesExcelPreviewProps) {
+  const hasErrors = preview.invalidCount > 0 || preview.errors.length > 0 || commitErrors.length > 0 || !!commitMessage;
+
   return (
     <section className="fac-excel-preview" aria-labelledby="fac-excel-preview-title">
       <h3 id="fac-excel-preview-title">Kết quả kiểm tra</h3>
+      <p className={`fac-excel-preview-notice${hasErrors ? ' fac-excel-preview-notice-error' : ''}`} role="status">
+        {hasErrors
+          ? 'Vui lòng sửa toàn bộ lỗi trong file Excel, sau đó chọn lại file và kiểm tra dữ liệu.'
+          : 'Dữ liệu hợp lệ, sẵn sàng xác nhận nhập.'}
+      </p>
       <dl className="fac-excel-counts" aria-live="polite">
         <div><dt>Tổng số dòng</dt><dd>{preview.totalRows}</dd></div>
         <div><dt>Dòng hợp lệ</dt><dd>{preview.validCount}</dd></div>
         <div><dt>Dòng không hợp lệ</dt><dd>{preview.invalidCount}</dd></div>
-        <div><dt>Chi tiết lỗi</dt><dd>{preview.errors.length}</dd></div>
+        <div><dt>Số lỗi</dt><dd>{preview.errors.length}</dd></div>
       </dl>
 
       {preview.validRows.length > 0 && (
@@ -56,6 +63,7 @@ export function FacilitiesExcelPreview({
           <div className="fac-excel-table-scroll" role="region" aria-label="Dữ liệu hợp lệ, có thể cuộn ngang" tabIndex={0}>
             <table className="fac-excel-table">
               <caption className="fac-excel-sr-only">Xem trước dữ liệu cơ sở hợp lệ</caption>
+              <colgroup><col style={{ width: '6%' }} /><col style={{ width: '13%' }} /><col style={{ width: '24%' }} /><col style={{ width: '18%' }} /><col style={{ width: '24%' }} /><col style={{ width: '15%' }} /></colgroup>
               <thead><tr>
                 <th scope="col">Dòng</th><th scope="col">Mã cơ sở</th><th scope="col">Tên cơ sở</th>
                 <th scope="col">Loại hình</th><th scope="col">Địa chỉ</th><th scope="col">Rủi ro dự kiến</th>
@@ -67,7 +75,7 @@ export function FacilitiesExcelPreview({
                   <td>{row.name}</td>
                   <td>{row.facilityTypeName}</td>
                   <td>{addressOf(row)}</td>
-                  <td>{row.predictedRiskScore}/100 · {riskLabels[row.predictedRiskLevel]}</td>
+                  <td><div className="fac-excel-risk"><strong>{row.predictedRiskScore}/100</strong><span className={`facilities-badge facilities-risk-${row.predictedRiskLevel.toLowerCase()}`}><span aria-hidden="true" />{riskLabels[row.predictedRiskLevel]}</span></div></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -76,7 +84,7 @@ export function FacilitiesExcelPreview({
       )}
 
       {preview.errors.length > 0 && (
-        <ErrorTable errors={preview.errors} label={`Lỗi kiểm tra (${preview.invalidCount} dòng không hợp lệ)`} />
+        <ErrorTable errors={preview.errors} label="Lỗi cần sửa" />
       )}
       {commitMessage && (
         <p className="fac-excel-inline-error" role="alert">{commitMessage}</p>
@@ -87,7 +95,7 @@ export function FacilitiesExcelPreview({
           {' '}{commitValidation.invalidCount} không hợp lệ.
         </p>
       )}
-      <ErrorTable errors={commitErrors} label="Lỗi phát sinh khi xác nhận nhập" />
+      <ErrorTable errors={commitErrors} label="Lỗi khi xác nhận" />
     </section>
   );
 }

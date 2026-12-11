@@ -255,6 +255,7 @@ export function FacilitiesExcelImportDialog({
 
   return (
     <FacilitiesExcelDialogShell
+      expanded={stage === 'preview'}
       title="Nhập cơ sở từ Excel"
       description="Tải mẫu, kiểm tra dữ liệu rồi xác nhận nhập cơ sở."
       canClose={canClose}
@@ -263,6 +264,10 @@ export function FacilitiesExcelImportDialog({
       footer={<FacilitiesExcelImportFooter
         canClose={canClose}
         showCommit={stage === 'preview'}
+        showPreview={stage === 'file'}
+        isChecking={operation === 'preview'}
+        previewEnabled={!!selectedFile && !fileError && operation === null}
+        onPreview={() => void handlePreview()}
         isCommitting={operation === 'commit'}
         commitEnabled={commitEligible && operation === null}
         completed={stage === 'complete' || stage === 'uncertain'}
@@ -284,7 +289,6 @@ export function FacilitiesExcelImportDialog({
               commitValidation={commitValidation}
               onDownload={() => void handleDownload()}
               onFileChange={handleFileChange}
-              onPreview={() => void handlePreview()}
             />
           ) : stage === 'complete' ? (
             <div ref={outcomeRef} className="fac-excel-outcome" role="status" tabIndex={-1}>

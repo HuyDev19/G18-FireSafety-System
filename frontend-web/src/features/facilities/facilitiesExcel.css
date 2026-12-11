@@ -9,8 +9,7 @@
 }
 .fac-excel-dialog {
   display: flex;
-  width: min(940px, 100%);
-  height: min(860px, calc(100dvh - 32px));
+  width: min(660px, 100%);
   max-height: calc(100dvh - 32px);
   min-height: 0;
   flex-direction: column;
@@ -21,6 +20,7 @@
   color: #0f172a;
   box-shadow: 0 18px 48px rgb(15 23 42 / 24%);
 }
+.fac-excel-dialog-preview { width: min(1180px, 100%); }
 .fac-excel-dialog:focus { outline: none; }
 .fac-excel-dialog :where(button, input):focus-visible {
   outline: 2px solid #2563eb;
@@ -38,9 +38,9 @@
 .fac-excel-header h2 {
   margin: 0;
   color: #0d3b6e;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 28px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
 }
 .fac-excel-header p {
   margin: 4px 0 0;
@@ -50,8 +50,8 @@
 }
 .fac-excel-icon-button {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid transparent;
@@ -62,14 +62,16 @@
 .fac-excel-icon-button:hover:not(:disabled) { background: #eef4fc; }
 .fac-excel-icon-button:disabled { cursor: not-allowed; opacity: .55; }
 .fac-excel-body {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 20px 24px;
   scrollbar-color: #94a3b8 #f1f5f9;
 }
-.fac-excel-file-section { max-width: 760px; }
+.fac-excel-file-section { min-width: 0; }
 .fac-excel-instructions {
   margin: 0 0 14px;
   color: #334155;
@@ -113,17 +115,20 @@
   align-items: center;
   gap: 10px 16px;
 }
-.fac-excel-file-picker input[type="file"] {
+/* Keep the native picker keyboard-accessible while presenting Vietnamese controls. */
+.fac-excel-file-control { position: relative; flex: 0 0 auto; }
+.fac-excel-file-control input[type="file"] {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  min-height: 44px;
-  padding: 7px;
-  border: 1px solid #7c8da3;
-  border-radius: 8px;
-  background: #fff;
-  color: #334155;
-  font-size: 14px;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
-.fac-excel-file-picker input[type="file"]:hover:not(:disabled) { background: #f8fbff; }
+.fac-excel-file-control:has(input:focus-visible) > span { outline: 2px solid #2563eb; outline-offset: 2px; }
+.fac-excel-file-control:has(input:hover:not(:disabled)) > span { background: #eef4fc; }
+.fac-excel-file-control:has(input[aria-invalid="true"]) > span { border-color: #b91c1c; }
+.fac-excel-file-control:has(input:disabled) { opacity: .55; cursor: not-allowed; }
 .fac-excel-file-meta {
   display: flex;
   align-items: center;
@@ -135,6 +140,9 @@
   line-height: 20px;
   overflow-wrap: anywhere;
 }
+.fac-excel-file-meta > span { min-width: 0; }
+.fac-excel-file-meta strong { display: block; font-size: 14px; font-weight: 600; }
+.fac-excel-file-meta > span > span { display: block; color: #475569; }
 .fac-excel-file-meta svg { flex: 0 0 auto; color: #0d3b6e; }
 .fac-excel-help {
   margin: 6px 0 12px;
@@ -148,8 +156,11 @@
   font-size: 13px;
   line-height: 20px;
 }
-.fac-excel-file-section > .fac-excel-primary { margin-top: 14px; }
-.fac-excel-preview { margin-top: 24px; }
+.fac-excel-preview { margin-top: 20px; }
+.fac-excel-preview-result:focus { outline: none; }
+.fac-excel-preview-notice { margin: 0 0 16px; color: #065f46; font-size: 14px; line-height: 21px; }
+.fac-excel-preview-notice-error { color: #991b1b; }
+.fac-excel-risk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .fac-excel-preview h3 {
   margin: 0 0 12px;
   color: #0d3b6e;
@@ -187,20 +198,21 @@
 .fac-excel-table-scroll:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .fac-excel-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 980px;
+  table-layout: fixed;
   border-collapse: collapse;
   color: #0f172a;
-  font-size: 13px;
-  line-height: 19px;
+  font-size: 14px;
+  line-height: 21px;
   text-align: left;
 }
 .fac-excel-table thead { position: sticky; z-index: 1; top: 0; background: #f1f5f9; }
-.fac-excel-table th, .fac-excel-table td { padding: 9px 11px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-.fac-excel-table th { color: #334155; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.fac-excel-table th, .fac-excel-table td { padding: 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+.fac-excel-table th { color: #334155; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .fac-excel-table td { overflow-wrap: anywhere; }
 .fac-excel-table tbody tr:last-child td { border-bottom: 0; }
 .fac-excel-table tbody tr:hover { background: #f8fbff; }
-.fac-excel-errors-table { min-width: 540px; }
+.fac-excel-errors-table { min-width: 540px; table-layout: auto; }
 .fac-excel-errors-table td:first-child { width: 92px; font-variant-numeric: tabular-nums; }
 .fac-excel-inline-error { margin: 16px 0 0; color: #991b1b; font-size: 13px; line-height: 20px; }
 .fac-excel-outcome {
@@ -241,12 +253,13 @@
 @keyframes fac-excel-spin { to { transform: rotate(360deg); } }
 @media (max-width: 639px) {
   .fac-excel-overlay { padding: 8px; }
-  .fac-excel-dialog { width: 100%; height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); border-radius: 10px; }
+  .fac-excel-dialog { width: 100%; max-height: calc(100dvh - 16px); border-radius: 10px; }
   .fac-excel-header { gap: 10px; padding: 16px; }
   .fac-excel-header h2 { font-size: 18px; line-height: 26px; }
   .fac-excel-body { padding: 16px; }
   .fac-excel-footer { padding: 12px 16px; }
-  .fac-excel-footer .fac-excel-button { flex: 1 1 0; }
+  .fac-excel-footer .fac-excel-button { flex: 1 1 auto; padding-inline: 10px; }
+  .fac-excel-file-picker { align-items: flex-start; flex-direction: column; }
   .fac-excel-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fac-excel-counts > div:nth-child(3) { border-left: 0; border-top: 1px solid #dbe3ef; }
   .fac-excel-counts > div:nth-child(4) { border-top: 1px solid #dbe3ef; }
