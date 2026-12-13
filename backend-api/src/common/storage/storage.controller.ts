@@ -34,7 +34,7 @@ export class StorageController {
   ) {}
 
   @Get('local/:token')
-  @ApiOperation({ summary: 'Tai tep luu cu loc qua token thoi gian han' })
+  @ApiOperation({ summary: 'Tải tệp lưu cục bộ qua token có thời hạn' })
   async serveLocalFile(@Param('token') token: string, @Res() res: Response): Promise<void> {
     const driver = this.configService.get<string>('STORAGE_DRIVER') ?? 'local';
     if (driver !== 'local') {
@@ -46,13 +46,13 @@ export class StorageController {
       payload = await this.jwtService.verifyAsync<StorageTokenPayload>(token);
     } catch {
       throw new UnauthorizedException(
-        'Lien ket tai tep khong hop le ho da het han',
+        'Liên kết tải tệp không hợp lệ hoặc đã hết hạn',
       );
     }
 
     if (payload.typ !== 'storage' || typeof payload.key !== 'string') {
       throw new UnauthorizedException(
-        'Lien ket tai tep khong hop le ho da het han',
+        'Liên kết tải tệp không hợp lệ hoặc đã hết hạn',
       );
     }
 

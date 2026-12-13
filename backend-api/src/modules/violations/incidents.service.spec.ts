@@ -108,6 +108,38 @@ describe('IncidentsService', () => {
       );
       await expect(service.findAll(owner, {})).rejects.toThrow(ForbiddenException);
     });
+
+    it('LEADER areaCode null và ALL thấy toàn thành phố', async () => {
+      const leaderNull = user(RoleCode.LEADER, 'l2', null);
+      const leaderAll = user(RoleCode.LEADER, 'l3', 'ALL');
+      await service.findAll(leaderNull, {});
+      await service.findAll(leaderAll, {});
+      expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ where: {} }),
+      );
+      expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ where: {} }),
+      );
+    });
+
+    it('toDate YYYY-MM-DD -> 23:59:59.999Z; ISO đầy đủ giữ nguyên', async () => {
+      await service.findAll(admin, { toDate: '2026-12-13' });
+      await service.findAll(admin, { toDate: '2026-12-13T12:30:00.000Z' });
+      expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: { occurredAt: { lte: new Date('2026-12-13T23:59:59.999Z') } },
+        }),
+      );
+      expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          where: { occurredAt: { lte: new Date('2026-12-13T12:30:00.000Z') } },
+        }),
+      );
+    });
   });
 
   describe('create', () => {
@@ -182,6 +214,12 @@ describe('IncidentsService', () => {
         service.create(admin, { facilityId: 'f1', description: 'Cháy' }, undefined, now),
       ).rejects.toThrow('DB lỗi');
       expect(audit.createLog).not.toHaveBeenCalled();
+    });
+
+    it('OWNER gọi POST /incidents -> 403', async () => {
+      await expect(
+        service.create(owner, { facilityId: 'f1', description: 'Cháy' }, undefined, now),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });

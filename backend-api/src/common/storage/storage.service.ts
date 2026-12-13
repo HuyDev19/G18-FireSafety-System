@@ -18,8 +18,6 @@ const MIME_LABELS: Record<string, string> = {
   'application/pdf': 'PDF',
 };
 
-const DEFAULT_MESSAGE = 'Chỉ chấp nhận tệp JPG, PNG hoặc PDF';
-
 const MIME_MISMATCH_MESSAGE = 'Nội dung tệp không khớp với định dạng khai báo';
 
 function buildAllowedMessage(allowedMimeTypes: readonly string[]): string {

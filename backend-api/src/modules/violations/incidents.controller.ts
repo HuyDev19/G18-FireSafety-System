@@ -36,6 +36,7 @@ export class IncidentsController {
   @Roles(RoleCode.ADMIN, RoleCode.LEADER, RoleCode.INSPECTOR)
   @ApiOperation({ summary: 'Danh sách sự cố cháy nổ theo phạm vi địa bàn' })
   @ApiResponse({ status: 200, description: 'Lấy danh sách sự cố thành công' })
+  @ApiResponse({ status: 400, description: 'Tham số không hợp lệ' })
   @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ApiResponse({ status: 403, description: 'Không đủ quyền' })
   findAll(
@@ -52,6 +53,7 @@ export class IncidentsController {
   })
   @ApiResponse({ status: 201, description: 'Ghi nhận sự cố thành công' })
   @ApiResponse({ status: 400, description: 'Dữ liệu không hợp lệ' })
+  @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ApiResponse({ status: 403, description: 'Cơ sở ngoài địa bàn phụ trách' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy cơ sở' })
   create(

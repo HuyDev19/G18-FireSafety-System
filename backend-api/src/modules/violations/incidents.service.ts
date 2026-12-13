@@ -20,6 +20,14 @@ const FACILITY_SELECT = {
   district: true,
 } as const;
 
+const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseEndOfRange(value: string): Date {
+  return DATE_ONLY_REGEX.test(value)
+    ? new Date(`${value}T23:59:59.999Z`)
+    : new Date(value);
+}
+
 @Injectable()
 export class IncidentsService {
   constructor(
@@ -40,7 +48,7 @@ export class IncidentsService {
     if (query.fromDate || query.toDate) {
       where.occurredAt = {
         ...(query.fromDate ? { gte: new Date(query.fromDate) } : {}),
-        ...(query.toDate ? { lte: new Date(query.toDate) } : {}),
+        ...(query.toDate ? { lte: parseEndOfRange(query.toDate) } : {}),
       };
     }
 

@@ -229,14 +229,14 @@ describe('MinioStorageDriver (mock)', () => {
 
   it('onModuleInit tao bucket neu chua co', async () => {
     bucketExistsSpy.mockResolvedValue(false);
-    const driver = new MinioStorageDriver(createConfig());
+    const driver = new MinioStorageDriver(createConfig({ STORAGE_DRIVER: 'minio' }));
     await driver.onModuleInit();
     expect(makeBucketSpy).toHaveBeenCalledWith('pccc-documents', 'us-east-1');
   });
 
   it('onModuleInit khong bat loi khi MinIO chua chay', async () => {
     bucketExistsSpy.mockRejectedValue(new Error('connect ECONNREFUSED'));
-    const driver = new MinioStorageDriver(createConfig());
+    const driver = new MinioStorageDriver(createConfig({ STORAGE_DRIVER: 'minio' }));
     await expect(driver.onModuleInit()).resolves.toBeUndefined();
     expect(warnSpy).toHaveBeenCalled();
   });

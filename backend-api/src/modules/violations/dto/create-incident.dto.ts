@@ -74,5 +74,6 @@ export class CreateIncidentDto {
   @IsArray({ message: 'imageUrls phải là mảng chuỗi' })
   @ArrayMaxSize(10, { message: 'imageUrls tối đa 10 ảnh' })
   @IsString({ each: true, message: 'Mỗi phần tử imageUrls phải là chuỗi' })
+  @MaxLength(500, { each: true, message: 'Mỗi URL ảnh tối đa 500 ký tự' })
   imageUrls?: string[];
 }

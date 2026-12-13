@@ -65,6 +65,7 @@ export class ViolationsController {
   @Roles(RoleCode.ADMIN, RoleCode.LEADER, RoleCode.INSPECTOR, RoleCode.OWNER)
   @ApiOperation({ summary: 'Chi tiết vi phạm kèm ảnh minh chứng (Presigned URL 5 phút)' })
   @ApiResponse({ status: 200, description: 'Lấy chi tiết vi phạm thành công' })
+  @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ApiResponse({ status: 403, description: 'Vi phạm ngoài phạm vi truy cập' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy vi phạm' })
   findOne(
@@ -84,6 +85,7 @@ export class ViolationsController {
   @ApiOperation({ summary: 'Nộp ảnh minh chứng khắc phục (JPG/PNG, tối đa 10MB)' })
   @ApiResponse({ status: 201, description: 'Nộp ảnh minh chứng thành công' })
   @ApiResponse({ status: 400, description: 'Tệp không hợp lệ/vi phạm đã khắc phục' })
+  @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ApiResponse({ status: 403, description: 'Không có quyền với vi phạm này' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy vi phạm' })
   uploadEvidence(
@@ -102,6 +104,7 @@ export class ViolationsController {
   @ApiOperation({ summary: 'Nghiệm thu khắc phục vi phạm (APPROVED/REJECTED)' })
   @ApiResponse({ status: 200, description: 'Nghiệm thu thành công' })
   @ApiResponse({ status: 400, description: 'Thiếu reviewNote hoặc sai trạng thái' })
+  @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ApiResponse({ status: 403, description: 'Không có quyền nghiệm thu' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy vi phạm' })
   verifyResolve(

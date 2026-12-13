@@ -28,12 +28,11 @@ export class MinioStorageDriver implements StorageDriver, OnModuleInit {
       secretKey,
     });
 
-    const publicUrl = this.configService.get<string>('MINIO_PUBLIC_URL') ?? 'http://localhost:9000';
+    const publicUrl =
+      this.configService.get<string>('MINIO_PUBLIC_URL') ?? 'http://localhost:9000';
     const parsed = new URL(publicUrl);
-    const publicPort = Number.parseInt(
-      parsed.port ?? (parsed.protocol === 'https:' ? '443' : '80'),
-      10,
-    );
+    const portStr = parsed.port || (parsed.protocol === 'https:' ? '443' : '80');
+    const publicPort = Number.parseInt(portStr, 10);
 
     this.presignClient = new Client({
       endPoint: parsed.hostname,
@@ -46,6 +45,9 @@ export class MinioStorageDriver implements StorageDriver, OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
+    if ((this.configService.get<string>('STORAGE_DRIVER') ?? 'local') !== 'minio') {
+      return;
+    }
     try {
       const exists = await this.client.bucketExists(this.bucket);
       if (!exists) {
@@ -53,7 +55,7 @@ export class MinioStorageDriver implements StorageDriver, OnModuleInit {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      Logger.warn(`Khong the kiem tra/tao bucket MinIO ${this.bucket}: ${message}`);
+      Logger.warn(`Không thể kiểm tra/tạo bucket MinIO ${this.bucket}: ${message}`);
     }
   }
 

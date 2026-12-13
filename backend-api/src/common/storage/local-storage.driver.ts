@@ -58,7 +58,7 @@ export class LocalStorageDriver implements StorageDriver {
 
   private assertKeySafe(key: string): void {
     if (!STORAGE_KEY_REGEX.test(key)) {
-      throw new BadRequestException('Khoa luu tep khong hop le');
+      throw new BadRequestException('Khóa lưu tệp không hợp lệ');
     }
 
     const rootResolved = path.resolve(this.rootDir);
@@ -66,7 +66,7 @@ export class LocalStorageDriver implements StorageDriver {
     const isInside =
       filePath === rootResolved || filePath.startsWith(rootResolved + path.sep);
     if (!isInside) {
-      throw new BadRequestException('Khoa luu tep vuot qua thu muc goc');
+      throw new BadRequestException('Khóa lưu tệp vượt quá thư mục gốc');
     }
   }
 
