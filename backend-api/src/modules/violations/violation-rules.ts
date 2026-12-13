@@ -20,3 +20,12 @@ export const EVIDENCE_URL_TTL_SECONDS = 300;
 
 export const VIOLATION_DECISIONS = ['APPROVED', 'REJECTED'] as const;
 export type ViolationDecision = (typeof VIOLATION_DECISIONS)[number];
+
+export const INCIDENT_TYPES = [
+  'FIRE',
+  'ELECTRICAL',
+  'LEAK',
+  'FALSE_ALARM',
+  'OTHER',
+] as const;
+export type IncidentType = (typeof INCIDENT_TYPES)[number];

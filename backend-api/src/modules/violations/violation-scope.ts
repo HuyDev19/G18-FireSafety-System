@@ -39,6 +39,19 @@ export function buildViolationScope(
   return { id: { in: [] } };
 }
 
+export function buildIncidentScope(
+  user: AuthenticatedUser,
+): Prisma.IncidentWhereInput {
+  if (user.role === RoleCode.LEADER || user.role === RoleCode.INSPECTOR) {
+    const areas = scopedAreas(user);
+    return areas ? { facility: { district: { in: areas } } } : {};
+  }
+  if (user.role === RoleCode.ADMIN) {
+    return {};
+  }
+  return { id: { in: [] } };
+}
+
 export function canAccessFacility(
   user: AuthenticatedUser,
   facility: FacilityScopeInfo,
