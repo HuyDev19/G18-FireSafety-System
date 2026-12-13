@@ -8,6 +8,7 @@ import { FacilitiesModule } from './modules/facilities/facilities.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { InspectionsModule } from './modules/inspections/inspections.module';
 import { UsersModule } from './modules/users/users.module';
+import { ViolationsModule } from './modules/violations/violations.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { UsersModule } from './modules/users/users.module';
     EquipmentsModule,
     SchedulesModule,
     InspectionsModule,
+    ViolationsModule,
   ],
 })
 export class AppModule {}
