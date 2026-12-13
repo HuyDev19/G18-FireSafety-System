@@ -1,0 +1,84 @@
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  UnauthorizedException,
+  Res,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { Readable } from 'stream';
+import { StorageService } from './storage.service';
+
+interface StorageTokenPayload {
+  typ: string;
+  key: string;
+}
+
+const CONTENT_TYPE_BY_EXT: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.png': 'image/png',
+  '.pdf': 'application/pdf',
+};
+
+@Controller('storage')
+@ApiTags('Storage')
+export class StorageController {
+  constructor(
+    private readonly storageService: StorageService,
+    private readonly configService: ConfigService,
+    private readonly jwtService: JwtService,
+  ) {}
+
+  @Get('local/:token')
+  @ApiOperation({ summary: 'Tai tep luu cu loc qua token thoi gian han' })
+  async serveLocalFile(@Param('token') token: string, @Res() res: Response): Promise<void> {
+    const driver = this.configService.get<string>('STORAGE_DRIVER') ?? 'local';
+    if (driver !== 'local') {
+      throw new NotFoundException();
+    }
+
+    let payload: StorageTokenPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<StorageTokenPayload>(token);
+    } catch {
+      throw new UnauthorizedException(
+        'Lien ket tai tep khong hop le ho da het han',
+      );
+    }
+
+    if (payload.typ !== 'storage' || typeof payload.key !== 'string') {
+      throw new UnauthorizedException(
+        'Lien ket tai tep khong hop le ho da het han',
+      );
+    }
+
+    let stream: Readable;
+    try {
+      stream = await this.storageService.readStream(payload.key);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code === 'ENOENT') {
+        throw new NotFoundException();
+      }
+      throw error;
+    }
+
+    const ext = payload.key.slice(payload.key.lastIndexOf('.')).toLowerCase();
+    res.setHeader('Content-Type', CONTENT_TYPE_BY_EXT[ext] ?? 'application/octet-stream');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(this.fileNameOfKey(payload.key))}"`,
+    );
+    stream.pipe(res);
+  }
+
+  private fileNameOfKey(key: string): string {
+    return key.split('/').pop() ?? key;
+  }
+}
