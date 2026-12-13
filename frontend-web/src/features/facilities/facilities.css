@@ -1,16 +1,16 @@
 .facilities-page { min-width: 0; color: #0f172a; }
-.facilities-page :where(button, input, select, a):focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
-.facilities-page-heading { margin-bottom: 24px; }
-.facilities-page-heading h1 { margin: 0; font-size: clamp(24px, 2.2vw, 28px); font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
-.facilities-page-heading p { margin: 8px 0 0; max-width: 72ch; color: #475569; font-size: 15px; line-height: 1.6; }
+.facilities-page :where(button, input, select, a):focus-visible { outline: 2px solid #2563eb; outline-offset: 0; }
+.facilities-page-heading { margin-bottom: 20px; }
+.facilities-page-heading h1 { margin: 0; color: #0d3b6e; font-size: 26px; font-weight: 700; line-height: 34px; letter-spacing: normal; }
+.facilities-page-heading p { margin: 6px 0 0; max-width: 72ch; color: #475569; font-size: 14px; line-height: 22px; }
 .facilities-page-heading .facilities-scope { margin-top: 12px; font-size: 13px; }
 .facilities-scope strong { color: #0d3b6e; font-weight: 700; font-variant-numeric: tabular-nums; }
 .facilities-panel { min-width: 0; border: 1px solid #dbe3ef; border-radius: 12px; background: #fff; }
 .facilities-filters { padding: 20px; }
 .facilities-search-field { margin-bottom: 16px; max-width: 620px; }
 .facilities-page label { display: block; margin-bottom: 7px; color: #334155; font-size: 13px; font-weight: 600; line-height: 1.5; }
-.facilities-search-control { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-inline: 12px 0; border: 1px solid #cbd5e1; border-radius: 8px; color: #64748b; background: #fff; }
-.facilities-search-control:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px #dbeafe; }
+.facilities-search-control { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-inline: 12px 0; border: 1px solid #cbd5e1; border-radius: 8px; color: #475569; background: #fff; }
+.facilities-search-control:focus-within { border-color: #2563eb; outline: 2px solid #2563eb; outline-offset: 0; box-shadow: none; }
 .facilities-search-control > svg { flex-shrink: 0; }
 .facilities-search-control input { width: 100%; min-width: 0; min-height: 42px; border: 0; border-radius: 8px; padding: 8px 10px 8px 0; color: #0f172a; background: transparent; font-size: 14px; outline: none; }
 .facilities-search-control input:focus-visible { outline: none; }
@@ -20,12 +20,11 @@
 .facilities-filter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 16px; }
 .facilities-field { min-width: 0; }
 .facilities-field input, .facilities-field select { width: 100%; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 12px; color: #0f172a; background: #fff; font-size: 14px; line-height: 1.5; }
-.facilities-field select { padding-right: 28px; text-overflow: ellipsis; }
 .facilities-field :is(input, select):focus { border-color: #2563eb; }
 .facilities-page input::placeholder { color: #64748b; }
 .facilities-page button, .facilities-page a { -webkit-tap-highlight-color: transparent; }
 .facilities-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 9px 13px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0d3b6e; font-size: 13px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
-.facilities-button:hover:not(:disabled) { border-color: #93b4d6; background: #eff6ff; }
+.facilities-button:hover:not(:disabled) { border-color: #93b4d6; background: #eef4fc; }
 .facilities-page :is(button, select):disabled { cursor: not-allowed; opacity: 0.55; }
 .facilities-filter-help { margin: 12px 0 0; color: #475569; font-size: 12px; line-height: 1.6; }
 .facilities-type-error { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 12px; color: #991b1b; font-size: 13px; line-height: 1.6; }
@@ -35,7 +34,7 @@
 .facilities-table { width: 100%; min-width: 1080px; border-collapse: collapse; text-align: left; font-size: 13px; line-height: 1.6; }
 .facilities-table thead { background: #f8fafc; }
 .facilities-table thead th { padding: 14px 16px; color: #475569; font-size: 12px; font-weight: 600; }
-.facilities-table tbody :is(td, th) { border-top: 1px solid #e2e8f0; padding: 18px 16px; vertical-align: top; font-weight: 400; }
+.facilities-table tbody :is(td, th) { border-top: 1px solid #e2e8f0; padding: 13px 16px; vertical-align: middle; font-weight: 400; }
 .facilities-table tbody tr:hover { background: #f8fbff; }
 .facilities-table :is(th, td):nth-child(2) { min-width: 110px; }
 .facilities-table :is(th, td):nth-child(4) { min-width: 130px; }
@@ -43,7 +42,7 @@
 .facilities-code { display: block; margin-bottom: 4px; color: #475569; font-size: 12px; font-variant-numeric: tabular-nums; }
 .facilities-name { color: #0d3b6e; font-size: 14px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .facilities-name:hover { text-decoration: underline; text-underline-offset: 3px; }
-.facilities-address { min-width: 180px; max-width: 240px; }
+.facilities-address { min-width: 180px; max-width: 240px; overflow-wrap: anywhere; }
 .facilities-secondary { display: block; margin-top: 4px; color: #475569; font-size: 12px; }
 .facilities-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .facilities-badge > span { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
@@ -62,16 +61,18 @@
 .facilities-state p { max-width: 52ch; margin: 0; color: #475569; font-size: 14px; line-height: 1.7; }
 .facilities-error > svg { color: #b91c1c; }
 .facilities-loading-icon { animation: facilities-spin 1s linear infinite; }
-.facilities-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-top: 1px solid #e2e8f0; }
+.facilities-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 16px; border-top: 1px solid #e2e8f0; }
 .facilities-pagination p { margin: 0; color: #475569; font-size: 12px; font-variant-numeric: tabular-nums; }
-.facilities-pagination nav { display: flex; align-items: center; gap: 12px; }
+.facilities-pagination nav { display: flex; align-items: center; gap: 10px; }
 .facilities-pagination nav > span { color: #334155; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
 .facilities-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @keyframes facilities-spin { to { transform: rotate(360deg); } }
 @media (max-width: 1199px) { .facilities-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .facilities-reset { justify-self: start; } }
 @media (max-width: 639px) {
+  .facilities-list-page .facilities-page-heading h1 { font-size: 24px; line-height: 32px; }
   .facilities-filters { padding: 16px; }
   .facilities-field input, .facilities-field select, .facilities-search-control input { font-size: 16px; }
+  .facilities-field .role2-select__trigger { font-size: 16px; }
   .facilities-filter-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .facilities-reset { width: 100%; }
   .facilities-pagination { padding: 16px; }
@@ -86,7 +87,7 @@
 .facilities-detail-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 .facilities-detail-back svg { flex-shrink: 0; }
 .facilities-detail-heading { margin-bottom: 24px; }
-.facilities-detail-heading h1 { margin: 0; color: #0f172a; font-size: clamp(24px, 2.2vw, 28px); font-weight: 700; line-height: 1.4; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.facilities-detail-heading h1 { margin: 0; color: #0d3b6e; font-size: 26px; font-weight: 700; line-height: 34px; letter-spacing: normal; overflow-wrap: anywhere; }
 .facilities-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; color: #475569; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .facilities-detail-meta > span { min-width: 0; }
 .facilities-detail-meta strong { font-weight: 600; color: #334155; }
@@ -194,8 +195,8 @@
   font-size: 13px;
   line-height: 20px;
 }
-.facilities-list-page .facilities-table thead th { padding-block: 12px; color: #475569; line-height: 20px; }
-.facilities-list-page .facilities-table tbody :is(td, th) { padding-block: 12px; }
+.facilities-list-page .facilities-table thead th { padding-block: 11px; color: #475569; font-size: 13px; font-weight: 600; line-height: 20px; }
+.facilities-list-page .facilities-table tbody :is(td, th) { padding-block: 10px; }
 .facilities-list-page .facilities-status-active { padding-inline: 0; background: transparent; color: #475569; font-weight: 500; }
 .facilities-list-page .facilities-state { min-height: 240px; padding: 32px 16px; }
 .facilities-list-page .facilities-pagination { padding: 12px 16px; }
@@ -206,35 +207,82 @@
   .facilities-list-page .facilities-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; }
   .facilities-list-page .facilities-district-field, .facilities-list-page .facilities-reset { grid-column: auto; }
 }
+@container facilities-list (max-width: 639px) {
+  .facilities-list-page .facilities-page-heading { flex-wrap: wrap; align-items: flex-start; }
+  .facilities-excel-open { width: 100%; }
+}
 @container facilities-list (min-width: 960px) {
   .facilities-list-page .facilities-filters { grid-template-columns: minmax(240px, 1.65fr) repeat(3, minmax(0, 1fr)) auto; }
   .facilities-list-page .facilities-search-field { grid-column: auto; }
 }
+.facilities-list-page .facilities-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.facilities-excel-open { flex: 0 0 auto; margin-top: 1px; }
+.facilities-excel-notice {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: -4px 0 16px;
+  padding: 12px 48px 12px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  line-height: 20px;
+}
+.facilities-excel-notice p { margin: 0; }
+.facilities-excel-notice-success { border-color: #86efac; background: #f0fdf4; color: #166534; }
+.facilities-excel-notice-refresh-error,
+.facilities-excel-notice-uncertain-refresh-error { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+.facilities-excel-notice-uncertain { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+.facilities-excel-notice-close {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  transform: translateY(-50%);
+  border-radius: 6px;
+  color: inherit;
+}
+.facilities-excel-notice-close:hover { background: rgb(15 23 42 / 7%); }
+.facilities-excel-notice-close:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.facilities-excel-notice .facilities-text-button { color: inherit; }
 
 /* Give long type and inspector names room; keep short columns compact. */
 .facilities-list-page .facilities-search-control { gap: 8px; }
 .facilities-list-page .facilities-search-control:focus-within,
 .facilities-list-page .facilities-field :is(input, select):focus-visible {
   outline: 2px solid #2563eb;
-  outline-offset: 2px;
+  outline-offset: 0;
   box-shadow: none;
 }
 .facilities-list-page .facilities-table { min-width: 1152px; table-layout: fixed; font-size: 14px; line-height: 22px; }
 .facilities-list-page .facilities-table thead th,
 .facilities-list-page .facilities-table tbody :is(td, th) { padding-inline: 12px; }
 .facilities-list-page .facilities-table :is(th, td):first-child { padding-left: 16px; }
-.facilities-list-page .facilities-table thead th:nth-child(1) { width: 17%; }
-.facilities-list-page .facilities-table thead th:nth-child(2) { width: 15%; }
+.facilities-list-page .facilities-table thead th:nth-child(1) { width: 18%; }
+.facilities-list-page .facilities-table thead th:nth-child(2) { width: 14%; }
 .facilities-list-page .facilities-table :is(th, td):nth-child(2) { min-width: 0; }
-.facilities-list-page .facilities-table thead th:nth-child(4) { width: 160px; }
+.facilities-list-page .facilities-table thead th:nth-child(3) { width: 18%; }
+.facilities-list-page .facilities-table thead th:nth-child(4) { width: 15%; }
 .facilities-list-page .facilities-table :is(th, td):nth-child(n+5) { padding-inline: 8px; }
 .facilities-list-page .facilities-table :is(th, td):last-child { padding-right: 16px; }
-.facilities-list-page .facilities-table thead th:nth-child(5) { width: 106px; }
-.facilities-list-page .facilities-table thead th:nth-child(6) { width: 134px; }
-.facilities-list-page .facilities-table thead th:nth-child(7) { width: 100px; white-space: nowrap; }
-.facilities-list-page .facilities-table thead th:nth-child(8) { width: 128px; }
+.facilities-list-page .facilities-table thead th:nth-child(5) { width: 8%; }
+.facilities-list-page .facilities-table thead th:nth-child(6) { width: 9%; }
+.facilities-list-page .facilities-table thead th:nth-child(7) { width: 9%; white-space: nowrap; }
+.facilities-list-page .facilities-table thead th:nth-child(8) { width: 9%; }
 .facilities-list-page .facilities-identity, .facilities-list-page .facilities-address { min-width: 0; max-width: none; }
-.facilities-list-page .facilities-inspector { color: #334155; font-weight: 500; word-break: normal; overflow-wrap: break-word; }
+.facilities-list-page .facilities-inspector { color: #334155; font-weight: 400; word-break: normal; overflow-wrap: break-word; }
 .facilities-list-page .facilities-area-label { font-weight: 600; }
 .facilities-list-page .facilities-status-dot { color: #047857; background: currentColor; }
 .facilities-list-page .facilities-detail-link { min-height: 44px; font-size: 14px; line-height: 20px; }
@@ -242,7 +290,8 @@
 .facilities-list-page .facilities-button { color: #334155; font-size: 14px; line-height: 20px; }
 /* Facility identity first; identifiers and scope stay secondary. */
 .facilities-list-page .facilities-name { display: block; font-weight: 600; }
-.facilities-list-page .facilities-code { margin: 4px 0 0; overflow-wrap: anywhere; }
+.facilities-list-page .facilities-code { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.facilities-list-page .facilities-secondary { font-size: 13px; }
 .facilities-list-page .facilities-list-total { color: #0d3b6e; font-weight: 600; white-space: nowrap; }
 
 /* Facility Detail polish: preserve the approved list and Risk History styles. */

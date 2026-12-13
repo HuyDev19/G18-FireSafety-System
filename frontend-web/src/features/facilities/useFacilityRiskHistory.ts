@@ -55,11 +55,16 @@ export function useFacilityRiskHistory(id: string, navigationKey: string) {
   const history = snapshot?.id === id && snapshot.navigationKey === navigationKey
     && snapshot.user === user && snapshot.token === token && snapshot.attempt === attempt
     && snapshot.generation === generation.current ? snapshot.result : loading;
-  function retry() {
-    if (pending.current || history.status === 'loading'
-      || history.error?.code === 'UNAUTHORIZED' || history.error?.code === 'FORBIDDEN') return;
+  function refresh() {
+    generation.current += 1;
     pending.current = true;
     setAttempt((value) => value + 1);
   }
-  return { history, retry };
+
+  function retry() {
+    if (pending.current || history.status === 'loading'
+      || history.error?.code === 'UNAUTHORIZED' || history.error?.code === 'FORBIDDEN') return;
+    refresh();
+  }
+  return { history, retry, refresh };
 }

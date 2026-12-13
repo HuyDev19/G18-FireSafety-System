@@ -22,7 +22,7 @@ export interface ManagedUser {
 export interface ProvisionOwnerPayload {
   email: string;
   fullName: string;
-  phone: string;
+  phone?: string;
   facilityId: string;
 }
 
