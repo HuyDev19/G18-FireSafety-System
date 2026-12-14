@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Readable } from 'stream';
@@ -53,7 +53,16 @@ export class LocalStorageDriver implements StorageDriver {
 
   async readStream(key: string): Promise<Readable> {
     this.assertKeySafe(key);
-    return createReadStream(this.resolvePath(key));
+    const filePath = this.resolvePath(key);
+    try {
+      await fs.access(filePath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new NotFoundException('Tệp không tồn tại hoặc đã bị xóa');
+      }
+      throw error;
+    }
+    return createReadStream(filePath);
   }
 
   private assertKeySafe(key: string): void {

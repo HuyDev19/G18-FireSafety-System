@@ -34,11 +34,13 @@ describe('IncidentsService', () => {
   const inspectorQ1 = user(RoleCode.INSPECTOR, 'i1', 'Quận 1');
   const owner = user(RoleCode.OWNER, 'o1');
   const now = new Date('2026-12-13T10:00:00.000Z');
+  const allScope = { facility: { AND: [{}, { deletedAt: null }] } };
 
   const facilityMock = (district = 'Quận 1') => ({
     id: 'f1',
     district,
     ownerUserId: 'o1',
+    assignedInspectorId: null,
     riskScore: 58,
     riskLevel: RiskLevelCode.MEDIUM,
   });
@@ -95,16 +97,28 @@ describe('IncidentsService', () => {
       await service.findAll(inspectorQ1, {});
       expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: allScope }),
       );
-      const scoped = { facility: { district: { in: ['Quận 1'] } } };
       expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ where: scoped }),
+        expect.objectContaining({
+          where: {
+            facility: { AND: [{ district: { in: ['Quận 1'] } }, { deletedAt: null }] },
+          },
+        }),
       );
       expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
         3,
-        expect.objectContaining({ where: scoped }),
+        expect.objectContaining({
+          where: {
+            facility: {
+              AND: [
+                { OR: [{ assignedInspectorId: 'i1' }, { district: { in: ['Quận 1'] } }] },
+                { deletedAt: null },
+              ],
+            },
+          },
+        }),
       );
       await expect(service.findAll(owner, {})).rejects.toThrow(ForbiddenException);
     });
@@ -116,11 +130,11 @@ describe('IncidentsService', () => {
       await service.findAll(leaderAll, {});
       expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: allScope }),
       );
       expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: allScope }),
       );
     });
 
@@ -130,13 +144,19 @@ describe('IncidentsService', () => {
       expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({
-          where: { occurredAt: { lte: new Date('2026-12-13T23:59:59.999Z') } },
+          where: {
+            ...allScope,
+            occurredAt: { lte: new Date('2026-12-13T23:59:59.999Z') },
+          },
         }),
       );
       expect(prisma.incident.findMany).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({
-          where: { occurredAt: { lte: new Date('2026-12-13T12:30:00.000Z') } },
+          where: {
+            ...allScope,
+            occurredAt: { lte: new Date('2026-12-13T12:30:00.000Z') },
+          },
         }),
       );
     });

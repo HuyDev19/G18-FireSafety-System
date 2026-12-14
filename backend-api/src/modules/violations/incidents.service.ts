@@ -95,6 +95,8 @@ export class IncidentsService {
         id: true,
         district: true,
         ownerUserId: true,
+        assignedInspectorId: true,
+        deletedAt: true,
         riskScore: true,
         riskLevel: true,
       },
@@ -102,7 +104,7 @@ export class IncidentsService {
     if (!facility) {
       throw new NotFoundException('Không tìm thấy cơ sở PCCC');
     }
-    assertViolationAccess(currentUser, facility);
+    assertViolationAccess(currentUser, facility, 'Không tìm thấy cơ sở PCCC');
 
     const incidentType = dto.incidentType ?? 'OTHER';
     const result = await this.prisma.$transaction(async (tx) => {

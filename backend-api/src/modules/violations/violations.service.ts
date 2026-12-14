@@ -72,7 +72,14 @@ export class ViolationsService {
     const violation = await this.prisma.violation.findUnique({
       where: { id },
       include: {
-        facility: { select: { ...FACILITY_SELECT, ownerUserId: true } },
+        facility: {
+          select: {
+            ...FACILITY_SELECT,
+            ownerUserId: true,
+            assignedInspectorId: true,
+            deletedAt: true,
+          },
+        },
         evidences: {
           orderBy: { createdAt: 'asc' },
           include: { uploadedBy: { select: { id: true, fullName: true } } },
@@ -92,8 +99,8 @@ export class ViolationsService {
     const evidences = await Promise.all(
       visible.map((e) => mapEvidence(this.storage, e)),
     );
-    const { ownerUserId: _ownerUserId, ...facility } = violation.facility;
-    void _ownerUserId;
+    const { id: facilityId, code, name, district } = violation.facility;
+    const facility = { id: facilityId, code, name, district };
     return { ...violation, facility, evidences };
   }
 }

@@ -45,7 +45,15 @@ export class ViolationEvidenceService {
     const violation = await this.prisma.violation.findUnique({
       where: { id },
       include: {
-        facility: { select: { id: true, district: true, ownerUserId: true } },
+        facility: {
+          select: {
+            id: true,
+            district: true,
+            ownerUserId: true,
+            assignedInspectorId: true,
+            deletedAt: true,
+          },
+        },
       },
     });
     if (!violation) {

@@ -44,7 +44,14 @@ export class ViolationResolveService {
       where: { id },
       include: {
         facility: {
-          select: { id: true, district: true, ownerUserId: true, riskScore: true },
+          select: {
+            id: true,
+            district: true,
+            ownerUserId: true,
+            assignedInspectorId: true,
+            deletedAt: true,
+            riskScore: true,
+          },
         },
       },
     });

@@ -75,6 +75,24 @@ export class StorageController {
       'Content-Disposition',
       `inline; filename="${encodeURIComponent(this.fileNameOfKey(payload.key))}"`,
     );
+
+    stream.on('error', (error: NodeJS.ErrnoException) => {
+      if (!res.headersSent) {
+        const notFound = error?.code === 'ENOENT';
+        res.status(notFound ? 404 : 500).json({
+          success: false,
+          message: notFound
+            ? 'Tệp không tồn tại hoặc đã bị xóa'
+            : 'Không thể đọc tệp, vui lòng thử lại sau',
+          statusCode: notFound ? 404 : 500,
+        });
+      } else {
+        res.destroy();
+      }
+    });
+    res.on('close', () => {
+      stream.destroy();
+    });
     stream.pipe(res);
   }
 

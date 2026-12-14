@@ -89,7 +89,12 @@ describe('ViolationsService', () => {
         expect.objectContaining({
           skip: 20,
           take: 20,
-          where: { facilityId: 'f1', status: 'OPEN', severity: 'MAJOR' },
+          where: {
+            facility: { AND: [{}, { deletedAt: null }] },
+            facilityId: 'f1',
+            status: 'OPEN',
+            severity: 'MAJOR',
+          },
         }),
       );
       expect(res.meta).toEqual({ page: 2, limit: 20, total: 45, totalPages: 3 });
@@ -106,31 +111,48 @@ describe('ViolationsService', () => {
     it('OWNER chỉ thấy cơ sở của mình', async () => {
       await service.findAll(owner, {}, now);
       expect(prisma.violation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { facility: { ownerUserId: 'o1' } } }),
+        expect.objectContaining({
+          where: {
+            facility: { AND: [{ ownerUserId: 'o1' }, { deletedAt: null }] },
+          },
+        }),
       );
     });
 
     it('INSPECTOR, LEADER theo địa bàn; LEADER ALL và ADMIN không giới hạn', async () => {
       await service.findAll(inspectorQ1, {}, now);
       await service.findAll(leaderQ1, {}, now);
-      const scoped = { facility: { district: { in: ['Quận 1'] } } };
+      const inspectorScope = {
+        facility: {
+          AND: [
+            { OR: [{ assignedInspectorId: 'i1' }, { district: { in: ['Quận 1'] } }] },
+            { deletedAt: null },
+          ],
+        },
+      };
+      const leaderScope = {
+        facility: {
+          AND: [{ district: { in: ['Quận 1'] } }, { deletedAt: null }],
+        },
+      };
       expect(prisma.violation.findMany).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ where: scoped }),
+        expect.objectContaining({ where: inspectorScope }),
       );
       expect(prisma.violation.findMany).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ where: scoped }),
+        expect.objectContaining({ where: leaderScope }),
       );
       await service.findAll(leaderAll, {}, now);
       await service.findAll(admin, {}, now);
+      const everything = { facility: { AND: [{}, { deletedAt: null }] } };
       expect(prisma.violation.findMany).toHaveBeenNthCalledWith(
         3,
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: everything }),
       );
       expect(prisma.violation.findMany).toHaveBeenNthCalledWith(
         4,
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: everything }),
       );
     });
   });
