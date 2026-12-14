@@ -135,13 +135,13 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<Navigate to="/tra-cuu" replace />} />
 
           {/* Cổng tra cứu công khai cho người dân (Không cần đăng nhập - FR-16) */}
           <Route path="/tra-cuu" element={<PublicLookupPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/admin-portal/login" element={<LoginPage />} />
-          <Route path="/doanh-nghiep/login" element={<LoginPage />} />
+          <Route path="/login" element={<LoginPage ownerRoutesProtected />} />
+          <Route path="/admin-portal/login" element={<LoginPage ownerRoutesProtected />} />
+          <Route path="/doanh-nghiep/login" element={<LoginPage ownerRoutesProtected />} />
 
           {/* Các phân hệ nội bộ chỉ dành cho Cán bộ PCCC (ADMIN, LEADER, INSPECTOR) */}
           <Route element={<ProtectedRoute allowedRoles={AUTH_ROUTE_ROLES.internal} portal="internal" />}>

@@ -29,7 +29,11 @@ apiClient.interceptors.response.use(
       const isOwner = user?.role === 'OWNER' || window.location.pathname.startsWith('/doanh-nghiep');
       const targetLogin = isOwner ? '/doanh-nghiep/login' : '/admin-portal/login';
 
-      if (window.location.pathname !== targetLogin && window.location.pathname !== '/login') {
+      if (
+        window.location.pathname !== targetLogin &&
+        window.location.pathname !== '/login' &&
+        window.location.pathname !== '/tra-cuu'
+      ) {
         window.location.href = targetLogin;
       }
     }
