@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { Role2Select } from '../equipments/Role2Select';
@@ -18,14 +18,30 @@ export function FacilityViolationsPanel({ facility, navigationKey }: {
 }) {
   const session = useAuthStore();
   const id = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const returnFocus = useRef<ViolationSession | null>(null);
   const [filters, setFilters] = useState<{ status: ViolationStatus | ''; severity: ViolationSeverity | ''; page: number }>({ status: '', severity: '', page: 1 });
   const [selected, setSelected] = useState<{ id: string; owner: ViolationSession } | null>(null);
+  const [notice, setNotice] = useState<ViolationSession | null>(null);
   const { list, retry, refresh } = useFacilityViolations({ facilityId: facility.id, page: filters.page,
     status: filters.status || undefined, severity: filters.severity || undefined }, true, navigationKey);
   useEffect(() => {
     setSelected(null);
+    setNotice(null);
     setFilters({ status: '', severity: '', page: 1 });
   }, [facility.id, navigationKey, session.user, session.token, session.refreshToken, session.isMfaAuthenticated]);
+  useEffect(() => {
+    if (selected || !returnFocus.current) return;
+    const owner = returnFocus.current;
+    const frame = requestAnimationFrame(() => {
+      returnFocus.current = null;
+      if (isViolationSessionCurrent(owner)) {
+        (openerRef.current?.isConnected ? openerRef.current : headingRef.current)?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
   const result = list.data;
   const targetPage = result ? Math.max(1, Math.min(result.meta.page, result.meta.totalPages)) : filters.page;
   const correctingPage = !!result && targetPage !== filters.page;
@@ -39,10 +55,11 @@ export function FacilityViolationsPanel({ facility, navigationKey }: {
   const selectedCurrent = selected && isViolationSessionCurrent(selected.owner);
 
   return <section className="facility-violations" aria-labelledby={id + '-title'}>
-    <div className="violation-heading"><div><h2 id={id + '-title'}>Vi phạm PCCC</h2>
+    <div className="violation-heading"><div><h2 ref={headingRef} tabIndex={-1} id={id + '-title'}>Vi phạm PCCC</h2>
       <p role="status" aria-live="polite">{data ? <>{violationNumberFormat.format(data.meta.total)} vi phạm{filtered ? ' phù hợp bộ lọc' : ' được ghi nhận'}</> : loading ? 'Đang tải danh sách…' : 'Theo dõi vi phạm và tình trạng khắc phục.'}</p>
     </div><button type="button" className="violation-button" disabled={loading || list.status === 'idle'} onClick={refresh} aria-label="Làm mới danh sách vi phạm">
       <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />Làm mới</button></div>
+    {notice && isViolationSessionCurrent(notice) && <p className="violation-upload-success" role="status">Đã nộp minh chứng thành công.{list.error ? ' Chưa tải lại được danh sách vi phạm.' : ''}</p>}
     <div className="violation-filters">
       <div><label htmlFor={id + '-status'}>Trạng thái</label><Role2Select id={id + '-status'} label="Trạng thái vi phạm" value={filters.status} options={statusOptions}
         onChange={(value) => setFilters((current) => ({ ...current, status: value as ViolationStatus | '', page: 1 }))} /></div>
@@ -54,7 +71,10 @@ export function FacilityViolationsPanel({ facility, navigationKey }: {
       {loading ? <div className="violation-state" role="status">Đang tải vi phạm…</div>
         : list.error ? <div className="violation-state" role="alert"><p>{list.error.message}</p>
           {canRetryViolation(list.error.code) && <button type="button" className="violation-button" onClick={retry}>Thử lại danh sách</button>}</div>
-        : data?.data.length ? <FacilityViolationsList rows={data.data} onSelect={(violationId) => setSelected({ id: violationId, owner: captureViolationSession() })} />
+        : data?.data.length ? <FacilityViolationsList rows={data.data} onSelect={(violationId) => {
+          openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setSelected({ id: violationId, owner: captureViolationSession() });
+        }} />
         : data ? <div className="violation-state"><h3>{filtered ? 'Không có vi phạm phù hợp bộ lọc' : 'Cơ sở chưa có vi phạm được ghi nhận'}</h3>
           <p>{filtered ? 'Thử chọn trạng thái hoặc mức độ khác.' : 'Các vi phạm được ghi nhận sẽ hiển thị tại đây.'}</p>
           {filtered && <button type="button" className="violation-button" onClick={clear}>Xóa bộ lọc</button>}</div>
@@ -68,6 +88,8 @@ export function FacilityViolationsPanel({ facility, navigationKey }: {
         Sau<ChevronRight size={16} aria-hidden="true" /></button></div>
     </nav>}
     {selectedCurrent && <FacilityViolationDetailDialog key={selected.id} facility={facility} violationId={selected.id}
-      navigationKey={navigationKey} onClose={() => setSelected(null)} />}
+      navigationKey={navigationKey} onClose={() => { returnFocus.current = selected.owner; setSelected(null); }}
+      onUploaded={() => { setNotice(captureViolationSession()); refresh(); }}
+      listRefreshError={notice && isViolationSessionCurrent(notice) ? list.error?.message : undefined} />}
   </section>;
 }
