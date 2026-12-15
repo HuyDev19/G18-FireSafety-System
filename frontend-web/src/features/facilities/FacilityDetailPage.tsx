@@ -7,6 +7,7 @@ import { useFacilityRiskHistory } from './useFacilityRiskHistory';
 import { FacilityRiskHistoryPanel } from './FacilityRiskHistoryPanel';
 import { EquipmentManagementPage } from '../equipments/EquipmentManagementPage';
 import type { EquipmentMutationSuccess } from '../equipments/equipments.types';
+import { FacilityViolationsPanel } from './FacilityViolationsPanel';
 import './facilities.css';
 import './facility-equipment-sync.css';
 
@@ -170,6 +171,7 @@ function DetailContent({ facility, navigationKey, onEquipmentMutationSuccess }: 
               onEquipmentMutationSuccess(result);
             }}
           /> :
+          tab.id === 'violation' ? <FacilityViolationsPanel facility={facility} navigationKey={navigationKey} /> :
           <section className="facilities-detail-placeholder">
             <h2>{tab.label}</h2><p>Chức năng đang được tích hợp.</p>
             <p>Nội dung chi tiết của phân hệ sẽ được bổ sung tại đây.</p>

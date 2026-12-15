@@ -1,0 +1,81 @@
+.facility-violations, .facility-violation-dialog { color: #0f172a; font-size: 14px; line-height: 22px; }
+.facility-violations { min-width: 0; padding: 20px 24px; }
+:where(.facility-violations, .facility-violation-dialog) :where(button, a):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+:where(.facility-violations, .facility-violation-dialog) .violation-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 9px 12px; border: 1px solid #7c8da3; border-radius: 8px; background: #fff; color: #0d3b6e; font-size: 14px; font-weight: 600; line-height: 22px; }
+:where(.facility-violations, .facility-violation-dialog) .violation-button:hover:not(:disabled) { background: #eef4fc; border-color: #64748b; }
+:where(.facility-violations, .facility-violation-dialog) .violation-button:disabled { opacity: .55; cursor: not-allowed; }
+:where(.facility-violations, .facility-violation-dialog) .violation-link { display: inline-flex; align-items: center; min-height: 44px; padding: 4px; color: #0d3b6e; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+:where(.facility-violations, .facility-violation-dialog) .violation-link:hover { color: #1d4ed8; }
+.facility-violations .violation-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.facility-violations .violation-heading h2 { margin: 0; color: #0d3b6e; font-size: 18px; font-weight: 600; line-height: 26px; }
+.facility-violations .violation-heading p { margin: 4px 0 0; color: #475569; }
+.facility-violations .violation-heading > button { flex-shrink: 0; }
+.facility-violations .violation-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding-bottom: 20px; }
+.facility-violations .violation-filters > div { flex: 0 1 260px; min-width: 0; }
+.facility-violations .violation-filters label { display: block; margin-bottom: 6px; color: #334155; font-size: 14px; font-weight: 600; }
+.facility-violations .violation-table-wrap { min-width: 0; }
+.facility-violations .violation-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 22px; }
+.facility-violations .violation-table th, .facility-violations .violation-table td { padding: 14px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.facility-violations .violation-table thead th { background: #f8fafc; color: #475569; font-size: 13px; font-weight: 600; }
+.facility-violations .violation-table thead th:first-child { width: 37%; }
+.facility-violations .violation-table thead th:nth-child(2) { width: 16%; }
+.facility-violations .violation-table thead th:nth-child(3) { width: 14%; }
+.facility-violations .violation-table thead th:nth-child(4) { width: 20%; }
+.facility-violations .violation-description { font-weight: 500; white-space: pre-wrap; }
+.facility-violations .violation-table time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.facility-violations .violation-action .violation-link { padding-top: 0; white-space: nowrap; }
+:where(.facility-violations, .facility-violation-dialog) .violation-badge { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; line-height: 20px; }
+:where(.facility-violations, .facility-violation-dialog) :where(.violation-status-open, .violation-severity-major) { color: #854d0e; background: #fef3c7; }
+:where(.facility-violations, .facility-violation-dialog) :where(.violation-status-overdue, .violation-severity-critical) { color: #991b1b; background: #fee2e2; }
+:where(.facility-violations, .facility-violation-dialog) .violation-status-fixing { color: #1e40af; background: #dbeafe; }
+:where(.facility-violations, .facility-violation-dialog) .violation-status-resolved { color: #166534; background: #dcfce7; }
+:where(.facility-violations, .facility-violation-dialog) .violation-severity-minor { color: #334155; background: #f1f5f9; }
+:where(.facility-violations, .facility-violation-dialog) .violation-state { display: flex; min-height: 220px; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px 16px; text-align: center; }
+:where(.facility-violations, .facility-violation-dialog) .violation-state p, .facility-violations .violation-state h3 { margin: 0; }
+.facility-violations .violation-state h3 { font-size: 16px; line-height: 24px; }
+.facility-violations .violation-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; color: #475569; }
+.facility-violations .violation-pagination > div { display: flex; gap: 8px; }
+.facility-violation-dialog .fac-excel-dialog { width: min(800px, 100%); box-shadow: none; }
+.facility-violation-dialog .fac-excel-header p { overflow-wrap: anywhere; }
+.facility-violation-dialog .fac-excel-header > div { min-width: 0; }
+.facility-violation-dialog .violation-detail-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.facility-violation-dialog h3 { margin: 0 0 8px; color: #0d3b6e; font-size: 16px; font-weight: 600; line-height: 24px; }
+.facility-violation-dialog .violation-detail-description p { margin: 0; }
+.facility-violation-dialog .violation-prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.facility-violation-dialog .violation-detail-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 20px 0 24px; }
+.facility-violation-dialog .violation-detail-fields dt { margin-bottom: 4px; color: #475569; font-size: 13px; }
+.facility-violation-dialog .violation-detail-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.facility-violation-dialog .violation-field-full { grid-column: 1 / -1; }
+.facility-violation-dialog .violation-evidences { padding-top: 20px; border-top: 1px solid #e2e8f0; }
+.facility-violation-dialog .violation-evidences ul { margin: 0; padding: 0; list-style: none; }
+.facility-violation-dialog .violation-evidence { display: grid; grid-template-columns: 144px minmax(0, 1fr); gap: 16px; padding: 16px 0; }
+.facility-violation-dialog .violation-evidence + .violation-evidence { border-top: 1px solid #e2e8f0; }
+.facility-violation-dialog .violation-evidence-image { display: grid; min-height: 108px; place-items: center; background: #f8fafc; }
+.facility-violation-dialog .violation-evidence-image img { display: block; width: 100%; height: 108px; object-fit: contain; }
+.facility-violation-dialog .violation-evidence-image > div { padding: 8px; font-size: 13px; line-height: 20px; }
+.facility-violation-dialog .violation-evidence-image p { margin: 0; }
+.facility-violation-dialog .violation-evidence-info { min-width: 0; }
+.facility-violation-dialog .violation-evidence-info h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.facility-violation-dialog .violation-evidence-info p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.facility-violation-dialog .violation-evidence-info p:not(.violation-prose) { color: #475569; font-size: 13px; }
+@media (max-width: 1100px) {
+  .facility-violations .violation-table { table-layout: auto; }
+  .facility-violations .violation-table th, .facility-violations .violation-table td { padding-inline: 8px; }
+}
+@media (max-width: 767px) {
+  .facility-violations { padding: 16px; }
+  .facility-violations .violation-filters > div { flex: 1 1 220px; }
+  .facility-violations .violation-table, .facility-violations .violation-table tbody { display: block; }
+  .facility-violations .violation-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .facility-violations .violation-table tr { display: block; padding: 16px 0; border-top: 1px solid #e2e8f0; }
+  .facility-violations .violation-table tbody :where(th, td) { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 5px 0; border: 0; }
+  .facility-violations .violation-table .violation-description { display: block; padding: 0 0 12px; }
+  .facility-violations .violation-table td[data-label]::before { content: attr(data-label); flex: 0 0 100px; color: #475569; font-size: 13px; }
+  .facility-violations .violation-action { justify-content: flex-end; }
+}
+@media (max-width: 479px) {
+  .facility-violations .violation-heading { flex-wrap: wrap; gap: 12px; }
+  .facility-violation-dialog .violation-detail-fields { grid-template-columns: minmax(0, 1fr); }
+  .facility-violation-dialog .violation-evidence { grid-template-columns: minmax(0, 1fr); }
+  .facility-violation-dialog .violation-evidence-image img { height: 160px; }
+}
