@@ -59,10 +59,10 @@ export function getLayoutBreadcrumbs(pathname: string, role: unknown): LayoutBre
     const facility: LayoutBreadcrumb = { label: role === 'OWNER' ? 'Cơ sở của tôi' : 'Cơ sở PCCC', to: '/facilities' };
     return [...(role === 'OWNER' ? [] : [root]), facility, { label: 'Chi tiết cơ sở' }];
   }
-  if (role !== 'OWNER' && (
-    matchPath('/inspections/:scheduleId', pathname)
-    || matchPath('/inspections/detail/:inspectionId', pathname)
-  )) {
+  if (role !== 'OWNER' && matchPath('/inspections/:scheduleId', pathname)) {
+    return [root, { label: 'Lịch kiểm tra', to: '/schedules' }, { label: 'Thực hiện kiểm tra' }];
+  }
+  if (role !== 'OWNER' && matchPath('/inspections/detail/:inspectionId', pathname)) {
     return [root, { label: 'Biên bản kiểm tra', to: '/inspections' }, { label: 'Chi tiết biên bản' }];
   }
   return [root, { label: 'Trang hiện tại' }];
