@@ -3,6 +3,7 @@ import type { RiskLevelCode } from '../../types/pccc.types';
 import { normalizePdfHash } from '../inspections/pc03/verification';
 import {
   DEMO_PUBLIC_FACILITIES,
+  type PublicComplianceStatus,
   type PublicFacilitySearchParams,
   type PublicFacilitySearchResult,
   type PublicFacilityStatus,
@@ -51,6 +52,13 @@ function parseStatus(value: unknown): PublicFacilityStatus {
   return 'ACTIVE';
 }
 
+function parseComplianceStatus(value: unknown): PublicComplianceStatus | undefined {
+  if (value === 'COMPLIANT' || value === 'NEEDS_REMEDIATION' || value === 'UNINSPECTED') {
+    return value;
+  }
+  return undefined;
+}
+
 function parsePublicFacility(raw: unknown): PublicFacilitySummary | null {
   if (!isRecord(raw)) return null;
   const code = typeof raw.code === 'string' ? raw.code.trim() : '';
@@ -62,8 +70,10 @@ function parsePublicFacility(raw: unknown): PublicFacilitySummary | null {
     (typeof raw.facilityTypeName === 'string' && raw.facilityTypeName.trim()) ||
     (facilityTypeObj && typeof facilityTypeObj.name === 'string' && facilityTypeObj.name.trim()) ||
     'Cơ sở thuộc diện quản lý PCCC';
+  const complianceStatus = parseComplianceStatus(raw.complianceStatus);
 
   return {
+    ...(typeof raw.id === 'string' && raw.id.trim() ? { id: raw.id.trim() } : {}),
     code,
     name,
     facilityTypeName,
@@ -73,12 +83,16 @@ function parsePublicFacility(raw: unknown): PublicFacilitySummary | null {
     province: typeof raw.province === 'string' ? raw.province : 'TP. Hồ Chí Minh',
     riskLevel: parseRiskLevel(raw.riskLevel),
     status: parseStatus(raw.status),
+    ...(complianceStatus ? { complianceStatus } : {}),
     lastInspectedAt: typeof raw.lastInspectedAt === 'string' ? raw.lastInspectedAt : null,
     latitude: typeof raw.latitude === 'number' && Number.isFinite(raw.latitude) ? raw.latitude : null,
     longitude:
       typeof raw.longitude === 'number' && Number.isFinite(raw.longitude) ? raw.longitude : null,
     ...(typeof raw.openViolationCount === 'number'
       ? { openViolationCount: raw.openViolationCount }
+      : {}),
+    ...(typeof raw.approvedInspectionCount === 'number'
+      ? { approvedInspectionCount: raw.approvedInspectionCount }
       : {}),
   };
 }
@@ -155,11 +169,11 @@ export async function searchPublicFacilities(
 }
 
 export async function getPublicFacilityDetail(
-  code: string,
+  idOrCode: string,
   signal?: AbortSignal,
 ): Promise<{ facility: PublicFacilitySummary | null; source: 'live' | 'demo' }> {
   try {
-    const res = await publicHttp.get<unknown>(`/public/facilities/${encodeURIComponent(code)}`, {
+    const res = await publicHttp.get<unknown>(`/public/facilities/${encodeURIComponent(idOrCode)}`, {
       signal,
     });
     const body = res.data;
@@ -168,7 +182,9 @@ export async function getPublicFacilityDetail(
   } catch (error) {
     if (axios.isCancel(error)) throw error;
     if (isMissingPublicEndpoint(error)) {
-      const found = DEMO_PUBLIC_FACILITIES.find((item) => item.code === code) ?? null;
+      const found =
+        DEMO_PUBLIC_FACILITIES.find((item) => item.id === idOrCode || item.code === idOrCode) ??
+        null;
       return { facility: found, source: 'demo' };
     }
     return { facility: null, source: 'live' };
@@ -188,7 +204,7 @@ export async function verifyPublicPc03(
   }
 
   try {
-    const res = await publicHttp.get<unknown>('/public/verify-pc03', {
+    const res = await publicHttp.get<unknown>('/public/inspections/verify', {
       params: { pdfHash },
       signal,
     });
@@ -196,32 +212,71 @@ export async function verifyPublicPc03(
     const data = isRecord(body) && isRecord(body.data) ? body.data : isRecord(body) ? body : {};
 
     if (data.valid === true) {
-      const facility = isRecord(data.facility) ? data.facility : {};
+      const inspection = isRecord(data.inspection) ? data.inspection : data;
+      const facility = isRecord(inspection.facility)
+        ? inspection.facility
+        : isRecord(data.facility)
+          ? data.facility
+          : {};
+      const summaryRaw = isRecord(inspection.criteriaSummary) ? inspection.criteriaSummary : null;
+      const criteriaSummary =
+        summaryRaw &&
+        typeof summaryRaw.total === 'number' &&
+        typeof summaryRaw.passCount === 'number' &&
+        typeof summaryRaw.failCount === 'number' &&
+        typeof summaryRaw.naCount === 'number'
+          ? {
+              total: summaryRaw.total,
+              passCount: summaryRaw.passCount,
+              failCount: summaryRaw.failCount,
+              naCount: summaryRaw.naCount,
+            }
+          : undefined;
+
       return {
         state: 'valid',
         pdfHash,
         facilityCode:
-          (typeof data.facilityCode === 'string' && data.facilityCode) ||
           (typeof facility.code === 'string' && facility.code) ||
+          (typeof data.facilityCode === 'string' && data.facilityCode) ||
           '—',
         facilityName:
-          (typeof data.facilityName === 'string' && data.facilityName) ||
           (typeof facility.name === 'string' && facility.name) ||
+          (typeof data.facilityName === 'string' && data.facilityName) ||
           'Cơ sở thuộc diện quản lý PCCC',
         district:
-          (typeof data.district === 'string' && data.district) ||
           (typeof facility.district === 'string' && facility.district) ||
+          (typeof data.district === 'string' && data.district) ||
           '',
-        result: typeof data.result === 'string' ? data.result : 'PASSED',
-        approvedAt: typeof data.approvedAt === 'string' ? data.approvedAt : null,
+        result:
+          (typeof inspection.result === 'string' && inspection.result) ||
+          (typeof data.result === 'string' && data.result) ||
+          'PASSED',
+        approvedAt:
+          (typeof inspection.approvedAt === 'string' && inspection.approvedAt) ||
+          (typeof data.approvedAt === 'string' && data.approvedAt) ||
+          null,
         inspectingAgencyName:
-          typeof data.inspectingAgencyName === 'string' ? data.inspectingAgencyName : null,
+          (typeof inspection.inspectingAgencyName === 'string' &&
+            inspection.inspectingAgencyName) ||
+          (typeof data.inspectingAgencyName === 'string' && data.inspectingAgencyName) ||
+          null,
+        score: typeof inspection.score === 'number' ? inspection.score : null,
+        ...(criteriaSummary ? { criteriaSummary } : {}),
       };
     }
+
+    const verificationStatus =
+      data.verificationStatus === 'TAMPERED' ||
+      data.verificationStatus === 'NOT_FOUND' ||
+      data.verificationStatus === 'INVALID_FORMAT'
+        ? data.verificationStatus
+        : undefined;
 
     return {
       state: 'invalid',
       pdfHash,
+      ...(verificationStatus ? { verificationStatus } : {}),
       message:
         typeof data.message === 'string' && data.message.trim()
           ? data.message

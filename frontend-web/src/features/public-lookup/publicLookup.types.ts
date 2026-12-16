@@ -1,12 +1,14 @@
 import type { RiskLevelCode } from '../../types/pccc.types';
 
 export type PublicFacilityStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+export type PublicComplianceStatus = 'COMPLIANT' | 'NEEDS_REMEDIATION' | 'UNINSPECTED';
 
 /**
  * Chỉ chứa các trường công khai cho người dân (FR-16).
  * Tuyệt đối không khai báo hay hiển thị ownerName, ownerPhone, ownerEmail, ownerUserId, assignedInspectorId.
  */
 export interface PublicFacilitySummary {
+  id?: string;
   code: string;
   name: string;
   facilityTypeName: string;
@@ -16,10 +18,12 @@ export interface PublicFacilitySummary {
   province: string;
   riskLevel: RiskLevelCode;
   status: PublicFacilityStatus;
+  complianceStatus?: PublicComplianceStatus;
   lastInspectedAt: string | null;
   latitude?: number | null;
   longitude?: number | null;
   openViolationCount?: number;
+  approvedInspectionCount?: number;
 }
 
 export interface PublicFacilitySearchParams {
@@ -49,10 +53,18 @@ export type PublicPc03VerifyResult =
       result: 'PASSED' | 'CONDITIONAL' | 'FAILED' | string;
       approvedAt: string | null;
       inspectingAgencyName?: string | null;
+      score?: number | null;
+      criteriaSummary?: {
+        total: number;
+        passCount: number;
+        failCount: number;
+        naCount: number;
+      };
     }
   | {
       state: 'invalid';
       pdfHash: string;
+      verificationStatus?: 'INVALID_FORMAT' | 'NOT_FOUND' | 'TAMPERED';
       message: string;
     }
   | {
