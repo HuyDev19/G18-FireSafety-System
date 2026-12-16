@@ -152,6 +152,7 @@ async function main() {
       fullName: 'Quản Trị Viên Hệ Thống',
       role: RoleCode.ADMIN,
       isActive: true,
+      isTwoFactorEnabled: true,
       phone: '0901234567',
     },
     create: {
@@ -161,6 +162,7 @@ async function main() {
       phone: '0901234567',
       role: RoleCode.ADMIN,
       isActive: true,
+      isTwoFactorEnabled: true,
       mustChangePassword: false,
     },
   });
@@ -172,6 +174,7 @@ async function main() {
       role: RoleCode.LEADER,
       areaCode: null,
       isActive: true,
+      isTwoFactorEnabled: true,
       phone: '0908889999',
     },
     create: {
@@ -182,6 +185,7 @@ async function main() {
       role: RoleCode.LEADER,
       areaCode: null,
       isActive: true,
+      isTwoFactorEnabled: true,
       mustChangePassword: false,
     },
   });
@@ -1594,8 +1598,16 @@ async function main() {
       });
 
       const pdfHash = buildInspectionHash({
-        id: pc03Inspection.id, approvedAt: pc03ApprovedAt.toISOString(), facilityId: duyTanFacility.id,
-        scheduleId: pc03Schedule.id, conclusion: pc03Data.conclusion, items: pc03Items,
+        id: pc03Inspection.id,
+        approvedAt: pc03ApprovedAt.toISOString(),
+        facilityId: duyTanFacility.id,
+        scheduleId: pc03Schedule.id,
+        conclusion: pc03Data.conclusion,
+        items: pc03Items.map((i) => ({
+          criteriaId: i.criteriaId,
+          result: i.result,
+          note: i.note ?? null,
+        })),
       });
       await prisma.$transaction([
         prisma.inspectionItem.deleteMany({ where: { inspectionId: pc03Inspection.id } }),
