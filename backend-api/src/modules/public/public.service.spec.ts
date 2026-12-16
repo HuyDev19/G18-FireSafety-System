@@ -122,6 +122,52 @@ describe('PublicService (FR-16 Public Lookup & PC03 QR Verification)', () => {
       expect(JSON.stringify(findManyArg.where)).toContain('FIXING');
       expect(JSON.stringify(findManyArg.where)).toContain('OVERDUE');
     });
+
+    it('matches district without administrative prefix (e.g. Quận Bình Tân -> Bình Tân)', async () => {
+      mockPrisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findFacilities({
+        page: 1,
+        limit: 20,
+        district: 'Quận Bình Tân',
+      });
+
+      const findManyArg = mockPrisma.facility.findMany.mock.calls[0][0];
+      expect(findManyArg.where).toEqual({
+        AND: [
+          { deletedAt: null },
+          {
+            OR: [
+              { district: { equals: 'Quận Bình Tân', mode: 'insensitive' } },
+              { district: { contains: 'Bình Tân', mode: 'insensitive' } },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('uses exact match for numbered districts so Quận 1 does not match Quận 10', async () => {
+      mockPrisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findFacilities({
+        page: 1,
+        limit: 20,
+        district: 'Quận 1',
+      });
+
+      const findManyArg = mockPrisma.facility.findMany.mock.calls[0][0];
+      expect(findManyArg.where).toEqual({
+        AND: [
+          { deletedAt: null },
+          {
+            OR: [
+              { district: { equals: 'Quận 1', mode: 'insensitive' } },
+              { district: { equals: '1', mode: 'insensitive' } },
+            ],
+          },
+        ],
+      });
+    });
   });
 
   describe('findFacilityById', () => {
