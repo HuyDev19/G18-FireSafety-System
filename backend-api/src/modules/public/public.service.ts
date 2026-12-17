@@ -6,6 +6,7 @@ import { QueryPublicFacilitiesDto } from './dto/query-public-facilities.dto';
 import {
   OPEN_VIOLATION_STATUSES,
   PublicFacilityDto,
+  buildPublicDistrictWhere,
   derivePublicComplianceStatus,
   mapPublicFacility,
 } from './public.rules';
@@ -79,9 +80,7 @@ export class PublicService {
     }
 
     if (query.district?.trim()) {
-      conditions.push({
-        district: { contains: query.district.trim(), mode: 'insensitive' },
-      });
+      conditions.push(buildPublicDistrictWhere(query.district));
     }
 
     if (query.ward?.trim()) {
