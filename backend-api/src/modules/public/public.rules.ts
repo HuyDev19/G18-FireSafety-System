@@ -83,35 +83,40 @@ export function mapPublicFacility(source: PublicFacilitySource): PublicFacilityD
   };
 }
 
-const DISTRICT_PREFIX_REGEX = /^(quận|huyện|thị xã|thành phố|tp\.?)\s+(.+)$/i;
+const DISTRICT_PREFIX_REGEX = /^(?:quận|huyện|thị xã|thành phố|tp)\s+(.+)$|^tp\.\s*(.+)$/i;
 
 /**
  * Xây dựng bộ lọc quận/huyện linh hoạt giữa tên có tiền tố hành chính (VD: "Quận Bình Tân",
- * "Huyện Bình Chánh", "TP. Thủ Đức" từ dropdown FE) và tên ngắn lưu trong CSDL ("Bình Tân").
- * Với quận đánh số ("Quận 1"), giữ so khớp chính xác để không dính nhầm "Quận 10", "Quận 11".
+ * "Huyện Bình Chánh", "TP. Thủ Đức", "TP.Thủ Đức") và tên ngắn lưu trong CSDL ("Bình Tân").
+ * Tự động gộp khoảng trắng thừa (VD: "Quận  1" -> "Quận 1") và dùng so khớp chính xác
+ * với quận đánh số để không dính nhầm "Quận 10", "Quận 11".
  */
 export function buildPublicDistrictWhere(rawDistrict: string): Prisma.FacilityWhereInput {
-  const trimmed = rawDistrict.normalize('NFC').trim();
-  const match = DISTRICT_PREFIX_REGEX.exec(trimmed);
+  const normalized = rawDistrict.normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (!normalized) {
+    return {};
+  }
+
+  const match = DISTRICT_PREFIX_REGEX.exec(normalized);
   if (!match) {
-    if (/^\d+$/.test(trimmed)) {
+    if (/^\d+$/.test(normalized)) {
       return {
         OR: [
-          { district: { equals: trimmed, mode: 'insensitive' } },
-          { district: { equals: `Quận ${trimmed}`, mode: 'insensitive' } },
+          { district: { equals: normalized, mode: 'insensitive' } },
+          { district: { equals: `Quận ${normalized}`, mode: 'insensitive' } },
         ],
       };
     }
     return {
-      district: { contains: trimmed, mode: 'insensitive' },
+      district: { contains: normalized, mode: 'insensitive' },
     };
   }
 
-  const core = match[2].trim();
+  const core = (match[1] ?? match[2] ?? '').trim();
   if (/^\d+$/.test(core)) {
     return {
       OR: [
-        { district: { equals: trimmed, mode: 'insensitive' } },
+        { district: { equals: normalized, mode: 'insensitive' } },
         { district: { equals: core, mode: 'insensitive' } },
       ],
     };
@@ -119,7 +124,7 @@ export function buildPublicDistrictWhere(rawDistrict: string): Prisma.FacilityWh
 
   return {
     OR: [
-      { district: { equals: trimmed, mode: 'insensitive' } },
+      { district: { equals: normalized, mode: 'insensitive' } },
       { district: { contains: core, mode: 'insensitive' } },
     ],
   };

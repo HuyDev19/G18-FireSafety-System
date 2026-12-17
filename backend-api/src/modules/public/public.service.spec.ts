@@ -168,6 +168,92 @@ describe('PublicService (FR-16 Public Lookup & PC03 QR Verification)', () => {
         ],
       });
     });
+
+    it('collapses extra whitespace in numbered districts (e.g. Quận  1 -> Quận 1 / 1)', async () => {
+      mockPrisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findFacilities({
+        page: 1,
+        limit: 20,
+        district: '  Quận   1  ',
+      });
+
+      const findManyArg = mockPrisma.facility.findMany.mock.calls[0][0];
+      expect(findManyArg.where).toEqual({
+        AND: [
+          { deletedAt: null },
+          {
+            OR: [
+              { district: { equals: 'Quận 1', mode: 'insensitive' } },
+              { district: { equals: '1', mode: 'insensitive' } },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('supports numeric-only district input without matching Quận 10', async () => {
+      mockPrisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findFacilities({
+        page: 1,
+        limit: 20,
+        district: '1',
+      });
+
+      const findManyArg = mockPrisma.facility.findMany.mock.calls[0][0];
+      expect(findManyArg.where).toEqual({
+        AND: [
+          { deletedAt: null },
+          {
+            OR: [
+              { district: { equals: '1', mode: 'insensitive' } },
+              { district: { equals: 'Quận 1', mode: 'insensitive' } },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('supports both TP. Thủ Đức and TP.Thủ Đức without space after dot', async () => {
+      mockPrisma.$transaction.mockResolvedValue([[], 0]);
+
+      await service.findFacilities({
+        page: 1,
+        limit: 20,
+        district: 'TP.Thủ Đức',
+      });
+
+      await service.findFacilities({
+        page: 1,
+        limit: 20,
+        district: 'TP. Thủ Đức',
+      });
+
+      expect(mockPrisma.facility.findMany.mock.calls[0][0].where).toEqual({
+        AND: [
+          { deletedAt: null },
+          {
+            OR: [
+              { district: { equals: 'TP.Thủ Đức', mode: 'insensitive' } },
+              { district: { contains: 'Thủ Đức', mode: 'insensitive' } },
+            ],
+          },
+        ],
+      });
+
+      expect(mockPrisma.facility.findMany.mock.calls[1][0].where).toEqual({
+        AND: [
+          { deletedAt: null },
+          {
+            OR: [
+              { district: { equals: 'TP. Thủ Đức', mode: 'insensitive' } },
+              { district: { contains: 'Thủ Đức', mode: 'insensitive' } },
+            ],
+          },
+        ],
+      });
+    });
   });
 
   describe('findFacilityById', () => {
