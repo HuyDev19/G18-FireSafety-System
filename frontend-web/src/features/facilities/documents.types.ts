@@ -29,8 +29,8 @@ export interface FacilityDocument {
   isExpired: boolean;
   isExpiringSoon: boolean;
   /** Short-lived URL only. Never persist it or request it through apiClient. */
-  presignedUrl: string;
-  expiresInSeconds: typeof DOCUMENT_URL_TTL_SECONDS;
+  presignedUrl: string | null;
+  expiresInSeconds: typeof DOCUMENT_URL_TTL_SECONDS | null;
   facility?: DocumentFacility;
 }
 export interface DocumentsQuery {
@@ -74,7 +74,7 @@ export type DocumentField = 'file' | 'facilityId' | 'docType' | 'title' | 'docNu
   | 'issuedDate' | 'expiresAt' | 'issuingAuthority';
 export type DocumentsErrorCode = 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
   | 'FILE_TOO_LARGE' | 'UNSUPPORTED_MEDIA' | 'RATE_LIMITED' | 'SERVER_ERROR' | 'NETWORK_ERROR'
-  | 'TIMEOUT' | 'CANCELED' | 'MALFORMED_RESPONSE' | 'UNKNOWN';
+  | 'TIMEOUT' | 'CANCELED' | 'MALFORMED_RESPONSE' | 'UNTRUSTED_STORAGE_ORIGIN' | 'UNKNOWN';
 export type DocumentMutationOutcome = 'not-sent' | 'rejected' | 'unknown';
 const messages: Record<DocumentsErrorCode, string> = {
   BAD_REQUEST: 'Thông tin hồ sơ hoặc tệp không hợp lệ.',
@@ -90,6 +90,7 @@ const messages: Record<DocumentsErrorCode, string> = {
   TIMEOUT: 'Yêu cầu đã hết thời gian chờ.',
   CANCELED: 'Yêu cầu đã được hủy.',
   MALFORMED_RESPONSE: 'Dữ liệu hồ sơ trả về không đúng định dạng.',
+  UNTRUSTED_STORAGE_ORIGIN: 'Địa chỉ lưu trữ tệp chưa được cấu hình hoặc không nằm trong danh sách tin cậy. Vui lòng liên hệ quản trị viên.',
   UNKNOWN: 'Không thể hoàn tất yêu cầu hồ sơ.',
 };
 export class DocumentsApiError extends Error {

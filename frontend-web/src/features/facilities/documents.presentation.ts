@@ -17,5 +17,5 @@ export function formatDocumentFileSize(bytes: number): string {
   return `${sizeFormat.format(bytes / (unit === 'MiB' ? 1024 * 1024 : unit === 'KiB' ? 1024 : 1))} ${unit}`;
 }
 export function canRetryDocuments(code: DocumentsErrorCode): boolean {
-  return !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'].includes(code);
+  return !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'UNTRUSTED_STORAGE_ORIGIN'].includes(code);
 }

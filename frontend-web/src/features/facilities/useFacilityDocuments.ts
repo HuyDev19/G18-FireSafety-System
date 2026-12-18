@@ -15,7 +15,7 @@ export function useDocumentsSession() {
   return useMemo(() => ({ user, token, refreshToken, isMfaAuthenticated, scope }),
     [user, token, refreshToken, isMfaAuthenticated, scope]);
 }
-function currentSession(owner: ReturnType<typeof useDocumentsSession>): boolean {
+export function currentSession(owner: ReturnType<typeof useDocumentsSession>): boolean {
   const now = useAuthStore.getState();
   return hasAuthenticatedSession(now) && now.user === owner.user && now.token === owner.token
     && now.refreshToken === owner.refreshToken && now.isMfaAuthenticated === owner.isMfaAuthenticated

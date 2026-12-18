@@ -44,11 +44,28 @@ function signedUrl(value: unknown, policy: DocumentUrlPolicy): string {
   let url: URL;
   try { url = new URL(result); } catch { return invalid(); }
   if ((url.protocol !== 'https:' && !(policy.allowHttp && url.protocol === 'http:'))
-    || url.username || url.password || url.hash
-    || (policy.allowedOrigins && !policy.allowedOrigins.includes(url.origin))) return invalid();
+    || url.username || url.password || url.hash) return invalid();
+  if (policy.allowedOrigins && !policy.allowedOrigins.includes(url.origin)) {
+    throw new DocumentsApiError('UNTRUSTED_STORAGE_ORIGIN');
+  }
   return result;
 }
-function document(value: unknown, facilityId: string, documentId: string | undefined, policy: DocumentUrlPolicy): FacilityDocument {
+function optionalSignedUrl(value: unknown, policy: DocumentUrlPolicy): string | null {
+  try { return signedUrl(value, policy); }
+  catch (error) {
+    if (error instanceof DocumentsApiError) return null;
+    throw error;
+  }
+}
+function optionalTtl(value: unknown): typeof DOCUMENT_URL_TTL_SECONDS | null {
+  try { return ttl(value); }
+  catch (error) {
+    if (error instanceof DocumentsApiError) return null;
+    throw error;
+  }
+}
+function document(value: unknown, facilityId: string, documentId: string | undefined,
+  policy: DocumentUrlPolicy, includeStorageGrant: boolean): FacilityDocument {
   const item = record(value);
   const result: FacilityDocument = {
     ...identity(item, facilityId, documentId), docType: choice(item.docType, documentTypes),
@@ -60,7 +77,8 @@ function document(value: unknown, facilityId: string, documentId: string | undef
     expiryStatus: choice(item.expiryStatus, documentExpiryStatuses),
     daysUntilExpiry: nullable(item.daysUntilExpiry, (n) => integer(n, Number.MIN_SAFE_INTEGER)),
     isExpired: bool(item.isExpired), isExpiringSoon: bool(item.isExpiringSoon),
-    presignedUrl: signedUrl(item.presignedUrl, policy), expiresInSeconds: ttl(item.expiresInSeconds),
+    presignedUrl: includeStorageGrant ? optionalSignedUrl(item.presignedUrl, policy) : null,
+    expiresInSeconds: includeStorageGrant ? optionalTtl(item.expiresInSeconds) : null,
   };
   if (item.facility !== undefined) {
     const facility = record(item.facility);
@@ -77,14 +95,14 @@ export function parseFacilityDocuments(value: unknown, facilityId: string, query
     total: integer(pagination.total), totalPages: integer(pagination.totalPages) };
   if (meta.page !== requested.page || meta.limit !== requested.limit || meta.limit > 100
     || meta.totalPages !== Math.ceil(meta.total / meta.limit) || !Array.isArray(item.data)) return invalid();
-  const data = item.data.map((row) => document(row, facilityId, undefined, policy));
+  const data = item.data.map((row) => document(row, facilityId, undefined, policy, false));
   const expectedRows = Math.max(0, Math.min(meta.limit, meta.total - (meta.page - 1) * meta.limit));
   if (data.length !== expectedRows || new Set(data.map((row) => row.id.toLowerCase())).size !== data.length) return invalid();
   return { data, meta };
 }
 export function parseDocument(value: unknown, facilityId: string, documentId?: string,
   policy: DocumentUrlPolicy = defaultDocumentUrlPolicy()): FacilityDocument {
-  return document(envelope(value).data, facilityId, documentId, policy);
+  return document(envelope(value).data, facilityId, documentId, policy, true);
 }
 export function parseDocumentDownload(value: unknown, facilityId: string, documentId: string,
   policy: DocumentUrlPolicy = defaultDocumentUrlPolicy()): DocumentDownload {

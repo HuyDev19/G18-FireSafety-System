@@ -40,6 +40,8 @@
 .facility-documents .documents-table thead th:nth-child(4) { width: 18%; }
 .facility-documents .documents-table thead th:nth-child(5) { width: 10%; }
 .facility-documents .documents-title { display: block; font-weight: 600; white-space: pre-wrap; }
+.facility-documents .documents-view-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 0; border: 0; border-radius: 4px; background: transparent; color: var(--documents-navy); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.facility-documents .documents-view-button:hover { color: #123559; }
 .facility-documents .documents-secondary { display: block; margin-top: 4px; color: var(--documents-muted); font-size: 13px; font-weight: 400; line-height: 20px; }
 .facility-documents .documents-dates { margin: 0; }
 .facility-documents .documents-dates > div + div { margin-top: 10px; }

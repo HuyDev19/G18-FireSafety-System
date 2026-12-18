@@ -1,11 +1,12 @@
 import type { DocumentListItem } from './useFacilityDocuments';
+import { Eye } from 'lucide-react';
 import { documentExpiryLabels, documentNumberFormat, documentTypeLabels, formatDocumentDate, formatDocumentFileSize } from './documents.presentation';
 
 const mimeLabels = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG' } as const;
 function DateValue({ value, fallback = 'Chưa cập nhật' }: { value: string | null; fallback?: string }) {
   return value ? <time dateTime={value}>{formatDocumentDate(value)}</time> : <>{fallback}</>;
 }
-export function FacilityDocumentsList({ rows }: { rows: DocumentListItem[] }) {
+export function FacilityDocumentsList({ rows, onView }: { rows: DocumentListItem[]; onView: (id: string, trigger: HTMLButtonElement) => void }) {
   return <div className="documents-table-wrap"><table className="documents-table">
     <caption className="documents-sr-only">Danh sách hồ sơ điện tử của cơ sở</caption>
     <thead><tr><th scope="col">Hồ sơ</th><th scope="col">Thời hạn</th><th scope="col">Cơ quan cấp</th>
@@ -14,6 +15,8 @@ export function FacilityDocumentsList({ rows }: { rows: DocumentListItem[] }) {
       <th scope="row" className="documents-identity"><span className="documents-title">{row.title}</span>
         <span className="documents-secondary">{documentTypeLabels[row.docType]}</span>
         <span className="documents-secondary">Số văn bản: {row.docNumber?.trim() || 'Chưa cập nhật'}</span>
+        <button type="button" className="documents-view-button" aria-label={'Xem chi tiết hồ sơ: ' + row.title}
+          onClick={(event) => onView(row.id, event.currentTarget)}><Eye size={18} strokeWidth={1.75} aria-hidden="true" />Xem chi tiết</button>
       </th>
       <td><span className="documents-mobile-label" aria-hidden="true">Thời hạn</span>
         <dl className="documents-dates"><div><dt>Ngày cấp</dt><dd><DateValue value={row.issuedDate} /></dd></div>

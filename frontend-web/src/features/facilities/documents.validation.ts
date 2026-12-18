@@ -2,6 +2,7 @@ import {
   DOCUMENT_MAX_BYTES, DocumentsApiError, documentTypes, documentExpiryStatuses, documentMimeTypes,
   type DocumentField, type DocumentsQuery, type DocumentUploadInput, type DocumentUrlPolicy,
 } from './documents.types';
+import { trustedDocumentOrigins } from './documents.storage';
 
 export function isDocumentUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value);
@@ -67,8 +68,9 @@ export function validateDocumentUpload(input: DocumentUploadInput): void {
   if (issued !== null && expires !== null && expires < issued) fail('expiresAt', 'Ngày hết hiệu lực phải sau hoặc bằng ngày cấp.');
 }
 export function defaultDocumentUrlPolicy(): DocumentUrlPolicy {
-  const configuredApi = import.meta.env.VITE_API_BASE_URL;
-  const httpDeployment = typeof window !== 'undefined' && window.location.protocol === 'http:'
-    && typeof configuredApi === 'string' && /^http:\/\//i.test(configuredApi);
-  return { allowHttp: import.meta.env.DEV || httpDeployment };
+  const allowedOrigins = trustedDocumentOrigins();
+  return {
+    allowHttp: allowedOrigins.some((origin) => new URL(origin).protocol === 'http:'),
+    allowedOrigins,
+  };
 }

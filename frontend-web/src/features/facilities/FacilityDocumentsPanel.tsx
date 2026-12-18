@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useDocumentsSession, useFacilityDocuments } from './useFacilityDocuments';
 import { FacilityDocumentsFilters } from './FacilityDocumentsFilters';
 import { FacilityDocumentsList } from './FacilityDocumentsList';
+import { FacilityDocumentDetailDialog } from './FacilityDocumentDetailDialog';
 import { canRetryDocuments, documentNumberFormat } from './documents.presentation';
 import type { DocumentType, DocumentExpiryStatus } from './documents.types';
 import './facility-documents.css';
@@ -20,6 +21,10 @@ export function FacilityDocumentsPanel({ facilityId, active = false, navigationK
 }
 function DocumentsContent({ facilityId, active, navigationKey }: Required<FacilityDocumentsPanelProps>) {
   const id = useId();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => { if (!active) setSelectedId(null); }, [active]);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLElement>(null);
   const [search, setSearch] = useState('');
   const [committedSearch, setCommittedSearch] = useState('');
   const [composing, setComposing] = useState(false);
@@ -45,7 +50,11 @@ function DocumentsContent({ facilityId, active, navigationKey }: Required<Facili
   const clearFilters = () => { clearSearch(); setFilters({ docType: '', expiryStatus: '', page: 1 }); };
   const loadingLabel = pendingSearch ? 'Đang chờ tìm kiếm…' : list.refreshing ? 'Đang làm mới hồ sơ…' : 'Đang tải hồ sơ…';
   const error = list.error;
-  return <section className="facility-documents" aria-labelledby={id + '-title'}>
+  function closeDetail() {
+    setSelectedId(null);
+    window.requestAnimationFrame(() => (trigger.current?.isConnected ? trigger.current : panel.current)?.focus({ preventScroll: true }));
+  }
+  return <section ref={panel} tabIndex={-1} className="facility-documents" aria-labelledby={id + '-title'}>
     <header className="documents-heading"><div><h2 id={id + '-title'}>Hồ sơ điện tử</h2>
       <p role="status" aria-live="polite">{busy ? loadingLabel : data
         ? `${documentNumberFormat.format(data.meta.total)} hồ sơ${filtered ? ' phù hợp bộ lọc' : ' của cơ sở'}` : 'Quản lý hồ sơ pháp lý và thời hạn hiệu lực.'}</p>
@@ -64,7 +73,7 @@ function DocumentsContent({ facilityId, active, navigationKey }: Required<Facili
         <p>{data ? 'Chưa làm mới được hồ sơ. Đang hiển thị kết quả từ lần tải trước. ' : ''}{error.message}</p>
         {canRetryDocuments(error.code) && <button type="button" className="documents-button" onClick={list.retry}>Thử lại danh sách</button>}
       </div>}
-      {data?.data.length ? <FacilityDocumentsList rows={data.data} />
+      {data?.data.length ? <FacilityDocumentsList rows={data.data} onView={(documentId, button) => { trigger.current = button; setSelectedId(documentId); }} />
         : busy ? <div className="documents-state" aria-hidden="true">{loadingLabel}</div>
         : data && !error ? <div className="documents-state"><h3>{filtered ? 'Không tìm thấy hồ sơ phù hợp' : 'Cơ sở chưa có hồ sơ điện tử'}</h3>
           <p>{filtered ? 'Thử thay đổi từ khóa hoặc bộ lọc.' : 'Hồ sơ được bổ sung sẽ hiển thị tại đây.'}</p></div> : null}
@@ -76,5 +85,6 @@ function DocumentsContent({ facilityId, active, navigationKey }: Required<Facili
         <button type="button" className="documents-button" aria-disabled={busy || !data || data.meta.page >= data.meta.totalPages}
           onClick={() => { if (!busy && data && data.meta.page < data.meta.totalPages) setFilters((current) => ({ ...current, page: current.page + 1 })); }}>Sau<ChevronRight size={16} aria-hidden="true" /></button></div>
     </nav>
+    {active && selectedId && <FacilityDocumentDetailDialog key={selectedId} facilityId={facilityId} documentId={selectedId} onClose={closeDetail} />}
   </section>;
 }
