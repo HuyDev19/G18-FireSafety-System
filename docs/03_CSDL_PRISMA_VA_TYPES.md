@@ -344,7 +344,7 @@ model RiskScoreHistory {
   inspection   Inspection? @relation(fields: [inspectionId], references: [id], onDelete: SetNull)
   scoreBefore  Int
   scoreAfter   Int
-  triggerEvent String      // INSPECTION_APPROVED, VIOLATION_RESOLVED, EQUIPMENT_STATUS_CHANGED, MANUAL_OVERRIDE
+  triggerEvent String      // INSPECTION_APPROVED, VIOLATION_RESOLVED, INCIDENT_REPORTED, EQUIPMENT_STATUS_CHANGED, MANUAL_OVERRIDE
   changeReason String?
   recordedAt   DateTime    @default(now())
 
@@ -410,7 +410,7 @@ export interface LoginResponse {
 
 export interface VerifyMfaPayload {
   tempToken: string;
-  totpCode: string;
+  code: string; // Mã TOTP 6 chữ số gửi tới POST /api/auth/2fa/verify
 }
 
 export interface Facility {

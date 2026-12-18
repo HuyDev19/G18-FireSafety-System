@@ -54,15 +54,17 @@
         +-------------------------------------------+-------------------------------------------+
         v                                           v                                           v
   +---------------------------+       +-------------------------------+       +---------------------------+
-  | CORE, RISK & AUDIT ENGINE |       | INSPECTION & PUBLIC ENGINE    |       | REPORT & SEED ENGINE      |
+  | CORE, RISK, DOCS & PUBLIC |       | INSPECTION & VIOLATION ENGINE |       | REPORT & SEED ENGINE      |
   |    [Phụ trách: ROLE 3]    |       |      [Phụ trách: ROLE 4]      |       |    [Phụ trách: ROLE 5]    |
   +---------------------------+       +-------------------------------+       +---------------------------+
   | • Module Auth & Users:    |       | • Module Schedules (FR-05)    |       | • Module Reports (FR-10): |
-  |   - Tách Login Cán bộ/DN  |       | • Module Inspections (FR-06): |       |   7 Báo cáo & Xuất Excel  |
-  |   - MFA TOTP & Audit khóa |       |   Nạp Checklist, Tự sinh Vi   |       | • API Dashboard (FR-11)   |
-  |   - Cấp phát User (Admin) |       |   phạm, Duyệt & Tính lại Rủi ro|      | • Script Seed Data chuẩn  |
-  | • Facilities CRUD & Rủi ro|       | • Module Violations/Incidents |       |   (40 cơ sở + Checklist)  |
-  | • Module Equipments(FR-04)|       | • Module Documents & Public   |       |                           |
+  |   - Tách Login Cán bộ/DN  |       | • Module Inspections (FR-06): |       |   Dashboard KPI & Báo cáo |
+  |   - MFA TOTP & Audit khóa |       |   Nạp Checklist, Tự sinh Vi   |       | • Script Seed Data chuẩn  |
+  |   - Cấp phát User (Admin) |       |   phạm, Duyệt & Tính lại Rủi ro|      |   (40 cơ sở + 7 tài khoản |
+  | • Facilities CRUD & Rủi ro|       | • Module Violations/Incidents |       |   demo + Checklist PC03)  |
+  | • Module Equipments(FR-04)|       | • Common StorageService:      |       |                           |
+  | • Module Documents (FR-08)|       |   MinIO Presigned URL 5 phút  |       |                           |
+  | • Module Public (FR-16)   |       |   + Fallback Local Signed URL |       |                           |
   | • Module Audit Log (FR-12)|       | • Cronjob Cảnh báo 06:00 sáng |       |                           |
   +-------------+-------------+       +-------+---------------+-------+       +-------------+-------------+
                 |                             |               |                             |
@@ -87,7 +89,7 @@ G18-FireSafety-System/
 |-- .github/workflows/ci.yml          # [Role 4] GitHub Actions CI tự động test & build
 |-- CLAUDE.md                         # [Role 1] Luật gốc cho Claude Code
 |-- .cursorrules                      # [Role 1] Luật gốc cho Cursor / Antigravity
-|-- docs/                             # [Cả nhóm] Bộ 6 file tài liệu chuẩn của dự án
+|-- docs/                             # [Cả nhóm] Bộ 7 file tài liệu chuẩn (Kiến trúc, CSDL, API, Sơ đồ & Kiểm thử)
 |-- frontend-web/                     # (Chạy ở cổng http://localhost:5173)
 |   \-- src/
 |       |-- assets/                   # Icon mức độ nguy hiểm, logo PCCC
@@ -113,20 +115,20 @@ G18-FireSafety-System/
     |   |-- schema.prisma             # [Role 3 giữ khóa] Khai báo 16 bảng Database chuẩn (bổ sung MFA, Audit, RiskHistory & Evidence)
     |   \-- seed.ts                   # [Role 5 - Fullstack] Script nạp danh mục, checklist, kịch bản mẫu & 40 cơ sở
     |-- src/
-    |   |-- common/                   # [Role 3 giữ khóa] Guards (@RolesGuard, @MfaGuard), Filters, Decorators
+    |   |-- common/                   # [Role 3 & Role 4] Guards (@RolesGuard, @MfaGuard), Filters, Decorators, StorageService (common/storage/)
     |   |-- jobs/                     # [Role 4 - BE 2] Cronjob quét cảnh báo 06:00 sáng (FR-14)
     |   |-- modules/                  # [CHIA ĐỘC LẬP CHO TỪNG ROLE]
     |   |   |-- auth/                 # [Role 3 - BE 1] Login Nội bộ (MFA), Login Cơ sở, Khóa tạm 15p, Chống Brute-force (FR-01)
     |   |   |-- users/                # [Role 3 - BE 1] Cấp phát tài khoản Chủ cơ sở (Identity Provisioning) & Phân công địa bàn (FR-01)
     |   |   |-- facilities/           # [Role 3 - BE 1] CRUD Cơ sở, Tính điểm rủi ro 0-100, Import Excel (FR-02, 03, 13)
     |   |   |-- equipments/           # [Role 3 - BE 1] Thiết bị PCCC & Thiết bị bắt buộc (FR-04)
+    |   |   |-- documents/            # [Role 3 - BE 1] Upload Hồ sơ điện tử dùng StorageService & Presigned URL 5 phút (FR-08)
+    |   |   |-- public/               # [Role 3 - BE 1] API Tra cứu công khai & xác thực QR PC03 có Rate Limit 30r/m (FR-16)
     |   |   |-- audit/                # [Role 3 - BE 1] Nhật ký thao tác hệ thống & Cảnh báo an ninh đăng nhập (FR-12)
     |   |   |-- schedules/            # [Role 4 - BE 2] Lập lịch kiểm tra & Gợi ý tần suất (FR-05)
     |   |   |-- inspections/          # [Role 4 - BE 2] Biên bản Checklist, Tự sinh vi phạm & Duyệt (FR-06)
-    |   |   |-- violations/           # [Role 4 - BE 2] Quản lý Vi phạm (Báo khắc phục -> Nghiệm thu) & Sự cố (FR-07)
-    |   |   |-- documents/            # [Role 4 - BE 2] Upload Hồ sơ điện tử & Ảnh minh chứng (FR-08)
-    |   |   |-- public/               # [Role 4 - BE 2] API Tra cứu công khai có Rate Limit (FR-16)
-    |   |   \-- reports/              # [Role 5 - Fullstack] API Dashboard & 7 Báo cáo xuất Excel/PDF (FR-10, 11)
+    |   |   |-- violations/           # [Role 4 - BE 2] Quản lý Vi phạm (Nộp ảnh minh chứng -> Nghiệm thu) & Sự cố (FR-07)
+    |   |   \-- reports/              # [Role 5 - Fullstack] API Dashboard KPI & Báo cáo thống kê (FR-10, 11)
     |   \-- main.ts                   # [Role 3 giữ khóa] Cấu hình CORS, Helmet, RateLimiter & Swagger UI
     \-- .env.example                  # [Role 3 điều phối] Mẫu kết nối Cloud DB & JWT chung
 ```
@@ -160,9 +162,12 @@ JWT_EXPIRES_IN=1d
 JWT_REFRESH_SECRET=g18_pccc_jwt_refresh_secret_key
 JWT_REFRESH_EXPIRES_IN=7d
 
-# Cấu hình MinIO / S3 Cloud Storage (Role 4 cấu hình)
+# Cấu hình Lưu trữ tệp (MinIO / S3 hoặc Local fallback qua signed token 5 phút)
+STORAGE_DRIVER=local
+STORAGE_TOKEN_SECRET=g18_pccc_storage_signed_token_secret
 MINIO_ENDPOINT=localhost
 MINIO_PORT=9000
+MINIO_USE_SSL=false
 MINIO_ACCESS_KEY=minio_admin
 MINIO_SECRET_KEY=password123
 MINIO_BUCKET_NAME=pccc-documents
@@ -209,6 +214,8 @@ export default function App() {
         <Route path="/facilities/:id" element={<FacilityDetailPage />} />
         <Route path="/equipments" element={<EquipmentManagementPage />} />
         <Route path="/schedules" element={<ScheduleManagementPage />} />
+        <Route path="/inspections" element={<InspectionListPage />} />
+        <Route path="/inspections/detail/:inspectionId" element={<InspectionDetailRedirect />} />
         <Route path="/inspections/:scheduleId" element={<InspectionExecutionPage />} />
         <Route path="/violations-incidents" element={<ViolationIncidentPage />} />
         <Route path="/admin/users" element={<UserManagementPage />} />
