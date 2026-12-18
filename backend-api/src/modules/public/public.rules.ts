@@ -1,4 +1,4 @@
-import { RiskLevelCode } from '@prisma/client';
+import { Prisma, RiskLevelCode } from '@prisma/client';
 
 export const PUBLIC_COMPLIANCE_STATUSES = [
   'COMPLIANT',
@@ -80,5 +80,52 @@ export function mapPublicFacility(source: PublicFacilitySource): PublicFacilityD
     riskLevel: source.riskLevel,
     complianceStatus,
     lastInspectedAt: source.lastInspectedAt ? source.lastInspectedAt.toISOString() : null,
+  };
+}
+
+const DISTRICT_PREFIX_REGEX = /^(?:quận|huyện|thị xã|thành phố|tp)\s+(.+)$|^tp\.\s*(.+)$/i;
+
+/**
+ * Xây dựng bộ lọc quận/huyện linh hoạt giữa tên có tiền tố hành chính (VD: "Quận Bình Tân",
+ * "Huyện Bình Chánh", "TP. Thủ Đức", "TP.Thủ Đức") và tên ngắn lưu trong CSDL ("Bình Tân").
+ * Tự động gộp khoảng trắng thừa (VD: "Quận  1" -> "Quận 1") và dùng so khớp chính xác
+ * với quận đánh số để không dính nhầm "Quận 10", "Quận 11".
+ */
+export function buildPublicDistrictWhere(rawDistrict: string): Prisma.FacilityWhereInput {
+  const normalized = rawDistrict.normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (!normalized) {
+    return {};
+  }
+
+  const match = DISTRICT_PREFIX_REGEX.exec(normalized);
+  if (!match) {
+    if (/^\d+$/.test(normalized)) {
+      return {
+        OR: [
+          { district: { equals: normalized, mode: 'insensitive' } },
+          { district: { equals: `Quận ${normalized}`, mode: 'insensitive' } },
+        ],
+      };
+    }
+    return {
+      district: { contains: normalized, mode: 'insensitive' },
+    };
+  }
+
+  const core = (match[1] ?? match[2] ?? '').trim();
+  if (/^\d+$/.test(core)) {
+    return {
+      OR: [
+        { district: { equals: normalized, mode: 'insensitive' } },
+        { district: { equals: core, mode: 'insensitive' } },
+      ],
+    };
+  }
+
+  return {
+    OR: [
+      { district: { equals: normalized, mode: 'insensitive' } },
+      { district: { contains: core, mode: 'insensitive' } },
+    ],
   };
 }

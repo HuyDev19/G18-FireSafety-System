@@ -485,7 +485,7 @@ async function main() {
 
   // Hạn khắc phục DÙNG CHUNG cho kịch bản E2E PC03 (docs/01 mục 5.4 & 6):
   // Inspection.remediationDeadline === Violation.deadline (duyệt 19/11/2026 + 7 ngày).
-  const PC03_REMEDIATION_DEADLINE = new Date('2026-11-26T17:00:00+07:00');
+  const PC03_REMEDIATION_DEADLINE = new Date('2026-12-26T17:00:00+07:00');
 
   const sampleFacilities = [
     // --- QUẬN 1 ---

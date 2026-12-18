@@ -45,11 +45,11 @@ flowchart TB
         direction TB
         BE_GUARD{{"🛡️ src/common/: JwtAuthGuard | RolesGuard | MfaGuard | AntiBruteForce (Lock 15p) | RateLimit"}}
 
-        subgraph BE_DIRS ["Thư mục src/modules/ & src/jobs/ (Chia độc lập theo Role)"]
+        subgraph BE_DIRS ["Thư mục src/modules/, src/common/storage/ & src/jobs/ (Chia độc lập theo Role)"]
             direction LR
-            BE_R3["⚙️ ROLE 3 (BE 1)<br/>• modules/auth/ (internal/login, 2fa, owner/login)<br/>• modules/users/ (provision-owner, cấm tự đăng ký)<br/>• modules/facilities/ & equipments/ (FR-02, 03, 04)<br/>• modules/audit/ (Ghi log Brute-force & Thao tác)"]
-            BE_R4["🔍 ROLE 4 (BE 2)<br/>• modules/schedules/ (FR-05)<br/>• modules/inspections/ (FR-06)<br/>• modules/violations/ (FR-07)<br/>• modules/documents/ (FR-08)<br/>• modules/public/ (FR-16)<br/>• src/jobs/ Cron 06:00 (FR-14)"]
-            BE_R5["📈 ROLE 5 (Fullstack 2)<br/>• modules/reports/ (FR-10, 11)<br/>• prisma/seed.ts (40 cơ sở mẫu + 4 user chuẩn)"]
+            BE_R3["⚙️ ROLE 3 (BE 1)<br/>• modules/auth/ (internal/login, 2fa, owner/login)<br/>• modules/users/ (provision-owner, cấm tự đăng ký)<br/>• modules/facilities/ & equipments/ (FR-02, 03, 04)<br/>• modules/documents/ (FR-08 Presigned URL 5 phút)<br/>• modules/public/ (FR-16 Tra cứu & QR PC03, Rate Limit)<br/>• modules/audit/ (Ghi log Brute-force & Thao tác)"]
+            BE_R4["🔍 ROLE 4 (BE 2)<br/>• modules/schedules/ (FR-05)<br/>• modules/inspections/ (FR-06)<br/>• modules/violations/ (FR-07 Vi phạm & Sự cố)<br/>• common/storage/ (StorageService MinIO + Local Fallback)<br/>• src/jobs/ Cron 06:00 (FR-14)"]
+            BE_R5["📈 ROLE 5 (Fullstack 2)<br/>• modules/reports/ (FR-10, 11 Dashboard KPI)<br/>• prisma/seed.ts (40 cơ sở mẫu + 7 tài khoản demo)"]
         end
 
         PRISMA_ORM["🔗 Prisma Client ORM (prisma/schema.prisma - Owner: Role 3)"]
@@ -89,7 +89,8 @@ flowchart TB
     BE_R5 --> PRISMA_ORM
 
     PRISMA_ORM ==> PG_DB
-    BE_R4 -. "Upload/Download fileUrl" .-> MINIO_S3
+    BE_R3 -. "Documents Presigned URL 5p" .-> MINIO_S3
+    BE_R4 -. "ViolationEvidence Presigned URL 5p" .-> MINIO_S3
 
     classDef actor fill:#0f172a,stroke:#334155,color:#ffffff,stroke-width:2px;
     classDef gateway fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:2px,font-weight:bold;
@@ -187,57 +188,56 @@ sequenceDiagram
     participant DB as 🗄️ Neon Cloud DB & MinIO
 
     rect rgb(239, 246, 255)
-        Note over INS,DB: BƯỚC 1: LẬP BIÊN BẢN PC03 & LÃNH ĐẠO PHÊ DUYỆT (TĂNG ĐIỂM RỦI RO)
+        Note over INS,DB: BƯỚC 1: LẬP BIÊN BẢN PC03 & LÃNH ĐẠO PHÊ DUYỆT (TĂNG ĐIỂM RỦI RO 58 -> 66)
         INS->>+FE: Lập biên bản kiểm tra PC03 tại hiện trường (Đánh giá tiêu chí, chụp ảnh lỗi)
-        FE->>+BE: POST /api/inspections/:id/submit
+        FE->>+BE: POST /api/inspections/:scheduleId/submit
         BE->>+DB: Lưu Inspection (status: SUBMITTED) & InspectionItem[]
         DB-->>-BE: Ghi nhận thành công
         BE-->>-FE: Thông báo nộp biên bản thành công
         
         LDR->>+FE: Xem xét biên bản PC03 -> Bấm "Phê duyệt"
-        FE->>+BE: POST /api/inspections/:id/approve
-        BE->>+DB: Cập nhật Inspection (status: APPROVED, approvedAt: NOW())
-        BE->>DB: Tự động sinh bản ghi Violation (status: OPEN, deadline: +10 ngày)
-        BE->>DB: Kích hoạt Trigger FR-03: Cộng 30đ phạt vi phạm -> Facility.riskScore = 70 (HIGH)
-        BE->>DB: Lưu RiskScoreHistory (scoreBefore: 58, scoreAfter: 66, trigger: INSPECTION_APPROVED)
+        FE->>+BE: PATCH /api/inspections/:id/approve
+        BE->>+DB: Cập nhật Inspection (status: APPROVED, approvedAt: NOW(), pdfHash SHA-256)
+        BE->>DB: Tự động sinh bản ghi Violation (severity: MAJOR, status: OPEN)
+        BE->>DB: Kích hoạt Trigger FR-03: Tính lại 4 nhóm (+8đ vi phạm MAJOR) -> Facility.riskScore = 66 (HIGH)
+        BE->>DB: Lưu RiskAssessment & RiskScoreHistory (scoreBefore: 58, scoreAfter: 66, trigger: INSPECTION_APPROVED)
         BE->>DB: Ghi nhật ký AuditLog
         DB-->>-BE: Transaction thành công
-        BE-->>-FE: Cập nhật cơ sở sang chấm đỏ (HIGH) trên Bản đồ số GIS
+        BE-->>-FE: Cập nhật cơ sở Nhựa Duy Tân sang chấm đỏ (HIGH) trên Bản đồ số GIS
     end
 
     rect rgb(254, 243, 199)
         Note over OWN,DB: BƯỚC 2: CHỦ CƠ SỞ NỘP MINH CHỨNG KHẮC PHỤC (FR-07, FR-08)
         OWN->>+FE: Đăng nhập Cổng Doanh nghiệp (/doanh-nghiep/login)
-        FE->>+BE: GET /api/owner/violations
-        BE-->>-FE: Danh sách vi phạm (vio-001: Bình chữa cháy hết hạn)
-        OWN->>FE: Bấm "Báo cáo khắc phục" -> Chọn ảnh chụp hóa đơn/tem nạp bình mới
-        FE->>+BE: POST /api/violations/:id/report-fix (kèm file ảnh)
-        BE->>+DB: Upload ảnh lên MinIO bucket 'pccc-documents' (Private)
-        BE->>DB: Tạo ViolationEvidence (uploadedBy: OWNER, accessLevel: OFFICER_AND_OWNER)
-        BE->>DB: Cập nhật Violation (status: FIXING)
+        FE->>+BE: GET /api/violations?facilityId=:id
+        BE-->>-FE: Danh sách vi phạm của cơ sở (1 vi phạm MAJOR đang OPEN)
+        OWN->>FE: Bấm "Nộp ảnh minh chứng khắc phục" -> Chọn ảnh chụp hóa đơn/tem nạp bình mới
+        FE->>+BE: POST /api/violations/:id/evidences (multipart JPG/PNG <= 10MB + note)
+        BE->>+DB: Upload ảnh qua StorageService (MinIO bucket 'pccc-documents' Private / local signed)
+        BE->>DB: Tạo ViolationEvidence (uploadedByRole: OWNER, accessLevel: OFFICER_AND_OWNER)
+        BE->>DB: Cập nhật Violation (status: FIXING) & ghi AuditLog
         DB-->>-BE: Lưu thành công
         BE-->>-FE: Thông báo "Đã gửi minh chứng, chờ Cán bộ nghiệm thu"
     end
 
     rect rgb(240, 253, 244)
-        Note over INS,DB: BƯỚC 3 & 4: CÁN BỘ NGHIỆM THU ĐẠT & HỆ THỐNG TỰ ĐỘNG GIẢM ĐIỂM RỦI RO
-        INS->>+FE: Mở xem yêu cầu nghiệm thu vi phạm vio-001
-        FE->>+BE: GET /api/violations/:id/evidences (Xin Presigned URL)
-        BE->>+DB: Kiểm tra quyền truy cập (Chống IDOR) -> Ký Presigned URL MinIO (5 phút)
-        DB-->>-BE: Trả về link an toàn
+        Note over INS,DB: BƯỚC 3 & 4: CÁN BỘ NGHIỆM THU ĐẠT & HỆ THỐNG TỰ ĐỘNG GIẢM ĐIỂM RỦI RO (66 -> 58)
+        INS->>+FE: Mở xem chi tiết vi phạm chờ nghiệm thu trên /violations-incidents
+        FE->>+BE: GET /api/violations/:id (Trả kèm Presigned URL 5 phút cho từng ảnh minh chứng)
+        BE->>+DB: Kiểm tra quyền truy cập (Chống IDOR) -> Ký Presigned URL 5 phút
+        DB-->>-BE: Trả về danh sách ViolationEvidence kèm link an toàn
         BE-->>-FE: Hiển thị ảnh minh chứng rõ nét trên modal
         
-        INS->>FE: Bấm "Xác nhận đạt yêu cầu" (Nghiệm thu hoàn tất)
-        FE->>+BE: POST /api/violations/:id/verify-resolve
-        BE->>+DB: Cập nhật Violation (status: RESOLVED, resolvedAt: NOW())
-        BE->>DB: Cập nhật ViolationEvidence (isVerified: true, verifiedById: inspectorId)
+        INS->>FE: Bấm "Xác nhận nghiệm thu (Đạt)"
+        FE->>+BE: POST /api/violations/:id/verify-resolve ({ decision: "APPROVED", reviewNote })
+        BE->>+DB: Cập nhật Violation (status: RESOLVED, resolvedAt: NOW(), resolutionNote)
         
-        Note over BE,DB: BƯỚC 4: KÍCH HOẠT TRIGGER GIẢM ĐIỂM TỰ ĐỘNG
-        BE->>DB: Thuật toán tự trừ 30đ phạt -> Facility.riskScore = 40 (MEDIUM - Vàng)
-        BE->>DB: Ghi bản ghi RiskScoreHistory (scoreBefore: 66, scoreAfter: 58, trigger: VIOLATION_RESOLVED)
+        Note over BE,DB: BƯỚC 4: KÍCH HOẠT TRIGGER GIẢM ĐIỂM TỰ ĐỘNG (66 -> 58)
+        BE->>DB: Tính lại toàn bộ 4 nhóm (bỏ vi phạm RESOLVED) -> Facility.riskScore = 58 (MEDIUM - Vàng)
+        BE->>DB: Ghi RiskAssessment & RiskScoreHistory (scoreBefore: 66, scoreAfter: 58, trigger: VIOLATION_RESOLVED)
         BE->>DB: Ghi nhận AuditLog hoàn tất nghiệm thu
         DB-->>-BE: Transaction hoàn tất
-        BE-->>-FE: Thông báo nghiệm thu thành công! Điểm rủi ro cơ sở hạ về 40đ (An toàn)
+        BE-->>-FE: Thông báo nghiệm thu thành công! Điểm rủi ro hạ 66 -> 58 (MEDIUM), Bản đồ đổi Đỏ -> Vàng
     end
 ```
 
@@ -464,7 +464,7 @@ erDiagram
         string inspectionId FK
         int scoreBefore
         int scoreAfter
-        string triggerEvent "INSPECTION_APPROVED | VIOLATION_RESOLVED"
+        string triggerEvent "INSPECTION_APPROVED | VIOLATION_RESOLVED | INCIDENT_REPORTED"
         datetime recordedAt
     }
 
