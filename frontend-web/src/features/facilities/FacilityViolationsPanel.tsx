@@ -13,8 +13,8 @@ import './facilityViolations.css';
 const statusOptions = [{ value: '', label: 'Tất cả trạng thái' }, ...violationStatuses.map((value) => ({ value, label: violationStatusLabels[value] }))];
 const severityOptions = [{ value: '', label: 'Tất cả mức độ' }, ...violationSeverities.map((value) => ({ value, label: violationSeverityLabels[value] }))];
 
-export function FacilityViolationsPanel({ facility, navigationKey }: {
-  facility: ViolationFacilityContext; navigationKey: string;
+export function FacilityViolationsPanel({ facility, navigationKey, refreshVersion = 0, onRefreshFacility }: {
+  facility: ViolationFacilityContext; navigationKey: string; refreshVersion?: number; onRefreshFacility?: () => void;
 }) {
   const session = useAuthStore();
   const id = useId();
@@ -42,6 +42,12 @@ export function FacilityViolationsPanel({ facility, navigationKey }: {
     });
     return () => cancelAnimationFrame(frame);
   }, [selected]);
+  const observedRefresh = useRef(refreshVersion);
+  useEffect(() => {
+    if (observedRefresh.current === refreshVersion) return;
+    observedRefresh.current = refreshVersion;
+    refresh();
+  }, [refreshVersion, refresh]);
   const result = list.data;
   const targetPage = result ? Math.max(1, Math.min(result.meta.page, result.meta.totalPages)) : filters.page;
   const correctingPage = !!result && targetPage !== filters.page;
@@ -57,7 +63,7 @@ export function FacilityViolationsPanel({ facility, navigationKey }: {
   return <section className="facility-violations" aria-labelledby={id + '-title'}>
     <div className="violation-heading"><div><h2 ref={headingRef} tabIndex={-1} id={id + '-title'}>Vi phạm PCCC</h2>
       <p role="status" aria-live="polite">{data ? <>{violationNumberFormat.format(data.meta.total)} vi phạm{filtered ? ' phù hợp bộ lọc' : ' được ghi nhận'}</> : loading ? 'Đang tải danh sách…' : 'Theo dõi vi phạm và tình trạng khắc phục.'}</p>
-    </div><button type="button" className="violation-button" disabled={loading || list.status === 'idle'} onClick={refresh} aria-label="Làm mới danh sách vi phạm">
+    </div><button type="button" className="violation-button" disabled={loading || list.status === 'idle'} onClick={() => { refresh(); onRefreshFacility?.(); }} aria-label="Làm mới danh sách vi phạm">
       <RefreshCw size={18} strokeWidth={1.75} aria-hidden="true" />Làm mới</button></div>
     {notice && isViolationSessionCurrent(notice) && <p className="violation-upload-success" role="status">Đã nộp minh chứng thành công.{list.error ? ' Chưa tải lại được danh sách vi phạm.' : ''}</p>}
     <div className="violation-filters">
@@ -88,7 +94,7 @@ export function FacilityViolationsPanel({ facility, navigationKey }: {
         Sau<ChevronRight size={16} aria-hidden="true" /></button></div>
     </nav>}
     {selectedCurrent && <FacilityViolationDetailDialog key={selected.id} facility={facility} violationId={selected.id}
-      navigationKey={navigationKey} onClose={() => { returnFocus.current = selected.owner; setSelected(null); }}
+      navigationKey={navigationKey} refreshVersion={refreshVersion} onClose={() => { returnFocus.current = selected.owner; setSelected(null); }}
       onUploaded={() => { setNotice(captureViolationSession()); refresh(); }}
       listRefreshError={notice && isViolationSessionCurrent(notice) ? list.error?.message : undefined} />}
   </section>;

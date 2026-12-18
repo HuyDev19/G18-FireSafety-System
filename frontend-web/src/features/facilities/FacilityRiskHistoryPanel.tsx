@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, Check, Copy } from 'lucide-react';
 import type { FacilitiesErrorCode, FacilityRiskHistory } from './facilities.types';
+import type { FacilitiesApiError } from './facilities.api';
 import type { FacilityRiskHistoryResource } from './useFacilityRiskHistory';
 
 const eventLabels = new Map<string, string>([
@@ -123,8 +124,9 @@ function HistoryRow({ entry }: { entry: FacilityRiskHistory }) {
   </tr>;
 }
 
-export function FacilityRiskHistoryPanel({ history, onRetry }: {
-  history: FacilityRiskHistoryResource; onRetry: () => void;
+export function FacilityRiskHistoryPanel({ history, onRetry, onRefresh, refreshing = false, refreshError }: {
+  history: FacilityRiskHistoryResource; onRetry: () => void; onRefresh?: () => void;
+  refreshing?: boolean; refreshError?: FacilitiesApiError | null;
 }) {
   const id = useId();
   const headingId = 'risk-history-heading-' + id;
@@ -151,11 +153,14 @@ export function FacilityRiskHistoryPanel({ history, onRetry }: {
     if (table) observer.observe(table);
     return () => observer.disconnect();
   }, [hasRows]);
-  const busy = history.status === 'loading';
+  const busy = history.status === 'loading' || refreshing;
   const canRetry = history.status === 'error'
     && !['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'].includes(history.error.code);
   return <section className="facilities-risk-history" aria-labelledby={headingId}>
-    <h3 id={headingId}>Lịch sử biến động điểm rủi ro</h3>
+    <div className="facilities-risk-history-toolbar"><h3 id={headingId}>Lịch sử biến động điểm rủi ro</h3>
+      {onRefresh && <button type="button" className="facilities-button" aria-disabled={busy || (history.status === 'error' && !canRetry)}
+        onClick={() => { if (!busy && !(history.status === 'error' && !canRetry)) onRefresh(); }}>Làm mới lịch sử</button>}</div>
+    {refreshError && <p className="facilities-detail-note" role="alert">Chưa cập nhật được lịch sử. Đang hiển thị dữ liệu gần nhất. {errors[refreshError.code]}</p>}
     {/* Keep announcements outside the busy container; do not make the entire table live. */}
     <p className="facilities-sr-only" role="status" aria-atomic="true">
       {busy ? 'Đang tải lịch sử biến động điểm rủi ro.'
@@ -163,7 +168,7 @@ export function FacilityRiskHistoryPanel({ history, onRetry }: {
         : history.status === 'success' ? 'Chưa có lịch sử biến động điểm rủi ro.' : ''}
     </p>
     <div aria-busy={busy}>
-      {busy && <div className="facilities-risk-history-skeleton" aria-hidden="true"><span /><span /><span /></div>}
+      {history.status === 'loading' && <div className="facilities-risk-history-skeleton" aria-hidden="true"><span /><span /><span /></div>}
       {history.status === 'error' && <div className="facilities-risk-history-state">
         <p role="alert">{errors[history.error.code]}</p>
         {canRetry && <button type="button" className="facilities-button" aria-label="Thử lại tải lịch sử biến động điểm rủi ro" onClick={onRetry}>Thử lại</button>}

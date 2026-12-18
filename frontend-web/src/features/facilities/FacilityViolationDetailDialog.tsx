@@ -12,12 +12,18 @@ import { canRetryViolation, formatViolationDate, violationAccessContext, type Vi
 import type { FacilityViolationDetail, ViolationUploadResult } from './facilityViolations.types';
 import './facilitiesExcel.css';
 
-export function FacilityViolationDetailDialog({ facility, violationId, navigationKey, onClose, onUploaded, listRefreshError }: {
+export function FacilityViolationDetailDialog({ facility, violationId, navigationKey, onClose, onUploaded, listRefreshError, refreshVersion = 0 }: {
   facility: ViolationFacilityContext; violationId: string; navigationKey: string; onClose: () => void;
-  onUploaded: () => void; listRefreshError?: string;
+  onUploaded: () => void; listRefreshError?: string; refreshVersion?: number;
 }) {
   const user = useAuthStore((state) => state.user);
   const { detail, refresh, retry } = useFacilityViolationDetail(facility.id, violationId, true, navigationKey);
+  const observedRefresh = useRef(refreshVersion);
+  useEffect(() => {
+    if (observedRefresh.current === refreshVersion) return;
+    observedRefresh.current = refreshVersion;
+    refresh();
+  }, [refreshVersion, refresh]);
   const [confirmed, setConfirmed] = useState<{ data: FacilityViolationDetail; owner: ViolationSession;
     source: FacilityViolationDetail | null; evidenceId: string } | null>(null);
   const [formOpen, setFormOpen] = useState(false);

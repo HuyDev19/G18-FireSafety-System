@@ -35,6 +35,8 @@ export function useFacilityDocuments(facilityId: string, query: DocumentsQuery =
   const key = JSON.stringify([facilityId, navigationKey, params]);
   const [attempt, setAttempt] = useState(0);
   const [sessionVersion, setSessionVersion] = useState(0);
+  const [requestVersion, setRequestVersion] = useState(0);
+  const [dataRevision, setDataRevision] = useState(0);
   const generation = useRef(0);
   const active = useRef<AbortController | null>(null);
   const refreshPending = useRef(false);
@@ -50,6 +52,7 @@ export function useFacilityDocuments(facilityId: string, query: DocumentsQuery =
     active.current = controller;
     const current = () => active.current === controller && generation.current === requestId
       && !controller.signal.aborted && currentSession(owner);
+    setRequestVersion((value) => value + 1);
     const unsubscribe = useAuthStore.subscribe(() => {
       if (!currentSession(owner)) {
         controller.abort();
@@ -75,6 +78,7 @@ export function useFacilityDocuments(facilityId: string, query: DocumentsQuery =
           issuedDate: row.issuedDate, expiresAt: row.expiresAt, issuingAuthority: row.issuingAuthority,
           version: row.version, expiryStatus: row.expiryStatus, mimeType: row.mimeType, fileSize: row.fileSize,
         })) };
+        setDataRevision((value) => value + 1);
         setSnapshot({ key, owner, attempt, resource: { status: data.data.length ? 'success' : 'empty', data, error: null, refreshing: false } });
       }, (error: unknown) => {
         if (!current()) return;
@@ -100,10 +104,10 @@ export function useFacilityDocuments(facilityId: string, query: DocumentsQuery =
     : same && snapshot.attempt === attempt ? snapshot.resource
     : { status: 'loading', data: same ? snapshot.resource.data : null, error: null, refreshing: !!(same && snapshot.resource.data) };
   const refresh = useCallback(() => {
-    if (!enabled || !currentSession(owner) || active.current || refreshPending.current) return;
+    if (!enabled || !currentSession(owner) || refreshPending.current) return;
     refreshPending.current = true;
     generation.current++;
     setAttempt((value) => value + 1);
   }, [enabled, owner]);
-  return { ...resource, refresh, retry: refresh };
+  return { ...resource, refresh, retry: refresh, requestVersion, dataRevision };
 }

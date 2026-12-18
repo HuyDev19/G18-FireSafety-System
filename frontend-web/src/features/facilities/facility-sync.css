@@ -1,0 +1,13 @@
+.facilities-detail-page .facilities-detail-toolbar,
+.facilities-detail-page .facilities-risk-history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.facilities-detail-page .facilities-detail-toolbar > button,
+.facilities-detail-page .facilities-risk-history-toolbar > button { flex-shrink: 0; }
+.facilities-detail-page .facilities-risk-history-toolbar { margin-bottom: 12px; }
+
+.facilities-detail-page :where(.facilities-detail-toolbar, .facilities-risk-history-toolbar) button[aria-disabled=true] { opacity: .55; cursor: not-allowed; }

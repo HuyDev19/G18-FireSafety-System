@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '../../stores/useAuthStore';
+import { captureViolationSession, isViolationSessionCurrent } from './facilityViolations.permissions';
 import { FacilitiesApiError, getFacilityById, isFacilitiesRequestCanceled } from './facilities.api';
 import type { FacilityDetail } from './facilities.types';
 
@@ -12,12 +13,15 @@ const loading: DetailResource = { status: 'loading', data: null, error: null };
 const fatalRefreshCodes = ['BAD_REQUEST', 'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'];
 
 export function useFacilityDetail(id: string, navigationKey: string) {
-  const user = useAuthStore((state) => state.user);
-  const token = useAuthStore((state) => state.token);
+  const session = useAuthStore();
+  const scope = JSON.stringify(session.user);
+  const owner = useMemo(captureViolationSession,
+    [session.user, session.token, session.refreshToken, session.isMfaAuthenticated, scope]);
+  const [sessionVersion, setSessionVersion] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
   const [snapshot, setSnapshot] = useState<{
-    id: string; navigationKey: string; user: typeof user; token: typeof token;
+    id: string; navigationKey: string; owner: typeof owner;
     attempt: number; result: DetailResource;
   } | null>(null);
   const snapshotRef = useRef(snapshot);
@@ -27,19 +31,30 @@ export function useFacilityDetail(id: string, navigationKey: string) {
   const [refreshError, setRefreshError] = useState<FacilitiesApiError | null>(null);
 
   useEffect(() => {
+    if (!isViolationSessionCurrent(owner)) { setSnapshot(null); return; }
     const controller = new AbortController();
     const requestGeneration = ++generation.current;
-    const keepPrevious = preservePreviousRef.current;
+    const previousDetail = snapshotRef.current;
+    const keepPrevious = preservePreviousRef.current && previousDetail?.id === id
+      && previousDetail.navigationKey === navigationKey && previousDetail.owner === owner
+      && previousDetail.result.status === 'success';
     let active = true;
     const current = () => active && !controller.signal.aborted
       && generation.current === requestGeneration
-      && useAuthStore.getState().user === user && useAuthStore.getState().token === token;
-    const unsubscribe = useAuthStore.subscribe((session) => {
-      if (session.user !== user || session.token !== token) controller.abort();
+      && isViolationSessionCurrent(owner);
+    const unsubscribe = useAuthStore.subscribe(() => {
+      if (!isViolationSessionCurrent(owner)) {
+        controller.abort();
+        if (generation.current === requestGeneration) {
+          generation.current++;
+          setSnapshot(null);
+          setSessionVersion((value) => value + 1);
+        }
+      }
     });
     const commit = (result: DetailResource) => {
       if (!current()) return;
-      const next = { id, navigationKey, user, token, attempt, result };
+      const next = { id, navigationKey, owner, attempt, result };
       snapshotRef.current = next;
       setSnapshot(next);
       preservePreviousRef.current = false;
@@ -55,7 +70,7 @@ export function useFacilityDetail(id: string, navigationKey: string) {
           const apiError = error instanceof FacilitiesApiError ? error : new FacilitiesApiError('UNKNOWN');
           const previous = snapshotRef.current;
           const canKeepPrevious = keepPrevious && previous?.id === id
-            && previous.navigationKey === navigationKey && previous.user === user && previous.token === token
+            && previous.navigationKey === navigationKey && previous.owner === owner && isViolationSessionCurrent(owner)
             && previous.result.status === 'success' && !fatalRefreshCodes.includes(apiError.code);
           if (current() && canKeepPrevious) {
             preservePreviousRef.current = false;
@@ -68,10 +83,10 @@ export function useFacilityDetail(id: string, navigationKey: string) {
       },
     );
     return () => { active = false; unsubscribe(); controller.abort(); };
-  }, [id, navigationKey, user, token, attempt]);
+  }, [id, navigationKey, owner, attempt, sessionVersion]);
 
   const sameResource = snapshot?.id === id && snapshot.navigationKey === navigationKey
-    && snapshot.user === user && snapshot.token === token;
+    && snapshot.owner === owner && isViolationSessionCurrent(owner);
   const currentAttempt = sameResource && snapshot.attempt === attempt;
   const hasPreviousDetail = sameResource && snapshot.result.status === 'success';
   const keepVisible = hasPreviousDetail && (preservePrevious || refreshError !== null);
@@ -89,7 +104,7 @@ export function useFacilityDetail(id: string, navigationKey: string) {
   function refresh() {
     const previous = snapshotRef.current;
     const canKeepPrevious = previous?.id === id && previous.navigationKey === navigationKey
-      && previous.user === user && previous.token === token && previous.result.status === 'success';
+      && previous.owner === owner && isViolationSessionCurrent(owner) && previous.result.status === 'success';
     preservePreviousRef.current = canKeepPrevious;
     setPreservePrevious(canKeepPrevious);
     setRefreshError(null);
