@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { getDocumentDownload, normalizeDocumentsError } from './documents.api';
+import { suggestedDocumentFilename } from './documents.presentation';
 import { currentSession, useDocumentsSession } from './useFacilityDocuments';
 import { DocumentStorageError, readDocumentBlob, trustedDocumentOrigins, trustedDocumentUrl } from './documents.storage';
 import type { DocumentsApiError } from './documents.types';
@@ -49,7 +50,7 @@ export function useDocumentDownload(facilityId: string, documentId: string, onDe
         if (!valid(controller)) return;
         const localUrl = URL.createObjectURL(blob); blobs.current.add(localUrl);
         const link = document.createElement('a');
-        link.href = localUrl; link.download = ''; link.rel = 'noopener noreferrer'; link.referrerPolicy = 'no-referrer';
+        link.href = localUrl; link.download = suggestedDocumentFilename(result.title, result.mimeType); link.rel = 'noopener noreferrer'; link.referrerPolicy = 'no-referrer';
         document.body.append(link); link.click(); link.remove();
         timers.current.push(window.setTimeout(() => { URL.revokeObjectURL(localUrl); blobs.current.delete(localUrl); }, 1000));
         setMessage('Đã chuyển tệp tới trình duyệt. Vui lòng kiểm tra danh sách tải xuống.');

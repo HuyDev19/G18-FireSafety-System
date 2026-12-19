@@ -1,6 +1,7 @@
 import { Role2Select } from "../equipments/Role2Select";
 import { EquipmentDateInput } from "../equipments/EquipmentDateInput";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { FacilitiesExcelDialogShell } from "./FacilitiesExcelDialogShell";
 import { normalizeDocumentsError, uploadDocument } from "./documents.api";
 import {
@@ -192,7 +193,7 @@ export function FacilityDocumentUploadDialog({
         : file?.type === "image/png"
           ? "PNG"
           : "Định dạng chưa hỗ trợ";
-  return (
+  return createPortal(
     <div className="facility-document-dialog facility-document-mutation">
       <FacilitiesExcelDialogShell
         title="Tải hồ sơ điện tử lên"
@@ -489,6 +490,7 @@ export function FacilityDocumentUploadDialog({
           </p>
         </form>
       </FacilitiesExcelDialogShell>
-    </div>
+    </div>,
+    globalThis.document.body,
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FacilitiesExcelDialogShell } from "./FacilitiesExcelDialogShell";
 import { deleteDocument, normalizeDocumentsError } from "./documents.api";
 import {
@@ -99,7 +100,7 @@ export function FacilityDocumentDeleteDialog({
   }
 
   const canDelete = !disabled && !reconciliationRequired && !deleting;
-  return (
+  return createPortal(
     <div className="facility-document-dialog facility-document-mutation">
       <FacilitiesExcelDialogShell
         title="Xác nhận xóa hồ sơ"
@@ -196,6 +197,7 @@ export function FacilityDocumentDeleteDialog({
           </div>
         )}
       </FacilitiesExcelDialogShell>
-    </div>
+    </div>,
+    globalThis.document.body,
   );
 }

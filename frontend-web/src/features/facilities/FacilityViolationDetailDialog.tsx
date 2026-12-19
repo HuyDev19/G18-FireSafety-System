@@ -33,7 +33,18 @@ export function FacilityViolationDetailDialog({ facility, violationId, navigatio
   const errorNotice = useRef<HTMLDivElement>(null);
   const dialogRoot = useRef<HTMLDivElement>(null);
   const restoreFormFocus = useRef(false);
-  const acknowledged = confirmed && isViolationSessionCurrent(confirmed.owner) ? confirmed : null;
+  const accessLost = !!detail.error && ['UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND'].includes(detail.error.code);
+  const staleConfirmation = !!confirmed && !isViolationSessionCurrent(confirmed.owner);
+  // An upload acknowledgement must never override a later access denial.
+  const acknowledged = !accessLost && !staleConfirmation ? confirmed : null;
+  useEffect(() => {
+    if (!accessLost && !staleConfirmation) return;
+    setConfirmed(null);
+    setFormOpen(false);
+    setSuccess(false);
+    restoreFormFocus.current = false;
+    // Hiding the form unmounts its preview and revokes its object URL.
+  }, [accessLost, staleConfirmation]);
   const serverFresh = !!acknowledged && detail.status === 'success' && detail.data !== acknowledged.source
     && detail.data.evidences.some((entry) => entry.id.toLowerCase() === acknowledged.evidenceId.toLowerCase());
   const data = acknowledged && !serverFresh ? acknowledged.data : detail.data;

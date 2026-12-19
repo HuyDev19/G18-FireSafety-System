@@ -190,6 +190,23 @@ function DocumentsContent({
       ? "Đang làm mới hồ sơ…"
       : "Đang tải hồ sơ…";
   const error = list.error;
+  const visibleMutationNotice: MutationNotice | null = reconciliation
+    ? mutationNotice?.kind === "alert" &&
+      (mutationNotice.phase === "reconciling" ||
+        mutationNotice.phase === "reconcileFailed")
+      ? mutationNotice
+      : {
+          requestVersion: reconciliation.requestVersion,
+          dataRevision: reconciliation.dataRevision,
+          kind: "alert",
+          phase:
+            mutationNotice?.phase === "refreshFailed"
+              ? "reconcileFailed"
+              : "reconciling",
+          message:
+            "Chưa xác định được kết quả thao tác. Vui lòng làm mới và kiểm tra danh sách hồ sơ trước khi thực hiện lại.",
+        }
+    : mutationNotice;
   function closeDetail() {
     setSelectedId(null);
     window.requestAnimationFrame(() =>
@@ -498,17 +515,19 @@ function DocumentsContent({
           )}
         </div>
       </header>
-      {mutationNotice && (
+      {visibleMutationNotice && (
         <div
           className={
             "documents-mutation-banner documents-mutation-banner-" +
-            mutationNotice.kind
+            visibleMutationNotice.kind
           }
-          role={mutationNotice.kind === "alert" ? "alert" : "status"}
-          aria-live={mutationNotice.kind === "alert" ? "assertive" : "polite"}
+          role={visibleMutationNotice.kind === "alert" ? "alert" : "status"}
+          aria-live={
+            visibleMutationNotice.kind === "alert" ? "assertive" : "polite"
+          }
         >
-          <p>{mutationNotice.message}</p>
-          {mutationNotice.phase === "reconcileFailed" && (
+          <p>{visibleMutationNotice.message}</p>
+          {visibleMutationNotice.phase === "reconcileFailed" && (
             <button
               type="button"
               className="documents-button"
@@ -518,7 +537,7 @@ function DocumentsContent({
               Làm mới để xác minh
             </button>
           )}
-          {mutationNotice.phase === "refreshFailed" && (
+          {visibleMutationNotice.phase === "refreshFailed" && (
             <button
               type="button"
               className="documents-button"
