@@ -1,0 +1,36 @@
+.facility-document-mutation .fac-excel-dialog { width: min(680px, 100%); }
+.facility-document-mutation .documents-mutation-form { display: grid; gap: 16px; }
+.facility-document-mutation .documents-mutation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.facility-document-mutation .documents-mutation-field { min-width: 0; }
+.facility-document-mutation .documents-mutation-field label { display: block; margin-bottom: 6px; color: #334155; font-weight: 600; }
+.facility-document-mutation .documents-mutation-field label span { color: #991b1b; }
+.facility-document-mutation .documents-mutation-field :is(input, select) { box-sizing: border-box; display: block; width: 100%; min-width: 0; min-height: 44px; padding: 9px 10px; border: 1px solid #8795a5; border-radius: 8px; background: #fff; color: #0f172a; font: inherit; }
+.facility-document-mutation .documents-mutation-field input[type=file] { padding: 7px; }
+.facility-document-mutation .documents-mutation-field :is(input, select):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.facility-document-mutation .documents-mutation-field [aria-invalid=true] { border-color: #b91c1c; }
+.facility-document-mutation .documents-mutation-help { margin: 6px 0 0; color: #475569; font-size: 13px; }
+.facility-document-mutation .documents-mutation-field-error, .facility-document-mutation .documents-mutation-error { margin: 6px 0 0; color: #991b1b; overflow-wrap: anywhere; }
+.facility-document-mutation .documents-mutation-status { margin: 0 0 12px; color: #334155; overflow-wrap: anywhere; }
+.facility-document-mutation .documents-mutation-reconcile { margin: 0 0 14px; padding: 12px; border: 1px solid #b45309; border-radius: 8px; background: #fffbeb; color: #78350f; }
+.facility-document-mutation .documents-mutation-reconcile p { margin: 0 0 10px; }
+.facility-document-mutation .documents-mutation-warning { padding: 12px; border-left: 4px solid #b91c1c; background: #fef2f2; color: #7f1d1d; }
+.facility-document-mutation .documents-delete-summary { overflow-wrap: anywhere; }
+.facility-document-mutation .documents-delete-summary h3 { margin: 0 0 12px; font-size: 16px; line-height: 24px; }
+.facility-document-mutation .documents-delete-summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
+.facility-document-mutation .documents-delete-summary dt { color: #475569; }
+.facility-document-mutation .documents-delete-summary dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.facility-document-mutation .documents-selected-file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.facility-document-mutation .documents-selected-file > span { min-width: 0; overflow-wrap: anywhere; }
+.facility-document-mutation .documents-button-danger { border-color: #991b1b; background: #991b1b; color: #fff; }
+.facility-document-mutation .documents-button-danger:hover:not(:disabled) { background: #7f1d1d; }
+.facility-documents .documents-reconciliation-controls { display: grid; flex: 1 1 100%; gap: 10px; min-width: 0; }
+.facility-documents .documents-reconciliation-controls p { margin: 0; }
+.facility-documents .documents-reconciliation-ack { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
+.facility-documents .documents-reconciliation-ack input { flex: 0 0 auto; width: 18px; height: 18px; margin: 2px 0 0; }
+.facility-documents .documents-button-danger { border-color: #991b1b; background: #991b1b; color: #fff; }
+.facility-documents .documents-button-danger:hover:not(:disabled) { background: #7f1d1d; }
+.facility-document-mutation :where(button, input, select):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .facility-document-mutation .documents-mutation-grid, .facility-document-mutation .documents-delete-summary dl { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .facility-document-mutation .fac-excel-footer { flex-wrap: wrap; }
+}
