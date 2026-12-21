@@ -132,4 +132,31 @@ describe('RiskService & calculateRiskScoreAndLevel - trọng số vi phạm và 
     expect(maxTotal.score).toBe(100);
     expect(maxTotal.riskLevel).toBe(RiskLevelCode.HIGH);
   });
+
+  it('recalculateFacilityRisk lọc chỉ sự cố FIRE trong 12 tháng ở truy vấn Prisma', async () => {
+    prisma.facility.findFirst.mockResolvedValue(makeFacilityRecord([], []));
+    const res = await service.recalculateFacilityRisk('fac-1');
+
+    const expectedTwelveMonthsAgo = new Date(
+      new Date('2026-12-20T09:00:00.000Z').getTime() - 365 * 24 * 60 * 60 * 1000,
+    );
+    expect(prisma.facility.findFirst).toHaveBeenCalledWith({
+      where: { id: 'fac-1', deletedAt: null },
+      include: expect.objectContaining({
+        violations: {
+          where: {
+            status: { not: 'RESOLVED' },
+            createdAt: { gte: expectedTwelveMonthsAgo },
+          },
+        },
+        incidents: {
+          where: {
+            occurredAt: { gte: expectedTwelveMonthsAgo },
+            incidentType: 'FIRE',
+          },
+        },
+      }),
+    });
+    expect(res.breakdown.historyScore).toBe(0);
+  });
 });
