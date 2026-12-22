@@ -151,8 +151,13 @@ async function main() {
     update: {
       fullName: 'Quản Trị Viên Hệ Thống',
       role: RoleCode.ADMIN,
+      areaCode: null,
       isActive: true,
       isTwoFactorEnabled: true,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      deletedAt: null,
       phone: '0901234567',
     },
     create: {
@@ -161,6 +166,7 @@ async function main() {
       fullName: 'Quản Trị Viên Hệ Thống',
       phone: '0901234567',
       role: RoleCode.ADMIN,
+      areaCode: null,
       isActive: true,
       isTwoFactorEnabled: true,
       mustChangePassword: false,
@@ -175,6 +181,10 @@ async function main() {
       areaCode: null,
       isActive: true,
       isTwoFactorEnabled: true,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      deletedAt: null,
       phone: '0908889999',
     },
     create: {
@@ -197,6 +207,11 @@ async function main() {
       role: RoleCode.LEADER,
       areaCode: 'Quận 7, TP. Thủ Đức',
       isActive: true,
+      isTwoFactorEnabled: true,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      deletedAt: null,
       phone: '0908887766',
     },
     create: {
@@ -207,6 +222,7 @@ async function main() {
       role: RoleCode.LEADER,
       areaCode: 'Quận 7, TP. Thủ Đức',
       isActive: true,
+      isTwoFactorEnabled: true,
       mustChangePassword: false,
     },
   });
@@ -218,6 +234,11 @@ async function main() {
       role: RoleCode.INSPECTOR,
       areaCode: 'Quận 1, Quận 3, Bình Tân',
       isActive: true,
+      isTwoFactorEnabled: false,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      deletedAt: null,
       phone: '0912345678',
     },
     create: {
@@ -228,6 +249,7 @@ async function main() {
       role: RoleCode.INSPECTOR,
       areaCode: 'Quận 1, Quận 3, Bình Tân',
       isActive: true,
+      isTwoFactorEnabled: false,
       mustChangePassword: false,
     },
   });
@@ -239,6 +261,11 @@ async function main() {
       role: RoleCode.INSPECTOR,
       areaCode: 'Quận 7, TP. Thủ Đức',
       isActive: true,
+      isTwoFactorEnabled: false,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      deletedAt: null,
       phone: '0912345679',
     },
     create: {
@@ -249,6 +276,7 @@ async function main() {
       role: RoleCode.INSPECTOR,
       areaCode: 'Quận 7, TP. Thủ Đức',
       isActive: true,
+      isTwoFactorEnabled: false,
       mustChangePassword: false,
     },
   });
@@ -268,7 +296,13 @@ async function main() {
     update: {
       fullName: 'Phạm Minh Tuấn - Đại diện Công ty CP SX Nhựa Duy Tân',
       role: RoleCode.OWNER,
+      areaCode: null,
       isActive: true,
+      isTwoFactorEnabled: false,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      deletedAt: null,
       phone: '0987654321',
     },
     create: {
@@ -277,7 +311,9 @@ async function main() {
       fullName: 'Phạm Minh Tuấn - Đại diện Công ty CP SX Nhựa Duy Tân',
       phone: '0987654321',
       role: RoleCode.OWNER,
+      areaCode: null,
       isActive: true,
+      isTwoFactorEnabled: false,
       mustChangePassword: false,
     },
   });
@@ -287,7 +323,13 @@ async function main() {
     update: {
       fullName: 'Nguyễn Thị Lan Anh - Đại diện Khách sạn Rex Sài Gòn',
       role: RoleCode.OWNER,
+      areaCode: null,
       isActive: true,
+      isTwoFactorEnabled: false,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      mustChangePassword: false,
+      deletedAt: null,
       phone: '0987654322',
     },
     create: {
@@ -296,12 +338,14 @@ async function main() {
       fullName: 'Nguyễn Thị Lan Anh - Đại diện Khách sạn Rex Sài Gòn',
       phone: '0987654322',
       role: RoleCode.OWNER,
+      areaCode: null,
       isActive: true,
+      isTwoFactorEnabled: false,
       mustChangePassword: false,
     },
   });
 
-  console.log(`   ✅ Đã khởi tạo 7 Users: ADMIN, 2 LEADER, 2 INSPECTOR, 2 OWNER (Password mặc định: password123)`);
+  console.log(`   ✅ Đã khởi tạo 7 Users (ADMIN + 2 LEADER bật 2FA; 2 INSPECTOR + 2 OWNER; Password: password123)`);
 
   // ============================================================================
   // 2. DANH MỤC LOẠI HÌNH CƠ SỞ (FR-02, FR-03, FR-04)
@@ -1302,7 +1346,9 @@ async function main() {
         longitude: f.lng,
         riskScore: f.riskScore,
         riskLevel: f.riskLevel,
+        riskOverridden: false,
         status: f.status,
+        deletedAt: null,
         lastInspectedAt: new Date(Date.now() - 45 * 24 * 60 * 60 * 1000), // Cách đây 45 ngày
         nextInspectionDue: new Date(Date.now() + 135 * 24 * 60 * 60 * 1000), // 135 ngày tới
       },
@@ -1405,23 +1451,42 @@ async function main() {
     }
   }
 
-  // Dọn liên kết seed cũ trên Cloud DB (chỉ gỡ đúng ownerUser/inspectorUser thừa, KHÔNG ghi đè tài khoản OWNER/phân công tạo mới qua UI)
-  const detachedOwners = await prisma.facility.updateMany({
-    where: {
-      ownerUserId: { in: [ownerUser.id, ...(legacyOwner ? [legacyOwner.id] : [])] },
-      code: { notIn: ['CS-HCM-BTA-001'] },
-    },
-    data: { ownerUserId: null },
-  });
-  const detachedInspectors = await prisma.facility.updateMany({
-    where: {
-      assignedInspectorId: inspectorUser.id,
-      district: { notIn: Array.from(INSPECTOR_1_DISTRICTS) },
-    },
-    data: { assignedInspectorId: null },
-  });
+  // Dọn liên kết seed cũ trên Cloud DB (gỡ liên kết OWNER/INSPECTOR mẫu bị gắn lệch khỏi cơ sở/địa bàn chuẩn, KHÔNG ghi đè tài khoản OWNER/phân công tạo mới qua UI)
+  const [detachedDuyTanOwners, detachedRexOwners, detachedInspectors1, detachedInspectors2] =
+    await Promise.all([
+      prisma.facility.updateMany({
+        where: {
+          ownerUserId: { in: [ownerUser.id, ...(legacyOwner ? [legacyOwner.id] : [])] },
+          code: { notIn: ['CS-HCM-BTA-001'] },
+        },
+        data: { ownerUserId: null },
+      }),
+      prisma.facility.updateMany({
+        where: {
+          ownerUserId: ownerRexUser.id,
+          code: { notIn: ['CS-HCM-Q1-001'] },
+        },
+        data: { ownerUserId: null },
+      }),
+      prisma.facility.updateMany({
+        where: {
+          assignedInspectorId: inspectorUser.id,
+          district: { notIn: Array.from(INSPECTOR_1_DISTRICTS) },
+        },
+        data: { assignedInspectorId: null },
+      }),
+      prisma.facility.updateMany({
+        where: {
+          assignedInspectorId: inspectorUser2.id,
+          district: { notIn: Array.from(INSPECTOR_2_DISTRICTS) },
+        },
+        data: { assignedInspectorId: null },
+      }),
+    ]);
+  const detachedOwnersCount = detachedDuyTanOwners.count + detachedRexOwners.count;
+  const detachedInspectorsCount = detachedInspectors1.count + detachedInspectors2.count;
   console.log(
-    `   ✅ Phân vùng dữ liệu demo: gỡ ${detachedOwners.count} liên kết OWNER thừa, ${detachedInspectors.count} liên kết INSPECTOR ngoài địa bàn`,
+    `   ✅ Phân vùng dữ liệu demo: gỡ ${detachedOwnersCount} liên kết OWNER thừa, ${detachedInspectorsCount} liên kết INSPECTOR ngoài địa bàn`,
   );
 
     // Khởi tạo Vi phạm mẫu để test quy trình 2 bước FR-07 và khớp kịch bản báo cáo tuần
@@ -1491,7 +1556,7 @@ async function main() {
         conclusion:
           'Hệ thống báo cháy tự động, họng nước vách tường, lối thoát nạn và khoảng cách ngăn cháy: ĐẠT. Tồn tại vi phạm: 02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ).',
         recommendation:
-          'Yêu cầu người đứng đầu cơ sở nạp sạc lại hoặc thay mới 02 bình chữa cháy MFZ4; hoàn thành trước ngày 26/11/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.',
+          'Yêu cầu người đứng đầu cơ sở nạp sạc lại hoặc thay mới 02 bình chữa cháy MFZ4; hoàn thành trước ngày 26/12/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.',
         remediationDeadline: PC03_REMEDIATION_DEADLINE,
       };
 
@@ -1537,6 +1602,9 @@ async function main() {
           inspectionId: pc03Inspection.id,
           severity: 'MAJOR',
           deadline: PC03_REMEDIATION_DEADLINE,
+          status: 'OPEN',
+          resolvedAt: null,
+          resolutionNote: null,
         },
       });
       // Vi phạm 2 (lối thoát nạn) đã bị loại khỏi kịch bản dùng chung -> xóa nếu còn từ lần seed trước

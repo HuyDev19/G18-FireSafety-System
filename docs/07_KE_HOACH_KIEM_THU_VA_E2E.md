@@ -23,7 +23,7 @@ Tài liệu này quy định phạm vi kiểm thử tự động, danh sách tà
 | :--- | :--- | :--- | :--- | :---: | :--- |
 | **`ADMIN`** | `admin@pccc.gov.vn` | `/admin-portal/login` | Toàn TP.HCM (40 cơ sở) | Bật | Quản trị người dùng, khóa/mở khóa, toàn quyền nghiệp vụ & Dashboard |
 | **`LEADER`** | `lanhdao@pccc.gov.vn` | `/admin-portal/login` | Toàn TP.HCM (`areaCode = null`) | Bật | Lập lịch, phê duyệt biên bản PC03, nghiệm thu vi phạm, ghi đè rủi ro |
-| **`LEADER`** | `lanhdao.q7@pccc.gov.vn` | `/admin-portal/login` | `Quận 7, TP. Thủ Đức` | Tắt | Kiểm thử cô lập địa bàn Lãnh đạo (không thấy/duyệt cơ sở ngoài địa bàn) |
+| **`LEADER`** | `lanhdao.q7@pccc.gov.vn` | `/admin-portal/login` | `Quận 7, TP. Thủ Đức` | Bật | Kiểm thử cô lập địa bàn Lãnh đạo (không thấy/duyệt cơ sở ngoài địa bàn) |
 | **`INSPECTOR`** | `canbo@pccc.gov.vn` | `/admin-portal/login` | `Quận 1, Quận 3, Bình Tân` | Tắt | Thực hiện kiểm tra PC03 tại Nhựa Duy Tân (`CS-HCM-BTA-001`) & Rex Sài Gòn; nghiệm thu vi phạm |
 | **`INSPECTOR`** | `canbo2@pccc.gov.vn` | `/admin-portal/login` | `Quận 7, TP. Thủ Đức` | Tắt | Kiểm thử chống IDOR chéo địa bàn (bị chặn `403` khi mở Nhựa Duy Tân ở Bình Tân) |
 | **`OWNER`** | `chucoso@duytan.vn` | `/doanh-nghiep/login` | Cơ sở `CS-HCM-BTA-001` (Nhựa Duy Tân) | Không | Nộp ảnh minh chứng khắc phục vi phạm (Bước 2 E2E), xem hồ sơ điện tử |
@@ -52,7 +52,7 @@ Tài liệu này quy định phạm vi kiểm thử tự động, danh sách tà
 | :--- | :--- | :--- | :--- |
 | **SEC-01** | Cấm tự đăng ký | Gọi `POST /api/auth/register` | Trả về `404` / `403`, không tồn tại luồng tự đăng ký. |
 | **SEC-02** | Tách cổng đăng nhập | Dùng tài khoản `OWNER` đăng nhập ở `/admin-portal/login` hoặc `INSPECTOR` đăng nhập ở `/doanh-nghiep/login` | Bị từ chối (`401`/`403`), không cấp JWT. |
-| **SEC-03** | Xác thực 2 lớp (MFA) | Đăng nhập `admin@pccc.gov.vn` / `lanhdao@pccc.gov.vn` bằng mật khẩu đúng | Trả về `{ mfaRequired: true, tempToken }`; chỉ cấp Access Token sau khi gọi `POST /api/auth/2fa/verify` với mã `code` TOTP hợp lệ. |
+| **SEC-03** | Xác thực 2 lớp (MFA) | Đăng nhập `admin@pccc.gov.vn`, `lanhdao@pccc.gov.vn`, `lanhdao.q7@pccc.gov.vn` bằng mật khẩu đúng | Trả về `{ mfaRequired: true, tempToken }`; chỉ cấp Access Token sau khi gọi `POST /api/auth/2fa/verify` với mã `code` TOTP hợp lệ. |
 | **SEC-04** | Chống Brute-force | Nhập sai mật khẩu 5 lần liên tiếp trên cùng 1 tài khoản | Tài khoản bị khóa tạm **15 phút** (`lockedUntil`), ghi nhận sự kiện vào `AuditLog`. |
 | **SEC-05** | Chống IDOR địa bàn | `canbo2@pccc.gov.vn` (Quận 7, Thủ Đức) gọi xem/sửa/nghiệm thu cơ sở hoặc vi phạm tại Bình Tân (`CS-HCM-BTA-001`) | Trả về `403 Forbidden`. |
 | **SEC-06** | Chống IDOR Chủ cơ sở | `chucoso@rexsaigon.vn` gọi xem hồ sơ hoặc nộp ảnh minh chứng cho vi phạm của `CS-HCM-BTA-001` | Trả về `403 Forbidden`. |
