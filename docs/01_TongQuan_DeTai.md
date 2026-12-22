@@ -157,10 +157,10 @@ Chúng tôi gồm:
 Đại diện Công ty trình bày tóm tắt việc thực hiện quy định PCCC. Đoàn kiểm tra đối soát thực tế 16 tiêu chí:
 - Hệ thống báo cháy tự động, họng nước chữa cháy vách tường: ĐẠT
 - Lối thoát nạn, khoảng cách ngăn cháy: ĐẠT
-- Tồn tại vi phạm: 04 bình chữa cháy bột ABC 8kg tại xưởng ép định hình đã hết hạn kiểm định áp suất (Không đạt Tiêu chí TC-04; Căn cứ Khoản 2 Điều 10 Nghị định 106/2025/NĐ-CP).
+- Tồn tại vi phạm: 02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ) (Không đạt Tiêu chí TC-07; Căn cứ Khoản 2 Điều 10 Nghị định 106/2025/NĐ-CP).
 
 2. Kiến nghị và biện pháp xử lý:
-- Yêu cầu người đứng đầu cơ sở tổ chức nạp sạc, kiểm định lại toàn bộ bình chữa cháy hết hạn; hoàn thành trước ngày 26/11/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.
+- Yêu cầu người đứng đầu cơ sở nạp sạc lại hoặc thay mới 02 bình chữa cháy MFZ4; hoàn thành trước ngày 26/11/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.
 
 Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thành 03 bản, mỗi bên giữ 01 bản.
 [Kèm Mã QR SHA-256 Xác Thực Tính Toàn Vẹn Biên Bản Điện Tử - FR-15]
@@ -177,7 +177,7 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 Để chứng minh tính nhất quán giữa **Yêu cầu nghiệp vụ ↔ CSDL Schema ↔ Giao diện Prototype** (và thống nhất dữ liệu dùng chung cho cả 2 nhánh kiểm thử ở Tháng 2 theo góp ý của Thầy Long), hệ thống thiết lập kịch bản thực tế khép kín trên **cùng một cơ sở, một biên bản PC03 và một vi phạm**:
 
 * **Đối tượng chuẩn dùng chung:** Cơ sở *"Công ty Cổ phần Sản xuất Nhựa Duy Tân"* (Mã: `CS-HCM-BTA-001`, Địa chỉ: 298 Hồ Học Lãm, phường An Lạc, quận Bình Tân, Loại hình: Nhà máy sản xuất, Điểm rủi ro ban đầu: `58/100` - Mức `MEDIUM`).
-* **Hành vi vi phạm mẫu:** *"02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ)"* (Mức độ `MAJOR`, Vi phạm Tiêu chí TC-07/TC-08, tham chiếu Nghị định 106/2025/NĐ-CP).
+* **Hành vi vi phạm mẫu:** *"02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ)"* (Mức độ `MAJOR`, Vi phạm Tiêu chí TC-07, tham chiếu Nghị định 106/2025/NĐ-CP).
 
 ### Bộ 7 Tài khoản Demo Chuẩn hóa & Phân bổ Phạm vi Địa bàn (`prisma/seed.ts`)
 
