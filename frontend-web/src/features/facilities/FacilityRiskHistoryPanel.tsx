@@ -10,6 +10,7 @@ import type { FacilitiesApiError } from "./facilities.api";
 import type { FacilityRiskHistoryResource } from "./useFacilityRiskHistory";
 
 const eventLabels = new Map<string, string>([
+  ["FACILITY_CREATED", "Khởi tạo hồ sơ cơ sở"],
   ["INCIDENT_REPORTED", "Ghi nhận sự cố cháy nổ"],
   ["INSPECTION_APPROVED", "Duyệt biên bản kiểm tra PC03"],
   ["VIOLATION_RESOLVED", "Nghiệm thu khắc phục vi phạm"],
