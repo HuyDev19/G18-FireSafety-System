@@ -59,20 +59,25 @@ describe('PublicRateLimitGuard', () => {
     expect(blocked.headers['Retry-After']).toBeGreaterThanOrEqual(1);
   });
 
-  it('tracks client IPs independently (including x-forwarded-for)', () => {
+  it('ignores spoofed x-forwarded-for headers and tracks real client IPs independently', () => {
     const config = {
       get: jest.fn((key: string) => (key === 'PUBLIC_RATE_LIMIT_MAX' ? 2 : undefined)),
     } as unknown as ConfigService;
     const guard = new PublicRateLimitGuard(config);
 
-    expect(guard.canActivate(createHttpContext({ forwardedFor: '203.0.113.1, 10.0.0.1' }).context)).toBe(true);
-    expect(guard.canActivate(createHttpContext({ forwardedFor: '203.0.113.1, 10.0.0.1' }).context)).toBe(true);
+    // Kẻ xấu đổi header X-Forwarded-For nhưng cùng IP thật vẫn bị tính chung bucket và chặn ở lần thứ 3
+    expect(
+      guard.canActivate(createHttpContext({ ip: '203.0.113.1', forwardedFor: '1.1.1.1' }).context),
+    ).toBe(true);
+    expect(
+      guard.canActivate(createHttpContext({ ip: '203.0.113.1', forwardedFor: '2.2.2.2' }).context),
+    ).toBe(true);
     expect(() =>
-      guard.canActivate(createHttpContext({ forwardedFor: '203.0.113.1' }).context),
+      guard.canActivate(createHttpContext({ ip: '203.0.113.1', forwardedFor: '3.3.3.3' }).context),
     ).toThrow(HttpException);
 
-    // IP khác vẫn được phép gọi bình thường
-    expect(guard.canActivate(createHttpContext({ forwardedFor: '203.0.113.2' }).context)).toBe(true);
+    // IP thật khác vẫn được phép gọi bình thường
+    expect(guard.canActivate(createHttpContext({ ip: '203.0.113.2' }).context)).toBe(true);
   });
 
   it('resets the counter once the window expires', () => {

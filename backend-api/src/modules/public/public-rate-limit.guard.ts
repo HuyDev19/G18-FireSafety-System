@@ -26,7 +26,6 @@ export class PublicRateLimitGuard implements CanActivate {
     const http = context.switchToHttp();
     const request = http.getRequest<{
       ip?: string;
-      headers?: Record<string, string | string[] | undefined>;
       socket?: { remoteAddress?: string };
     }>();
     const response = http.getResponse<{
@@ -77,16 +76,8 @@ export class PublicRateLimitGuard implements CanActivate {
 
   private resolveClientIp(request: {
     ip?: string;
-    headers?: Record<string, string | string[] | undefined>;
     socket?: { remoteAddress?: string };
   }): string {
-    const forwarded = request.headers?.['x-forwarded-for'];
-    if (typeof forwarded === 'string' && forwarded.trim()) {
-      return forwarded.split(',')[0].trim();
-    }
-    if (Array.isArray(forwarded) && forwarded.length > 0 && forwarded[0]) {
-      return forwarded[0].split(',')[0].trim();
-    }
     return request.ip || request.socket?.remoteAddress || 'unknown';
   }
 
