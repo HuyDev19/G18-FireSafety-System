@@ -321,7 +321,6 @@ export class PublicService {
         status: inspection.status,
         result: inspection.result,
         score: inspection.score,
-        conclusion: inspection.conclusion,
         startedAt: inspection.startedAt.toISOString(),
         finishedAt: inspection.finishedAt ? inspection.finishedAt.toISOString() : null,
         approvedAt: inspection.approvedAt ? inspection.approvedAt.toISOString() : null,

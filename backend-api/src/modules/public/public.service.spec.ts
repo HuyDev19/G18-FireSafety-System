@@ -404,6 +404,7 @@ describe('PublicService (FR-16 Public Lookup & PC03 QR Verification)', () => {
       expect(result.valid).toBe(true);
       expect(result.verificationStatus).toBe('VALID');
       expect(result.pdfHash).toBe(realHash);
+      expect((result.inspection as Record<string, unknown>).conclusion).toBeUndefined();
       expect(result.inspection).toEqual(
         expect.objectContaining({
           id: 'insp-1',
