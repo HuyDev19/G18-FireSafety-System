@@ -30,10 +30,10 @@ export class InspectionSubmitService {
       where: { id: scheduleId },
       select: {
         id: true, facilityId: true, inspectorId: true, status: true,
-        facility: { select: { id: true, facilityTypeId: true } },
+        facility: { select: { id: true, facilityTypeId: true, deletedAt: true } },
       },
     });
-    if (!schedule) {
+    if (!schedule || schedule.facility?.deletedAt) {
       throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     }
 

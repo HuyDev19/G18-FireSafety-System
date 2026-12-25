@@ -31,6 +31,7 @@ export class ScheduleLifecycleService {
       where: {
         status: { in: [ScheduleStatus.PLANNED, ScheduleStatus.IN_PROGRESS] },
         plannedDate: { lt: todayStart },
+        facility: { deletedAt: null },
       },
       data: { status: ScheduleStatus.OVERDUE },
     });
@@ -44,8 +45,9 @@ export class ScheduleLifecycleService {
   ) {
     const existing = await this.prisma.inspectionSchedule.findUnique({
       where: { id: scheduleId },
+      include: { facility: { select: { deletedAt: true } } },
     });
-    if (!existing) {
+    if (!existing || existing.facility?.deletedAt) {
       throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     }
 

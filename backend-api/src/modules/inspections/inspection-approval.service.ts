@@ -38,9 +38,14 @@ export class InspectionApprovalService {
   ) {
     const inspection = await this.prisma.inspection.findUnique({
       where: { id },
-      include: INSPECTION_INCLUDE,
+      include: {
+        ...INSPECTION_INCLUDE,
+        facility: {
+          select: { ...INSPECTION_INCLUDE.facility.select, deletedAt: true },
+        },
+      },
     });
-    if (!inspection) {
+    if (!inspection || inspection.facility?.deletedAt) {
       throw new NotFoundException('Không tìm thấy biên bản kiểm tra');
     }
 

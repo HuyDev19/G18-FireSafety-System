@@ -108,7 +108,9 @@ export class SchedulesService {
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(100, Math.max(1, query.limit ?? 20));
     const skip = (page - 1) * limit;
-    const where: Prisma.InspectionScheduleWhereInput = {};
+    const where: Prisma.InspectionScheduleWhereInput = {
+      facility: { deletedAt: null },
+    };
     if (currentUser.role === RoleCode.INSPECTOR) {
       where.inspectorId = currentUser.id;
     } else {
@@ -116,7 +118,9 @@ export class SchedulesService {
       const areaFilter = buildAreaFilter(currentUser);
       const leaderFilter = leaderDistrictFilter(currentUser);
       const districtIns = [...(areaFilter.district?.in ?? []), ...(leaderFilter.district?.in ?? [])];
-      if (districtIns.length > 0) where.facility = { district: { in: districtIns } };
+      if (districtIns.length > 0) {
+        where.facility = { deletedAt: null, district: { in: districtIns } };
+      }
     }
     if (query.facilityId) where.facilityId = query.facilityId;
     if (query.status) where.status = query.status;
@@ -133,19 +137,30 @@ export class SchedulesService {
 
   async findOne(currentUser: AuthenticatedUser, id: string, now: Date = new Date()) {
     await this.syncOverdueSchedules(now);
-    const schedule = await this.prisma.inspectionSchedule.findUnique({ where: { id }, include: SCHEDULE_INCLUDE });
+    const schedule = await this.prisma.inspectionSchedule.findUnique({
+      where: { id },
+      include: {
+        ...SCHEDULE_INCLUDE,
+        facility: { select: { ...SCHEDULE_INCLUDE.facility.select, deletedAt: true } },
+      },
+    });
     if (!schedule) throw new NotFoundException('Không tìm thấy lịch kiểm tra');
-    assertFacilityInScope(currentUser, schedule.facility.district);
+    const { deletedAt, ...facility } = schedule.facility;
+    if (deletedAt) throw new NotFoundException('Không tìm thấy lịch kiểm tra');
+    assertFacilityInScope(currentUser, facility.district);
     if (currentUser.role === RoleCode.INSPECTOR && schedule.inspectorId !== currentUser.id) {
       throw new ForbiddenException('Bạn không có quyền xem lịch kiểm tra của cán bộ khác');
     }
-    return schedule;
+    return { ...schedule, facility };
   }
 
   async updateStatus(currentUser: AuthenticatedUser, id: string, dto: UpdateScheduleStatusDto, ipAddress?: string, now: Date = new Date()) {
     await this.syncOverdueSchedules(now);
-    const existing = await this.prisma.inspectionSchedule.findUnique({ where: { id }, include: { facility: { select: { district: true } } } });
-    if (!existing) throw new NotFoundException('Không tìm thấy lịch kiểm tra');
+    const existing = await this.prisma.inspectionSchedule.findUnique({
+      where: { id },
+      include: { facility: { select: { district: true, deletedAt: true } } },
+    });
+    if (!existing || existing.facility?.deletedAt) throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     assertFacilityInScope(currentUser, existing.facility.district);
     const currentStatus = existing.status as ScheduleStatus;
     if (currentUser.role === RoleCode.INSPECTOR) {
