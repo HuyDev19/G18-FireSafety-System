@@ -148,12 +148,16 @@ describe('SchedulesService & SchedulesController RBAC', () => {
       );
     });
 
-    it('findAll LEADER Quận 1: where.facility.district.in = [Quận 1]', async () => {
+    it('findAll LEADER Quận 1: where.facility lọc deletedAt null và district [Quận 1]', async () => {
       prisma.inspectionSchedule.findMany.mockResolvedValue([]);
       prisma.inspectionSchedule.count.mockResolvedValue(0);
       await service.findAll(leaderScoped, { page: 1, limit: 20 }, now);
       expect(prisma.inspectionSchedule.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ facility: { district: { in: ['Quận 1'] } } }) }),
+        expect.objectContaining({
+          where: expect.objectContaining({
+            facility: { deletedAt: null, district: { in: ['Quận 1'] } },
+          }),
+        }),
       );
     });
 

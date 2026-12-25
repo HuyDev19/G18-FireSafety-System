@@ -35,15 +35,25 @@ export class InspectionsService {
   ) {
     const inspection = await this.prisma.inspection.findUnique({
       where: { id },
-      include: INSPECTION_INCLUDE,
+      include: {
+        ...INSPECTION_INCLUDE,
+        facility: {
+          select: { ...INSPECTION_INCLUDE.facility.select, deletedAt: true },
+        },
+      },
     });
     if (!inspection) {
       throw new NotFoundException('Không tìm thấy biên bản kiểm tra');
     }
+    const { deletedAt, ...facility } = inspection.facility;
+    if (deletedAt) {
+      throw new NotFoundException('Không tìm thấy biên bản kiểm tra');
+    }
 
-    this.assertAccess(currentUser, inspection);
+    const sanitized = { ...inspection, facility };
+    this.assertAccess(currentUser, sanitized);
 
-    return inspection;
+    return sanitized;
   }
 
   async getInspectionBySchedule(
@@ -58,11 +68,11 @@ export class InspectionsService {
         inspectorId: true,
         status: true,
         facility: {
-          select: { id: true, district: true, ownerUserId: true },
+          select: { id: true, district: true, ownerUserId: true, deletedAt: true },
         },
       },
     });
-    if (!schedule) {
+    if (!schedule || schedule.facility?.deletedAt) {
       throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     }
 
