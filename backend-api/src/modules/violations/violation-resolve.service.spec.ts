@@ -159,4 +159,46 @@ describe('ViolationResolveService', () => {
       expect.objectContaining({ action: 'REJECT_VIOLATION_RESOLUTION' }),
     );
   });
+
+  it.each([
+    ['MINOR', 'Nghiệm thu đạt khắc phục vi phạm PCCC (mức nhẹ)'],
+    ['MAJOR', 'Nghiệm thu đạt khắc phục vi phạm PCCC (mức nghiêm trọng)'],
+    ['CRITICAL', 'Nghiệm thu đạt khắc phục vi phạm PCCC (mức đặc biệt nghiêm trọng)'],
+  ])('APPROVED mức %s -> reason dễ đọc, không chứa UUID, giữ UUID trong AuditLog', async (
+    severity,
+    expectedReason,
+  ) => {
+    const violationUuid = '11111111-2222-4333-8444-555555555555';
+    prisma.violation.findUnique.mockResolvedValue({
+      ...violation('FIXING'),
+      id: violationUuid,
+      severity,
+    });
+    tx.violation.findUniqueOrThrow.mockResolvedValue({ id: violationUuid, status: 'RESOLVED' });
+
+    await service.verifyResolve(inspector, violationUuid, { decision: 'APPROVED' });
+
+    const opts = risk.recalculateFacilityRisk.mock.calls[0][1] as { reason: string };
+    expect(opts.reason).toBe(expectedReason);
+    expect(opts.reason).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
+    expect(opts.reason.length).toBeLessThan(200);
+    expect(audit.createLog).toHaveBeenCalledWith(
+      expect.objectContaining({ entityId: violationUuid }),
+    );
+  });
+
+  it('APPROVED khi không có severity -> bỏ phần mức độ, không chứa UUID', async () => {
+    const violationUuid = '22222222-3333-4444-8555-666666666666';
+    prisma.violation.findUnique.mockResolvedValue({
+      ...violation('FIXING'),
+      id: violationUuid,
+    });
+    tx.violation.findUniqueOrThrow.mockResolvedValue({ id: violationUuid, status: 'RESOLVED' });
+
+    await service.verifyResolve(inspector, violationUuid, { decision: 'APPROVED' });
+
+    const opts = risk.recalculateFacilityRisk.mock.calls[0][1] as { reason: string };
+    expect(opts.reason).toBe('Nghiệm thu đạt khắc phục vi phạm PCCC');
+    expect(opts.reason).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
+  });
 });
