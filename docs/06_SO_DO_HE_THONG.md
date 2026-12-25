@@ -138,11 +138,11 @@ flowchart LR
         end
 
         subgraph GRP_OWNER ["Nhóm Chủ cơ sở Tự theo dõi (Cổng /doanh-nghiep/login)"]
-            UC_OWN["• FR-01: Bắt buộc đổi mật khẩu lần đầu (mustChangePassword)<br/>• FR-02 & 08: Xem Hồ sơ số & Lịch kiểm tra của cơ sở mình<br/>• FR-07: Gửi ảnh báo cáo khắc phục vi phạm -> Chờ duyệt (report-fix)"]
+            UC_OWN["• FR-01: Bắt buộc đổi mật khẩu lần đầu (mustChangePassword)<br/>• FR-02 & 08: Xem Hồ sơ điện tử & Thông tin cơ sở mình<br/>• FR-07: Gửi ảnh minh chứng khắc phục vi phạm -> Chờ nghiệm thu (POST /api/violations/:id/evidences)"]
         end
 
         subgraph GRP_PUBLIC ["Cổng Tra cứu Công khai (Route /tra-cuu - Không cần Token)"]
-            UC_PUB["• FR-16: Tra cứu thông tin cơ sở & tình trạng PCCC công khai<br/>• Xem vị trí cơ sở trên Bản đồ công khai (/api/public/facilities - Rate limited)"]
+            UC_PUB["• FR-16: Tra cứu thông tin cơ sở & tình trạng PCCC công khai (/api/public/facilities - Rate limited)<br/>• FR-15 & 16: Quét / Xác thực mã QR SHA-256 biên bản PC03 (/api/public/inspections/verify)"]
         end
     end
 
@@ -249,7 +249,7 @@ sequenceDiagram
 ```mermaid
 %%{init: {'theme': 'base', 'flowchart': {'curve': 'stepAfter'}}}%%
 flowchart TD
-    START(["⚡ Kích hoạt khi: Tạo/Sửa Cơ sở | Đổi Thiết bị | Nộp Kiểm tra | Nghiệm thu Vi phạm/Sự cố"])
+    START(["⚡ Kích hoạt khi: Tạo/Sửa Cơ sở | Đổi Thiết bị | Duyệt Biên bản PC03 | Nghiệm thu Vi phạm/Sự cố"])
     
     subgraph CALC ["TÍNH TOÁN 4 NHÓM TIÊU CHÍ (Tổng tối đa 100 điểm)"]
         direction LR

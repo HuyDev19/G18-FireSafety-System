@@ -8,7 +8,7 @@ Tài liệu này quy định phạm vi kiểm thử tự động, danh sách tà
 
 | Tầng kiểm thử | Công cụ / Môi trường | Phạm vi & Mục tiêu đạt |
 | :--- | :--- | :--- |
-| **1. Kiểm thử đơn vị (Unit Test BE)** | Jest (`npm test` trong `backend-api`) | Kiểm tra toàn bộ nghiệp vụ cốt lõi: tính điểm rủi ro 4 nhóm, phân quyền/phạm vi địa bàn, lịch kiểm tra, biên bản PC03, vi phạm/sự cố, hồ sơ điện tử, API công khai & StorageService. **Yêu cầu: 100% PASS (hiện 51 suites / 388 tests).** |
+| **1. Kiểm thử đơn vị (Unit Test BE)** | Jest (`npm test` trong `backend-api`) | Kiểm tra toàn bộ nghiệp vụ cốt lõi: tính điểm rủi ro 4 nhóm, phân quyền/phạm vi địa bàn, lịch kiểm tra, biên bản PC03, vi phạm/sự cố, hồ sơ điện tử, API công khai & StorageService. **Yêu cầu: 100% PASS (hiện 61 suites / 472 tests đạt).** |
 | **2. Kiểm tra kiểu & Đóng gói (Build Gate)** | TypeScript (`tsc --noEmit`), NestJS Build, Vite Build | Chạy trên cả Backend và Frontend trong git worktree tách biệt trước mỗi lần merge vào `develop` và tự động qua GitHub Actions CI. **Yêu cầu: 0 lỗi TypeScript, 0 lỗi build.** |
 | **3. Kiểm thử Bảo mật & Phân quyền (API/Security QA)** | Kịch bản gọi API trực tiếp + Swagger trên Neon DB | Kiểm tra tách cổng đăng nhập, MFA TOTP, chống Brute-force (khóa 15 phút), chống IDOR theo địa bàn/chủ sở hữu, Rate Limit `/api/public`, ẩn thông tin nhạy cảm (PII) và Presigned URL hết hạn sau 5 phút. |
 | **4. Kiểm thử Luồng liên thông (E2E UI + DB)** | Trình duyệt thực tế (Desktop & Mobile) kết nối Neon Cloud DB | Chạy thông suốt 4 bước nghiệp vụ trên cơ sở mẫu **Công ty CP SX Nhựa Duy Tân (`CS-HCM-BTA-001`)**: `58 → 66 → 58`, đổi màu bản đồ GIS và xác thực mã QR biên bản PC03. |
@@ -33,7 +33,8 @@ Tài liệu này quy định phạm vi kiểm thử tự động, danh sách tà
 
 ## 3. Kịch bản Nghiệm thu Liên thông 4 Bước (E2E Demo Giữa kỳ)
 
-Đối tượng chuẩn: **Công ty CP Sản xuất Nhựa Duy Tân (`CS-HCM-BTA-001`, Bình Tân)** — điểm khởi điểm **58 điểm (`MEDIUM` — Màu Vàng)**.
+Đối tượng chuẩn: **Công ty CP Sản xuất Nhựa Duy Tân (`CS-HCM-BTA-001`, Bình Tân)** — mức nền khi không có vi phạm mở là **58 điểm (`MEDIUM` — Màu Vàng)**.
+*(Lưu ý dữ liệu `seed.ts`: Ngay sau khi chạy `npx prisma db seed`, Nhựa Duy Tân được tạo sẵn 01 biên bản PC03 mẫu và 01 vi phạm `MAJOR` đang mở ở mức **66 điểm (`HIGH`)** để có thể kiểm thử ngay từ Bước 2 → 3 → 4 về **58 điểm**, sau đó tiếp tục chạy trọn chu trình mới Bước 1A → 1B → 1C → 2 → 3 → 4: **58 → 66 → 58**).*
 
 | Bước | Tác nhân | Thao tác thực hiện trên hệ thống | Kết quả mong đợi (Tiêu chí Đạt) |
 | :---: | :--- | :--- | :--- |
@@ -58,7 +59,7 @@ Tài liệu này quy định phạm vi kiểm thử tự động, danh sách tà
 | **SEC-06** | Chống IDOR Chủ cơ sở | `chucoso@rexsaigon.vn` gọi xem hồ sơ hoặc nộp ảnh minh chứng cho vi phạm của `CS-HCM-BTA-001` | Trả về `403 Forbidden`. |
 | **SEC-07** | Chặn leo thang quyền | `OWNER` tự gọi `POST /api/violations/:id/verify-resolve` hoặc `POST /api/documents/upload` | Trả về `403 Forbidden`. |
 | **SEC-08** | Kiểm soát tệp & Presigned URL | Upload file giả mạo phần mở rộng (VD: `.exe` đổi tên thành `.png`) hoặc dung lượng > 10MB; kiểm tra URL xem ảnh | Từ chối `400 Bad Request` (sai định dạng / magic bytes) hoặc `413 Payload Too Large` (vượt quá 10MB tại tầng Multer). Link xem tệp hết hạn sau **5 phút**, không mở thư mục tĩnh công khai. |
-| **SEC-09** | Bảo mật Cổng Công khai | Gọi `GET /api/public/facilities` > 30 lần/phút từ cùng 1 IP; kiểm tra toàn bộ JSON trả về | Vượt ngưỡng trả `429 Too Many Requests`. JSON tuyệt đối không chứa `ownerName`, `ownerPhone`, `ownerEmail`, `ownerUserId`, `assignedInspectorId`. |
+| **SEC-09** | Bảo mật Cổng Công khai | Gọi `GET /api/public/facilities` > 30 lần/phút từ cùng 1 IP (kể cả khi giả mạo xoay header `X-Forwarded-For`); kiểm tra toàn bộ JSON trả về của `facilities` và `inspections/verify` | Vượt ngưỡng trả `429 Too Many Requests` (không thể vượt bằng `X-Forwarded-For`). JSON tuyệt đối không chứa `ownerName`, `ownerPhone`, `ownerEmail`, `ownerUserId`, `assignedInspectorId` hay `conclusion` nội dung vi phạm. |
 | **SEC-10** | Chuẩn hóa lọc quận/huyện | Gọi `GET /api/public/facilities?district=Quận 1`, `?district=Quận Bình Tân`, `?district=TP.Thủ Đức` | `Quận 1` **không** dính `Quận 10`/`11`; `Quận Bình Tân` khớp `Bình Tân`; `TP.Thủ Đức` và `TP. Thủ Đức` đều khớp. |
 
 ---
@@ -82,4 +83,4 @@ Trước khi Leader phê duyệt bất kỳ Pull Request nào vào nhánh `devel
    npx tsc --noEmit
    npm run build
    ```
-4. **Nghiệm thu nghiệp vụ:** Xác nhận các tình huống biên (QA checklist) và không làm hỏng luồng E2E `58 → 66 → 58`.
+4. **Kiểm tra bản đóng gói thật (Production Preview Gate trước Demo):** Cấu hình `VITE_DOCUMENT_STORAGE_ORIGINS` trong `frontend-web/.env`, chạy `npm run build` và `npm run preview`, mở trình duyệt thật bật F12 (0 lỗi Console đỏ, 0 request `404`/`500` ngầm) xác nhận xem trước/tải xuống hồ sơ điện tử FR-08 và toàn luồng E2E `58 → 66 → 58` hoạt động mượt mà.
