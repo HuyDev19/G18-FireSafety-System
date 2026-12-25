@@ -22,6 +22,28 @@ import {
 } from './inspection-rules';
 import { INSPECTION_INCLUDE } from './inspection-include';
 
+const RESULT_LABELS: Record<string, string> = {
+  PASSED: 'Đạt',
+  CONDITIONAL: 'Đạt có điều kiện',
+  FAILED: 'Không đạt',
+};
+
+function buildApprovalReason(
+  result: string | null | undefined,
+  items: ReadonlyArray<{ result: string; criteria?: { isMandatory?: boolean } }>,
+): string {
+  const failItems = items.filter((item) => item.result === 'FAIL');
+  const failCount = failItems.length;
+  const inferred =
+    failCount === 0
+      ? 'PASSED'
+      : failItems.some((item) => item.criteria?.isMandatory)
+        ? 'FAILED'
+        : 'CONDITIONAL';
+  const label = (result ? RESULT_LABELS[result] : undefined) ?? RESULT_LABELS[inferred];
+  return `Duyệt biên bản kiểm tra PC03: kết quả ${label}, ${failCount} tiêu chí không đạt`;
+}
+
 @Injectable()
 export class InspectionApprovalService {
   constructor(
@@ -165,7 +187,7 @@ export class InspectionApprovalService {
           tx,
           performedByUserId: currentUser.id,
           triggerEvent: 'INSPECTION_APPROVED',
-          reason: `Duyệt Biên bản PC03 (${id})`,
+          reason: buildApprovalReason(inspection.result, inspection.items),
         },
       );
 

@@ -16,6 +16,20 @@ const NOT_FIXING_MESSAGE = 'Chỉ nghiệm thu vi phạm đang ở trạng thái
 const ALREADY_HANDLED_MESSAGE =
   'Vi phạm đã được xử lý hoặc không ở trạng thái FIXING';
 
+const SEVERITY_LABELS: Record<string, string> = {
+  MINOR: 'nhẹ',
+  MAJOR: 'nghiêm trọng',
+  CRITICAL: 'đặc biệt nghiêm trọng',
+};
+
+function buildResolveReason(severity?: string | null): string {
+  const label = severity ? SEVERITY_LABELS[severity] : undefined;
+  if (!label) {
+    return 'Nghiệm thu đạt khắc phục vi phạm PCCC';
+  }
+  return `Nghiệm thu đạt khắc phục vi phạm PCCC (mức ${label})`;
+}
+
 @Injectable()
 export class ViolationResolveService {
   constructor(
@@ -75,6 +89,7 @@ export class ViolationResolveService {
     violation: {
       facilityId: string;
       inspectionId: string | null;
+      severity?: string | null;
       facility: { riskScore: number };
     },
     reviewNote: string | undefined,
@@ -98,7 +113,7 @@ export class ViolationResolveService {
         {
           tx,
           performedByUserId: currentUser.id,
-          reason: `Nghiệm thu khắc phục vi phạm (${id})`,
+          reason: buildResolveReason(violation.severity),
           triggerEvent: 'VIOLATION_RESOLVED',
           inspectionId: violation.inspectionId ?? undefined,
         },
