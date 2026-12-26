@@ -53,7 +53,7 @@ export async function legacyAssignees(signal: AbortSignal) {
 }
 
 export async function legacyList(page: number, query: RegisterQuery, signal: AbortSignal,
-  readReport: (id: string, signal: AbortSignal) => Promise<Inspection | null>) {
+  readReport: (schedule: ScheduleRow, signal: AbortSignal) => Promise<Inspection | null>) {
   const dates: Record<string, string> = {};
   if (query.fromDate) dates.fromDate = query.fromDate;
   if (query.toDate) dates.toDate = query.toDate;
@@ -67,7 +67,7 @@ export async function legacyList(page: number, query: RegisterQuery, signal: Abo
   // Bound the number of by-schedule requests in flight when filtering by report status.
   for (let i = 0; i < candidates.length; i += 6) {
     const batch = await Promise.all(candidates.slice(i, i + 6).map(async s => {
-      const report = await readReport(s.id, signal);
+      const report = await readReport(s, signal);
       return { ...s, facility: { ...s.facility, ward: s.facility.ward ?? '', district: s.facility.district ?? '' },
         lastEditedByName: null, inspection: report && { ...report, lastEditedByName: null } };
     }));

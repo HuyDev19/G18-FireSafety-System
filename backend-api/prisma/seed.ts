@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient, RoleCode, RiskLevelCode, FacilityStatus } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
+import { calculateRiskScoreAndLevel } from '../src/modules/facilities/risk.service';
 import { buildInspectionHash } from '../src/modules/inspections/inspection-rules';
 
 const prisma = new PrismaClient();
@@ -133,6 +134,51 @@ async function seedInspectionExamples() {
     });
     console.log(`   ✅ PC03 ${code}: /inspections/${scheduleId}`);
   }
+}
+
+const DEMO_FACILITY_CODE = 'CS-HCM-BTA-001'; // Nhựa Duy Tân
+// Mốc demo sau khi duyệt PC03: 58 + 8đ MAJOR = 66 (HIGH). Khi nghiệm thu RESOLVED sẽ hạ về 58 (MEDIUM).
+const DEMO_RISK = { score: 66, riskLevel: RiskLevelCode.HIGH };
+const SEED_ASSESSOR = 'Hệ thống tự động chấm điểm ban đầu';
+
+// Chấm điểm FR-03 từ dữ liệu thật trong DB, cùng cách đếm với RiskService.recalculateFacilityRisk,
+// để điểm seed không nhảy khi hệ thống tính lại lần đầu.
+async function calculateSeedRisk(facilityId: string, isDemo: boolean) {
+  const now = new Date();
+  const since = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+  const facility = await prisma.facility.findUniqueOrThrow({
+    where: { id: facilityId },
+    include: {
+      facilityType: true,
+      equipments: true,
+      violations: { where: { status: { not: 'RESOLVED' }, createdAt: { gte: since } } },
+      incidents: { where: { occurredAt: { gte: since }, incidentType: 'FIRE' } },
+    },
+  });
+  const rules = facility.facilityType.requiredEquipments as unknown as { code: string; minQuantity?: number }[];
+  let required = 0;
+  let missing = 0;
+  for (const rule of rules) {
+    const minimum = Math.max(1, rule.minQuantity ?? 1);
+    const available = facility.equipments
+      .filter((e) => e.categoryCode === rule.code && e.condition === 'GOOD' && e.expiresAt > now)
+      .reduce((sum, e) => sum + e.quantity, 0);
+    required += minimum;
+    missing += Math.max(0, minimum - available);
+  }
+  const major = facility.violations.filter((v) => v.severity === 'CRITICAL' || v.severity === 'MAJOR').length;
+  const result = calculateRiskScoreAndLevel({
+    baseTypeScore: facility.facilityType.baseRiskScore,
+    areaM2: facility.areaM2,
+    floors: facility.floors,
+    requiredEquipCount: required,
+    missingOrExpiredEquipCount: missing,
+    // Vi phạm MAJOR của Duy Tân được nạp ở bước 6, sau bước chấm điểm này.
+    majorViolationCount12m: isDemo ? 1 : major,
+    minorViolationCount12m: isDemo ? 0 : facility.violations.length - major,
+    fireIncidentCount12m: isDemo ? 0 : facility.incidents.length,
+  });
+  return isDemo ? { ...result, ...DEMO_RISK } : result;
 }
 
 async function main() {
@@ -548,8 +594,6 @@ async function main() {
       ownerEmail: 'chucoso@rexsaigon.vn',
       lat: 10.77587887447524,
       lng: 106.70135315416914,
-      riskScore: 40,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -567,8 +611,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q1-002@demo.local',
       lat: 10.772674972923484,
       lng: 106.69802238945226,
-      riskScore: 55,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -586,8 +628,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q1-003@demo.local',
       lat: 10.778212689316788,
       lng: 106.70163278174063,
-      riskScore: 42,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -605,8 +645,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q1-004@demo.local',
       lat: 10.771839940030757,
       lng: 106.70449910869338,
-      riskScore: 27,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     // --- QUẬN 3 ---
@@ -625,8 +663,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q3-001@demo.local',
       lat: 10.77869265474936,
       lng: 106.68521571352638,
-      riskScore: 32,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -644,8 +680,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q3-002@demo.local',
       lat: 10.779485794940006,
       lng: 106.69458612305567,
-      riskScore: 30,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -663,8 +697,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q3-003@demo.local',
       lat: 10.783751597801237,
       lng: 106.69450737360991,
-      riskScore: 29,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -682,8 +714,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q3-004@demo.local',
       lat: 10.778027847278526,
       lng: 106.6838150168805,
-      riskScore: 66,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     // --- QUẬN 5 ---
@@ -702,8 +732,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q5-001@demo.local',
       lat: 10.750538426900357,
       lng: 106.65599151926097,
-      riskScore: 66,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -721,8 +749,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q5-002@demo.local',
       lat: 10.756386715644176,
       lng: 106.66306591756808,
-      riskScore: 51,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -740,8 +766,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q5-003@demo.local',
       lat: 10.75798061818228,
       lng: 106.65954745724044,
-      riskScore: 45,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -759,8 +783,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q5-004@demo.local',
       lat: 10.75816101503901,
       lng: 106.67370005725728,
-      riskScore: 34,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -778,8 +800,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q5-005@demo.local',
       lat: 10.75916626759773,
       lng: 106.6634987280614,
-      riskScore: 65,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     // --- QUẬN 7 ---
@@ -798,8 +818,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q7-001@demo.local',
       lat: 10.728703106715885,
       lng: 106.71892150653522,
-      riskScore: 43,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -817,8 +835,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q7-002@demo.local',
       lat: 10.741540100734566,
       lng: 106.70061297754143,
-      riskScore: 32,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -836,8 +852,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q7-003@demo.local',
       lat: 10.732639943243742,
       lng: 106.71808247857767,
-      riskScore: 32,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -855,8 +869,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q7-004@demo.local',
       lat: 10.75441317588773,
       lng: 106.7322102662635,
-      riskScore: 57,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -874,8 +886,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q7-005@demo.local',
       lat: 10.763429393721413,
       lng: 106.73643163443444,
-      riskScore: 68,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     // --- QUẬN 10 ---
@@ -894,8 +904,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q10-001@demo.local',
       lat: 10.768938110106824,
       lng: 106.670212055667,
-      riskScore: 45,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -913,8 +921,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q10-002@demo.local',
       lat: 10.770944238616032,
       lng: 106.6700019705331,
-      riskScore: 43,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -932,8 +938,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q10-003@demo.local',
       lat: 10.76408191675291,
       lng: 106.6646700307123,
-      riskScore: 66,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -951,8 +955,6 @@ async function main() {
       ownerEmail: 'cs-hcm-q10-004@demo.local',
       lat: 10.772444242986808,
       lng: 106.65780773375724,
-      riskScore: 37,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     // --- BÌNH THẠNH ---
@@ -971,8 +973,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bth-001@demo.local',
       lat: 10.795348953064678,
       lng: 106.72200834209507,
-      riskScore: 32,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -990,8 +990,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bth-002@demo.local',
       lat: 10.801678605768329,
       lng: 106.69884030676657,
-      riskScore: 48,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1009,8 +1007,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bth-003@demo.local',
       lat: 10.812777777892883,
       lng: 106.7152610743526,
-      riskScore: 58,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1028,8 +1024,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bth-004@demo.local',
       lat: 10.797432155885764, 
       lng: 106.70547237989251,
-      riskScore: 25,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     // --- GÒ VẤP ---
@@ -1048,8 +1042,6 @@ async function main() {
       ownerEmail: 'cs-hcm-gv-001@demo.local',
       lat: 10.825493805465266,
       lng: 106.68697147529295,
-      riskScore: 30,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1067,8 +1059,6 @@ async function main() {
       ownerEmail: 'cs-hcm-gv-002@demo.local',
       lat: 10.844465805999121, 
       lng: 106.65574881131809,
-      riskScore: 66,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1086,8 +1076,6 @@ async function main() {
       ownerEmail: 'cs-hcm-gv-003@demo.local',
       lat: 10.840570311900557,
       lng: 106.67567733163709,
-      riskScore: 53,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1105,8 +1093,6 @@ async function main() {
       ownerEmail: 'cs-hcm-gv-004@demo.local',
       lat: 10.835234197488544,
       lng: 106.66564505056736,
-      riskScore: 52,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     // --- BÌNH TÂN ---
@@ -1125,8 +1111,6 @@ async function main() {
       ownerEmail: 'chucoso@duytan.vn',
       lat: 10.721726054904853,
       lng: 106.61202838586914,
-      riskScore: 66, // Sau khi duyệt PC03 (58 + 8đ MAJOR) -> HIGH. Khi nghiệm thu RESOLVED sẽ hạ về 58 (MEDIUM)
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1144,8 +1128,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bta-002@demo.local',
       lat: 10.718060781242949,
       lng: 106.60659440865234,
-      riskScore: 32,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1163,8 +1145,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bta-003@demo.local',
       lat: 10.828208377346991,
       lng: 106.58816387152898,
-      riskScore: 73,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1182,8 +1162,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bta-004@demo.local',
       lat: 10.744051788883194,
       lng: 106.58886864199123,
-      riskScore: 56,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1201,8 +1179,6 @@ async function main() {
       ownerEmail: 'cs-hcm-bta-005@demo.local',
       lat: 10.743840304485223,
       lng: 106.61507592621363,
-      riskScore: 45,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     // --- TP. THỦ ĐỨC ---
@@ -1221,8 +1197,6 @@ async function main() {
       ownerEmail: 'cs-hcm-td-001@demo.local',
       lat: 10.826597661133594,
       lng: 106.79811903832342,
-      riskScore: 44,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1240,8 +1214,6 @@ async function main() {
       ownerEmail: 'cs-hcm-td-002@demo.local',
       lat: 10.827970021498867,
       lng: 106.72135147526812,
-      riskScore: 45,
-      riskLevel: RiskLevelCode.MEDIUM,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1259,8 +1231,6 @@ async function main() {
       ownerEmail: 'cs-hcm-td-003@demo.local',
       lat: 10.760654913438945,
       lng: 106.78727872503666,
-      riskScore: 71,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1278,8 +1248,6 @@ async function main() {
       ownerEmail: 'cs-hcm-td-004@demo.local',
       lat: 10.802218350130767,
       lng: 106.73963084134142,
-      riskScore: 32,
-      riskLevel: RiskLevelCode.LOW,
       status: FacilityStatus.ACTIVE,
     },
     {
@@ -1297,8 +1265,6 @@ async function main() {
       ownerEmail: 'cs-hcm-td-005@demo.local',
       lat: 10.778221864078345,
       lng: 106.76422172223236,
-      riskScore: 67,
-      riskLevel: RiskLevelCode.HIGH,
       status: FacilityStatus.ACTIVE,
     },
   ];
@@ -1344,8 +1310,6 @@ async function main() {
         ...(defaultInspectorId ? { assignedInspectorId: defaultInspectorId } : {}),
         latitude: f.lat,
         longitude: f.lng,
-        riskScore: f.riskScore,
-        riskLevel: f.riskLevel,
         riskOverridden: false,
         status: f.status,
         deletedAt: null,
@@ -1370,8 +1334,6 @@ async function main() {
         assignedInspectorId: defaultInspectorId,
         latitude: f.lat,
         longitude: f.lng,
-        riskScore: f.riskScore,
-        riskLevel: f.riskLevel,
         status: f.status,
         lastInspectedAt: new Date(Date.now() - 45 * 24 * 60 * 60 * 1000),
         nextInspectionDue: new Date(Date.now() + 135 * 24 * 60 * 60 * 1000),
@@ -1428,25 +1390,27 @@ async function main() {
       });
     }
 
-    // Ghi nhận bản ghi RiskAssessment ban đầu
-    const existingRisk = await prisma.riskAssessment.findFirst({
-      where: { facilityId: facility.id },
+    // Điểm rủi ro FR-03: tính sau khi đã có thiết bị
+    const risk = await calculateSeedRisk(facility.id, f.code === DEMO_FACILITY_CODE);
+    await prisma.facility.update({
+      where: { id: facility.id },
+      data: { riskScore: risk.score, riskLevel: risk.riskLevel },
     });
-    if (!existingRisk) {
+
+    // Ghi nhận bản ghi RiskAssessment ban đầu
+    const riskData = {
+      score: risk.score,
+      riskLevel: risk.riskLevel,
+      breakdown: { ...risk.breakdown },
+    };
+    // DB đã seed trước đây còn giữ điểm cũ: chỉ sửa bản ghi do seed tạo, không đụng lịch sử chấm điểm thật.
+    const { count } = await prisma.riskAssessment.updateMany({
+      where: { facilityId: facility.id, assessedBy: SEED_ASSESSOR },
+      data: riskData,
+    });
+    if (!count && !await prisma.riskAssessment.findFirst({ where: { facilityId: facility.id }, select: { id: true } })) {
       await prisma.riskAssessment.create({
-        data: {
-          facilityId: facility.id,
-          score: f.riskScore,
-          riskLevel: f.riskLevel,
-          breakdown: {
-            typeScore: f.riskScore >= 65 ? 25 : f.riskScore >= 35 ? 15 : 10,
-            scaleScore: f.floors >= 7 ? 20 : 10,
-            equipmentScore: f.riskScore >= 65 ? 18 : 5,
-            historyScore: f.riskScore >= 65 ? 15 : 0,
-          },
-          isManual: false,
-          assessedBy: 'Hệ thống tự động chấm điểm ban đầu',
-        },
+        data: { facilityId: facility.id, ...riskData, isManual: false, assessedBy: SEED_ASSESSOR },
       });
     }
   }

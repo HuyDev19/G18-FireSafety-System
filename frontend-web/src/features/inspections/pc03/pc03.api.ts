@@ -13,6 +13,7 @@ export type ScheduleRow = {
   id: string; plannedDate: string; updatedAt: string; status: 'PLANNED' | 'IN_PROGRESS' | 'OVERDUE' | 'COMPLETED' | 'CANCELLED';
   facility: { id: string; name: string; code: string; district?: string } & Partial<Pc03FacilityDetails>;
   inspector: { id: string; fullName: string };
+  rescheduleNote?: string | null;
 };
 export type Schedule = ScheduleRow & {
   facility: Pc03FacilityDetails & { district: string };
@@ -43,13 +44,6 @@ function get<T>(path: string, signal?: AbortSignal) {
   return apiClient.get<unknown, ApiResponse<T>>(path, { signal }).then(response => response.data);
 }
 
-export function missingEndpoint(error: unknown) {
-  if (!axios.isAxiosError(error)) return false;
-  const status = error.response?.status;
-  const message = String(error.response?.data?.message ?? '');
-  return (status === 404 && /^Cannot (GET|POST) /i.test(message)) || (status === 400 && /uuid is expected/i.test(message));
-}
-
 export function isOfflineError(error: unknown) {
   return (axios.isAxiosError(error) && !error.response && !axios.isCancel(error))
     || (error instanceof Error && 'code' in error && ['NETWORK_ERROR', 'TIMEOUT'].includes(String(error.code)));
@@ -71,11 +65,18 @@ export function listSchedules(page: number, signal: AbortSignal) {
   );
 }
 
-export function getReport(scheduleId: string, signal?: AbortSignal) {
-  return get<Inspection>('/inspections/by-schedule/' + scheduleId, signal).catch(error => {
+export async function getReport(schedule: Pick<ScheduleRow, 'id' | 'status' | 'rescheduleNote'>, signal?: AbortSignal) {
+  // Lưu nháp luôn chuyển lịch khỏi PLANNED; lịch chỉ quay lại PLANNED khi dời ngày, và dời ngày bắt buộc có ghi chú.
+  // Vì vậy lịch PLANNED chưa có ghi chú chắc chắn chưa có biên bản: không gọi API để tránh lỗi 404 trong tab Network.
+  if (schedule.status === 'PLANNED' && schedule.rescheduleNote === null) return null;
+  return get<Inspection | null>('/inspections/by-schedule/' + schedule.id, signal).catch(error => {
     if (axios.isAxiosError(error) && error.response?.status === 404) return null;
     throw error;
   });
+}
+
+export async function getLatestReport(scheduleId: string) {
+  return getReport(await get<ScheduleRow>('/schedules/' + scheduleId));
 }
 
 export function getCriteria(signal: AbortSignal) {
@@ -86,26 +87,25 @@ function hasPc03FacilityDetails(facility: ScheduleRow['facility']): facility is 
   return !!facility.facilityTypeId && facility.address !== undefined && facility.ward !== undefined && facility.ownerName !== undefined;
 }
 
+async function getScheduleContext(scheduleId: string, signal: AbortSignal): Promise<Pick<InspectionContext, 'schedule' | 'report'>> {
+  const row = await get<ScheduleRow>('/schedules/' + scheduleId, signal);
+  const report = await getReport(row, signal);
+  if (hasPc03FacilityDetails(row.facility)) {
+    return { schedule: { ...row, facility: { ...row.facility, district: row.facility.district ?? '' } }, report };
+  }
+  const { data: f } = await getFacilityById(row.facility.id, signal).catch((error: unknown) => {
+    if ((axios.isAxiosError(error) && error.response?.status === 403)
+      || (error instanceof FacilitiesApiError && error.status === 403)) {
+      throw new Error('Máy chủ chưa trả đủ thông tin cơ sở trong lịch kiểm tra. Vui lòng liên hệ quản trị viên cập nhật API.');
+    }
+    throw error;
+  });
+  return { schedule: { ...row, facility: { ...row.facility, ward: f.ward, district: f.district,
+    facilityTypeId: f.facilityTypeId, address: f.address, ownerName: f.ownerName } }, report };
+}
+
 export async function getContext(scheduleId: string, signal: AbortSignal): Promise<InspectionContext> {
-  const [context, allCriteria] = await Promise.all([
-    get<Pick<InspectionContext, 'schedule' | 'report'>>('/inspections/schedules/' + scheduleId, signal).catch(async error => {
-      if (!missingEndpoint(error)) throw error;
-      const [row, report] = await Promise.all([get<ScheduleRow>('/schedules/' + scheduleId, signal), getReport(scheduleId, signal)]);
-      if (hasPc03FacilityDetails(row.facility)) {
-        return { schedule: { ...row, facility: { ...row.facility, district: row.facility.district ?? '' } }, report };
-      }
-      const { data: f } = await getFacilityById(row.facility.id, signal).catch((error: unknown) => {
-        if ((axios.isAxiosError(error) && error.response?.status === 403)
-          || (error instanceof FacilitiesApiError && error.status === 403)) {
-          throw new Error('Máy chủ chưa trả đủ thông tin cơ sở trong lịch kiểm tra. Vui lòng liên hệ quản trị viên cập nhật API.');
-        }
-        throw error;
-      });
-      return { schedule: { ...row, facility: { ...row.facility, ward: f.ward, district: f.district,
-        facilityTypeId: f.facilityTypeId, address: f.address, ownerName: f.ownerName } }, report };
-    }),
-    getCriteria(signal),
-  ]);
+  const [context, allCriteria] = await Promise.all([getScheduleContext(scheduleId, signal), getCriteria(signal)]);
   return { ...context, criteria: allCriteria.filter(c => !c.facilityTypeId || c.facilityTypeId === context.schedule.facility.facilityTypeId) };
 }
 
@@ -137,18 +137,12 @@ export type RegisterRow = ScheduleRow & {
   facility: { ward: string; district: string }; updatedAt: string; lastEditedByName: string | null;
   inspection: (Pick<Inspection, 'id' | 'status' | 'score' | 'result' | 'updatedAt'> & { lastEditedByName: string | null }) | null;
 };
+// Backend chưa có GET /inspections, /inspections/assignees và /inspections/:id/audit-logs nên gọi thẳng các API đang có.
 export function listInspections(page: number, query: RegisterQuery, signal: AbortSignal) {
-  const params = Object.fromEntries(Object.entries(query).filter(([, value]) => value !== ''));
-  return apiClient.get<unknown, Page<RegisterRow>>('/inspections', { params: { ...params, page, limit: 20 }, signal }).catch(error => {
-    if (!missingEndpoint(error)) throw error;
-    return legacyList(page, query, signal, getReport);
-  });
+  return legacyList(page, query, signal, getReport);
 }
-export function listAssignees(signal: AbortSignal) {
-  return get<{ id: string; fullName: string }[]>('/inspections/assignees', signal).catch(error => {
-    if (!missingEndpoint(error)) throw error;
-    return legacyAssignees(signal);
-  });
+export function listAssignees(signal: AbortSignal): Promise<{ id: string; fullName: string }[]> {
+  return legacyAssignees(signal);
 }
 export function createSchedule(body: { inspectorId: string; facilityId: string; plannedDate: string; inspectionType: string }) {
   return apiClient.post<unknown, ApiResponse<ScheduleRow>>('/schedules', body).then(r => r.data);
@@ -159,14 +153,7 @@ export type AuditEntry = {
   changes: { field: string; before: unknown; after: unknown }[];
 };
 export function getAuditLogs(id: string, page: number, signal: AbortSignal) {
-  return apiClient.get<unknown, Page<AuditEntry>>('/inspections/' + id + '/audit-logs', { params: { page, limit: 10 }, signal }).catch(error => {
-    if (!missingEndpoint(error)) throw error;
-    return legacyAudit(id, page, signal);
-  });
-}
-export function recordPrint(id: string) { return apiClient.post('/inspections/' + id + '/print'); }
-export function reviseInspection(id: string, reason: string) {
-  return apiClient.post<unknown, ApiResponse<{ scheduleId: string }>>('/inspections/' + id + '/revisions', { reason }).then(r => r.data);
+  return legacyAudit(id, page, signal);
 }
 export const localDate = (date: string, time = false) => new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',

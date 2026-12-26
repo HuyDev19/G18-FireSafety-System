@@ -19,20 +19,38 @@ function printDateTime(value: string): string {
   return `${hour} giờ ${minute} phút ngày ${day} tháng ${month} năm ${year}`;
 }
 
+function printDate(value: string): string {
+  const [year, month, day] = value.split('-');
+  return day ? `${day}/${month}/${year}` : '';
+}
+
+// Mẫu PC03 chỉ ghi họ tên sau "Ông/bà", không kèm cấp bậc ("Trung úy Nguyễn Văn A").
+const RANK = /^(?:(?:thiếu|trung|thượng|đại)\s+(?:úy|uý|tá|tướng|sĩ|sỹ)|hạ\s+(?:sĩ|sỹ)|binh\s+(?:nhất|nhì))\s+/iu;
+
 const printName = (name: string) =>
-  name.trim().replace(/^(?:ông\/bà|ông|bà)(?=\s|[:.\-–]|$)\s*[:.\-–]?\s*/iu, '').toLocaleUpperCase('vi');
+  name.normalize('NFC').trim().replace(/^(?:ông\/bà|ông|bà)(?=\s|[:.\-–]|$)\s*[:.\-–]?\s*/iu, '')
+    .replace(RANK, '').toLocaleUpperCase('vi');
+
+// Tên tài khoản có thể kèm chức danh ("Nguyễn Văn A - Cán bộ Kiểm tra"); chức danh chỉ in ở cột Chức vụ.
+function splitTitle(name: string): [string, string] {
+  const match = /^(.*?\S)\s+[-–—]\s+(.*)$/.exec(name.trim());
+  return match ? [match[1], match[2]] : [name, ''];
+}
 
 function PrintPeople({ people }: { people: Person[] }) {
   const rows = people.filter(({ name, title }) => name.trim() || title.trim());
 
   return (
     <>
-      {(rows.length ? rows : people.slice(0, 1)).map(({ id, name, title }) => (
-        <p key={id} className="pc03-person">
-          <span>– Ông/bà: {filled(printName(name))}</span>
-          <span>Chức vụ: {filled(title)}</span>
-        </p>
-      ))}
+      {(rows.length ? rows : people.slice(0, 1)).map(({ id, name, title }) => {
+        const [personName, nameTitle] = splitTitle(name);
+        return (
+          <p key={id} className="pc03-person">
+            <span>– Ông/bà: {filled(printName(personName))}</span>
+            <span>Chức vụ: {filled(title.trim() || nameTitle)}</span>
+          </p>
+        );
+      })}
     </>
   );
 }
@@ -74,6 +92,9 @@ export function Pc03PrintReport({ draft, criteria, pdfHash }: { draft: Draft; cr
       <p className="pc03-text">
         <strong>Nội dung cơ sở trình bày: </strong>{filled(draft.facilityStatement)}
       </p>
+      <p className="pc03-text">
+        <strong>Kết quả khắc phục lần trước: </strong>{filled(draft.previousRemediation)}
+      </p>
 
       {groupCriteria(criteria).map(([title, rows]) => (
         <section key={title}>
@@ -101,6 +122,7 @@ export function Pc03PrintReport({ draft, criteria, pdfHash }: { draft: Draft; cr
 
       <h3>2. Kiến nghị:</h3>
       <p className="pc03-text">{filled(draft.recommendation)}</p>
+      <p><strong>Hạn khắc phục: </strong>{filled(printDate(draft.remediationDeadline))}</p>
 
       <section className="pc03-closing">
         <p>
