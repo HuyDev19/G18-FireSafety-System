@@ -171,6 +171,20 @@ export function suggestNextDate(planned: Date, riskLevel: RiskLevelCode): Date {
 }
 
 /**
+ * Chặn dời ngày đối với lịch đã hoàn thành hoặc đã hủy.
+ */
+export function assertRescheduleAllowed(currentStatus: ScheduleStatus): void {
+  if (
+    currentStatus === ScheduleStatus.CANCELLED ||
+    currentStatus === ScheduleStatus.COMPLETED
+  ) {
+    throw new BadRequestException(
+      'Không thể dời ngày lịch kiểm tra đã hoàn thành hoặc đã hủy',
+    );
+  }
+}
+
+/**
  * Kiểm tra chuyển đổi trạng thái hợp lệ và bắt buộc ghi chú khi dời ngày hoặc hủy lịch.
  */
 export function validateStatusTransition(
@@ -179,14 +193,8 @@ export function validateStatusTransition(
   isChangingDate: boolean,
   rescheduleNote?: string,
 ): void {
-  if (
-    isChangingDate &&
-    (currentStatus === ScheduleStatus.CANCELLED ||
-      currentStatus === ScheduleStatus.COMPLETED)
-  ) {
-    throw new BadRequestException(
-      'Không thể dời ngày lịch kiểm tra đã hoàn thành hoặc đã hủy',
-    );
+  if (isChangingDate) {
+    assertRescheduleAllowed(currentStatus);
   }
 
   if (targetStatus === ScheduleStatus.COMPLETED) {

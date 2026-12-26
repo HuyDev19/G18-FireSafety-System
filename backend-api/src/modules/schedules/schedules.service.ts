@@ -16,6 +16,7 @@ import { CreateScheduleDto } from './dto/create-schedule.dto';
 import { QuerySchedulesDto } from './dto/query-schedules.dto';
 import { UpdateScheduleStatusDto } from './dto/update-schedule-status.dto';
 import {
+  assertRescheduleAllowed,
   endOfUtcDay,
   getRecurrenceMonths,
   InspectionType,
@@ -171,6 +172,7 @@ export class SchedulesService {
     const isChangingDate = Boolean(dto.plannedDate) && new Date(dto.plannedDate).getTime() !== existing.plannedDate.getTime();
     let targetStatus = dto.status;
     if (isChangingDate) {
+      assertRescheduleAllowed(currentStatus);
       const newDate = new Date(dto.plannedDate);
       const todayStart = startOfUtcDay(now);
       if (newDate < todayStart) throw new BadRequestException('Ngày dự kiến mới không được sớm hơn đầu ngày hôm nay');

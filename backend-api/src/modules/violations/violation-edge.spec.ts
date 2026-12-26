@@ -116,7 +116,11 @@ describe('Module violations - ca biên nghiệm thu, minh chứng, quá hạn v�
     let prisma: { violation: { findUnique: jest.Mock }; $transaction: jest.Mock };
     let tx: {
       violationEvidence: { create: jest.Mock };
-      violation: { updateMany: jest.Mock; findUniqueOrThrow: jest.Mock };
+      violation: {
+        findUnique: jest.Mock;
+        updateMany: jest.Mock;
+        findUniqueOrThrow: jest.Mock;
+      };
     };
     let localDriver: { put: jest.Mock; createReadUrl: jest.Mock; remove: jest.Mock };
     let audit: { createLog: jest.Mock };
@@ -135,6 +139,7 @@ describe('Module violations - ca biên nghiệm thu, minh chứng, quá hạn v�
           })),
         },
         violation: {
+          findUnique: jest.fn().mockResolvedValue({ status: 'OPEN' }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'v-1', status: 'FIXING' }),
         },

@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { RoleCode } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -18,7 +22,11 @@ describe('ViolationEvidenceService', () => {
   let service: ViolationEvidenceService;
   let tx: {
     violationEvidence: { create: jest.Mock };
-    violation: { updateMany: jest.Mock; findUniqueOrThrow: jest.Mock };
+    violation: {
+      findUnique: jest.Mock;
+      updateMany: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
+    };
   };
   let prisma: { violation: { findUnique: jest.Mock }; $transaction: jest.Mock };
   let storage: {
@@ -62,6 +70,7 @@ describe('ViolationEvidenceService', () => {
     tx = {
       violationEvidence: { create: jest.fn().mockResolvedValue(evidenceRow) },
       violation: {
+        findUnique: jest.fn().mockResolvedValue({ status: 'OPEN' }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'v1', status: 'FIXING' }),
       },
@@ -164,5 +173,31 @@ describe('ViolationEvidenceService', () => {
     storage.uploadFile.mockRejectedValue(new BadRequestException('Tệp rỗng'));
     await expect(service.uploadEvidence(owner, 'v1', file, {})).rejects.toThrow('Tệp rỗng');
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('trước tx là OPEN nhưng trong tx đã RESOLVED -> 400 và xóa tệp đã lưu', async () => {
+    prisma.violation.findUnique.mockResolvedValue(violation('OPEN'));
+    tx.violation.findUnique.mockResolvedValue({ status: 'RESOLVED' });
+
+    await expect(service.uploadEvidence(owner, 'v1', file, {})).rejects.toThrow(
+      new BadRequestException(
+        'Vi phạm đã được khắc phục, không thể nộp thêm ảnh',
+      ),
+    );
+    expect(tx.violationEvidence.create).not.toHaveBeenCalled();
+    expect(storage.deleteFile).toHaveBeenCalledWith('evidences/x.jpg');
+    expect(audit.createLog).not.toHaveBeenCalled();
+  });
+
+  it('trong tx không còn bản ghi vi phạm -> 404 và xóa tệp đã lưu', async () => {
+    prisma.violation.findUnique.mockResolvedValue(violation('OPEN'));
+    tx.violation.findUnique.mockResolvedValue(null);
+
+    await expect(service.uploadEvidence(owner, 'v1', file, {})).rejects.toThrow(
+      new NotFoundException('Không tìm thấy vi phạm'),
+    );
+    expect(tx.violationEvidence.create).not.toHaveBeenCalled();
+    expect(storage.deleteFile).toHaveBeenCalledWith('evidences/x.jpg');
+    expect(audit.createLog).not.toHaveBeenCalled();
   });
 });
