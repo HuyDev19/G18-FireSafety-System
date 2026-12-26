@@ -1,13 +1,18 @@
 /**
  * Quy tắc tính toán lịch kiểm tra PCCC (FR-05).
- * - Ngày được chuẩn hóa theo múi UTC.
- * - Ngày làm việc là Thứ 2 đến Thứ 6; chưa xét ngày lễ.
+ * - Ngày làm việc, ngày lễ và mốc hôm nay chuẩn hóa theo giờ VN (UTC+7).
+ * - Giữ startOfUtcDay/endOfUtcDay cho bộ lọc fromDate/toDate của findAll.
  */
 import { BadRequestException } from '@nestjs/common';
 import { RiskLevelCode } from '@prisma/client';
 
 /** Số ngày làm việc tối thiểu phải báo trước cho lịch định kỳ (NĐ 105/2025 Điều 14) */
 export const MIN_NOTICE_WORKING_DAYS = 3;
+
+/** Độ lệch múi giờ Việt Nam Asia/Ho_Chi_Minh (UTC+7, không có giờ mùa hè). */
+export const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Danh sách ngày nghỉ lễ, Tết năm 2026-2027 (YYYY-MM-DD, giờ UTC).
@@ -84,57 +89,102 @@ export function toUtcDateKey(date: Date): string {
 }
 
 /**
- * Kiểm tra một ngày có phải ngày làm việc hay không (Thứ 2 - Thứ 6 và không thuộc ngày lễ).
+ * Chuyển Date sang chuỗi 'YYYY-MM-DD' theo giờ Việt Nam (UTC+7).
+ */
+export function toVnDateKey(date: Date): string {
+  return new Date(date.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Lấy thứ trong tuần (0=CN .. 6=T7) theo giờ Việt Nam (UTC+7).
+ */
+export function getVnDayOfWeek(date: Date): number {
+  return new Date(date.getTime() + VN_OFFSET_MS).getUTCDay();
+}
+
+/**
+ * Thời điểm UTC tương ứng 00:00:00.000 giờ Việt Nam của ngày VN chứa `date`.
+ */
+export function startOfVnDay(date: Date): Date {
+  const shifted = new Date(date.getTime() + VN_OFFSET_MS);
+  const utcMidnight = Date.UTC(
+    shifted.getUTCFullYear(),
+    shifted.getUTCMonth(),
+    shifted.getUTCDate(),
+    0,
+    0,
+    0,
+    0,
+  );
+  return new Date(utcMidnight - VN_OFFSET_MS);
+}
+
+/**
+ * Thời điểm UTC tương ứng 23:59:59.999 giờ Việt Nam của ngày VN chứa `date`.
+ */
+export function endOfVnDay(date: Date): Date {
+  return new Date(startOfVnDay(date).getTime() + MS_PER_DAY - 1);
+}
+
+/**
+ * Thời điểm UTC tương ứng 00:00:00.000 giờ Việt Nam của ngày kế tiếp.
+ */
+export function startOfNextVnDay(date: Date): Date {
+  return new Date(startOfVnDay(date).getTime() + MS_PER_DAY);
+}
+
+/**
+ * Kiểm tra một ngày có phải ngày làm việc theo giờ VN (T2-T6, trừ ngày lễ).
  */
 export function isWorkingDay(
   date: Date,
   holidays: ReadonlySet<string> = VIETNAM_HOLIDAYS_2026_2027,
 ): boolean {
-  const day = date.getUTCDay();
+  const day = getVnDayOfWeek(date);
   if (day < 1 || day > 5) {
     return false;
   }
-  return !holidays.has(toUtcDateKey(date));
+  return !holidays.has(toVnDateKey(date));
 }
 
 /**
- * Cộng thêm `n` ngày làm việc tính từ ngày `from` (bỏ qua Thứ 7, Chủ nhật và ngày lễ).
+ * Cộng thêm `n` ngày làm việc theo giờ VN tính từ ngày chứa `from`.
  */
 export function addWorkingDays(
   from: Date,
   n: number,
   holidays: ReadonlySet<string> = VIETNAM_HOLIDAYS_2026_2027,
 ): Date {
-  const current = startOfUtcDay(from);
+  let cursorMs = startOfVnDay(from).getTime();
   let remaining = Math.max(0, Math.floor(n));
   while (remaining > 0) {
-    current.setUTCDate(current.getUTCDate() + 1);
-    if (isWorkingDay(current, holidays)) {
+    cursorMs += MS_PER_DAY;
+    if (isWorkingDay(new Date(cursorMs), holidays)) {
       remaining -= 1;
     }
   }
-  return current;
+  return new Date(cursorMs);
 }
 
 /**
- * Đếm số ngày làm việc từ sau ngày `from` đến hết ngày `to` (theo lịch UTC, T2-T6, trừ ngày lễ).
+ * Đếm số ngày làm việc theo giờ VN từ sau ngày `from` đến hết ngày `to`.
  */
 export function countWorkingDaysBetween(
   from: Date,
   to: Date,
   holidays: ReadonlySet<string> = VIETNAM_HOLIDAYS_2026_2027,
 ): number {
-  const start = startOfUtcDay(from);
-  const end = startOfUtcDay(to);
-  if (end.getTime() <= start.getTime()) {
+  const startMs = startOfVnDay(from).getTime();
+  const endMs = startOfVnDay(to).getTime();
+  if (endMs <= startMs) {
     return 0;
   }
 
   let count = 0;
-  const cursor = new Date(start);
-  while (cursor.getTime() < end.getTime()) {
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-    if (isWorkingDay(cursor, holidays)) {
+  let cursorMs = startMs;
+  while (cursorMs < endMs) {
+    cursorMs += MS_PER_DAY;
+    if (isWorkingDay(new Date(cursorMs), holidays)) {
       count += 1;
     }
   }

@@ -41,7 +41,8 @@ describe('schedule-rules', () => {
     it('addWorkingDays bỏ qua cuối tuần chính xác', () => {
       const friday = new Date('2026-11-27T08:00:00.000Z');
       const result = addWorkingDays(friday, 3);
-      expect(result.toISOString()).toBe('2026-12-02T00:00:00.000Z');
+      // 00:00 giờ VN ngày 2026-12-02 = 2026-12-01T17:00:00.000Z
+      expect(result.toISOString()).toBe('2026-12-01T17:00:00.000Z');
     });
   });
 
@@ -86,7 +87,8 @@ describe('schedule-rules', () => {
     it('addWorkingDays và countWorkingDaysBetween bỏ qua ngày lễ và cuối tuần', () => {
       const wed = new Date('2026-12-30T08:00:00.000Z');
       const mon = new Date('2027-01-04T09:00:00.000Z');
-      expect(addWorkingDays(wed, 2).toISOString()).toBe('2027-01-04T00:00:00.000Z');
+      // 00:00 giờ VN ngày 2027-01-04 = 2027-01-03T17:00:00.000Z
+      expect(addWorkingDays(wed, 2).toISOString()).toBe('2027-01-03T17:00:00.000Z');
       expect(countWorkingDaysBetween(wed, mon)).toBe(2);
     });
   });
