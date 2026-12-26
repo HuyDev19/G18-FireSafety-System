@@ -24,8 +24,12 @@ function printDate(value: string): string {
   return day ? `${day}/${month}/${year}` : '';
 }
 
+// Mẫu PC03 chỉ ghi họ tên sau "Ông/bà", không kèm cấp bậc ("Trung úy Nguyễn Văn A").
+const RANK = /^(?:(?:thiếu|trung|thượng|đại)\s+(?:úy|uý|tá|tướng|sĩ|sỹ)|hạ\s+(?:sĩ|sỹ)|binh\s+(?:nhất|nhì))\s+/iu;
+
 const printName = (name: string) =>
-  name.trim().replace(/^(?:ông\/bà|ông|bà)(?=\s|[:.\-–]|$)\s*[:.\-–]?\s*/iu, '').toLocaleUpperCase('vi');
+  name.normalize('NFC').trim().replace(/^(?:ông\/bà|ông|bà)(?=\s|[:.\-–]|$)\s*[:.\-–]?\s*/iu, '')
+    .replace(RANK, '').toLocaleUpperCase('vi');
 
 // Tên tài khoản có thể kèm chức danh ("Nguyễn Văn A - Cán bộ Kiểm tra"); chức danh chỉ in ở cột Chức vụ.
 function splitTitle(name: string): [string, string] {
