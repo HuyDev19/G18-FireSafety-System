@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { RoleCode } from '../../../types/pccc.types';
 import { BUTTON, DETAIL_CARD, FIELD_INPUT, FIELD_LABEL, STATUS_COLORS } from './constants';
 import { AuditTimeline } from './AuditTimeline';
@@ -9,7 +9,7 @@ import { draftFromInspection, draftPayload, EMPTY_ITEM, withFacility, type Draft
 import { InspectionChecklist } from './InspectionChecklist';
 import { InspectionReview } from './InspectionReview';
 import { ReportFields } from './ReportFields';
-import { errorMessage, getCriteria, getReport, isOfflineError, missingEndpoint, recordPrint, reportLabels, reviseInspection, reviewReport, saveReport, submitReport, type Decision, type Inspection, type RiskChange } from './pc03.api';
+import { errorMessage, getCriteria, getLatestReport, isOfflineError, reportLabels, reviewReport, saveReport, submitReport, type Decision, type Inspection, type RiskChange } from './pc03.api';
 import { storeCache, type CachedInspection } from './pc03Cache';
 import { useOnlineStatus } from './useOnlineStatus';
 import { normalizePdfHash } from './verification';
@@ -17,9 +17,7 @@ import { normalizePdfHash } from './verification';
 type Props = { initial: CachedInspection; storageKey: string; role: RoleCode; usingCache: boolean };
 
 export function InspectionForm({ initial, storageKey, role, usingCache }: Props) {
-  const navigate = useNavigate();
   const [reason, setReason] = useState('');
-  const [auditRefresh, setAuditRefresh] = useState(0);
   const [context, setContext] = useState(initial.context);
   const { schedule, report } = context;
   const editable = (role === 'ADMIN' || role === 'INSPECTOR')
@@ -85,14 +83,13 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
     setMessage('');
   }
 
-  async function run(action: () => Promise<void | 'offline'>) {
+  async function run(action: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
     setMessage('');
     try {
-      const result = await action();
-      setNetworkFailed(result === 'offline');
+      await action();
     } catch (error) {
       if (isOfflineError(error)) setNetworkFailed(true);
       setMessage(errorMessage(error));
@@ -129,7 +126,8 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
       throw new Error('API hiện hỗ trợ thay đổi ngày đã lưu. Hãy chọn ngày thay thế.');
     }
     // Recheck the server revision before replaying an offline draft or retrying a lost response.
-    const latest = await getReport(schedule.id);
+    const latest = await getLatestReport(schedule.id);
+    setNetworkFailed(false);
     if (latest?.updatedAt !== report?.updatedAt) {
       if (latest?.status === 'SUBMITTED' || latest?.status === 'APPROVED') receive(latest);
       else setContext(current => ({ ...current, report: latest }));
@@ -152,33 +150,22 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
   async function review(decision: Decision, note: string) {
     if (!report || report.status !== 'SUBMITTED' || (role !== 'ADMIN' && role !== 'LEADER') || (decision === 'REJECTED' && !note.trim())) return;
     const result = await reviewReport(report.id, decision, note);
+    setNetworkFailed(false);
     receive(result.inspection);
     setRisk(result.risk);
     setMessage(decision === 'APPROVED' ? 'Đã duyệt biên bản PC03.' : 'Đã trả biên bản cho cán bộ kiểm tra.');
   }
 
-  async function print(): Promise<void | 'offline'> {
+  // Backend chưa có API ghi nhật ký in (/inspections/:id/print) nên chỉ mở bản in.
+  async function print() {
     if (!Number.isSafeInteger(Number(copies)) || Number(copies) < 1) throw new Error('Số bản in phải là số nguyên dương.');
     const { openPc03PrintPreview } = await import('./printPc03');
     await openPc03PrintPreview({ ...draft, copyCount: copies }, criteria, hash);
-    if (report) {
-      try { await recordPrint(report.id); setAuditRefresh(n => n + 1); }
-      catch (e) {
-        setMessage('Đã mở bản in. ' + (missingEndpoint(e) ? 'API hiện tại chưa hỗ trợ ghi nhật ký in.' : errorMessage(e)));
-        if (isOfflineError(e)) return 'offline';
-      }
-    }
   }
 
+  // Backend chưa có API /inspections/:id/revisions: báo ngay, không gửi yêu cầu chắc chắn lỗi 404.
   async function revise() {
-    if (!report || report.status !== 'APPROVED' || !reason.trim()) return;
-    try {
-      const version = await reviseInspection(report.id, reason.trim());
-      navigate('/inspections/' + version.scheduleId);
-    } catch (e) {
-      if (missingEndpoint(e)) throw new Error('API hiện tại chưa hỗ trợ tạo phiên bản chỉnh sửa.');
-      throw e;
-    }
+    throw new Error('API hiện tại chưa hỗ trợ tạo phiên bản chỉnh sửa.');
   }
 
   const status = report?.status ?? 'UNSTARTED';
@@ -243,6 +230,6 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
         </label>
         <button className={BUTTON} disabled={busy || !reason.trim()} onClick={() => run(revise)}>Tạo phiên bản chỉnh sửa</button>
       </section>}
-    <AuditTimeline id={report?.id} key={(report?.updatedAt ?? '') + ':' + auditRefresh} />
+    <AuditTimeline id={report?.id} key={report?.updatedAt ?? ''} />
   </main>;
 }

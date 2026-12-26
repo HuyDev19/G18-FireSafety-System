@@ -67,7 +67,7 @@ export function CreateInspectionDialog({ user, initial, close }: { user: UserPro
       </select></label>
       {searchError && <p role="alert">{searchError}</p>}
       {!loading && !facilities.length && !searchError && <p>Không tìm thấy cơ sở.</p>}
-      <Link to="/facilities/new" className="inline-block text-blue-700 underline">Thêm cơ sở mới</Link>
+      <Link to="/facilities" className="inline-block text-blue-700 underline">Thêm cơ sở mới</Link>
       <label className="block">Ngày kiểm tra<input required type="date" className={INPUT} value={date} onChange={e => setDate(e.target.value)} /></label>
       <label className="block">Cán bộ phụ trách<select required className={INPUT} disabled={user.role === 'INSPECTOR'} value={assignee} onChange={e => setAssignee(e.target.value)}>
         {people.map(p => <option key={p.id} value={p.id}>{p.fullName}</option>)}

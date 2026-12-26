@@ -75,6 +75,7 @@ export function ReportFields({ draft, change, children }: { draft: Draft; change
           onChange={(representatives) => change({ representatives })}
         />
         {notes('facilityStatement', 'Nội dung cơ sở trình bày về công tác PCCC')}
+        {notes('previousRemediation', 'Kết quả khắc phục các lần kiểm tra trước')}
       </section>
       {children}
       <section className={DETAIL_CARD}>
