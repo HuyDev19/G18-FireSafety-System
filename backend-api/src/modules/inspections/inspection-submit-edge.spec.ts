@@ -99,7 +99,7 @@ describe('InspectionSubmitService - các ca biên khi nộp biên bản PC03', (
       prisma.inspectionCriteria.findMany.mockResolvedValueOnce([{ id: 'c1' }]);
 
       await expect(service.submit(inspectorUser, 'sch-1')).rejects.toThrow(
-        'Hạn khắc phục phải là ngày trong tương lai',
+        'Hạn khắc phục phải từ ngày kế tiếp trở lên (theo giờ Việt Nam)',
       );
     }
     expect(prisma.inspection.update).not.toHaveBeenCalled();

@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   ParseUUIDPipe,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -16,9 +17,11 @@ import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { QueryInspectionsDto } from './dto/query-inspections.dto';
 import { SaveInspectionDraftDto } from './dto/save-inspection-draft.dto';
 import { ApproveInspectionDto } from './dto/approve-inspection.dto';
 import { InspectionsService } from './inspections.service';
+import { InspectionsListService } from './inspections-list.service';
 import { InspectionDraftService } from './inspection-draft.service';
 import { InspectionSubmitService } from './inspection-submit.service';
 import { InspectionApprovalService } from './inspection-approval.service';
@@ -30,10 +33,30 @@ import { InspectionApprovalService } from './inspection-approval.service';
 export class InspectionsController {
   constructor(
     private readonly inspectionsService: InspectionsService,
+    private readonly listService: InspectionsListService,
     private readonly draftService: InspectionDraftService,
     private readonly submitService: InspectionSubmitService,
     private readonly approvalService: InspectionApprovalService,
   ) {}
+
+  @Get()
+  @Roles(RoleCode.ADMIN, RoleCode.LEADER, RoleCode.INSPECTOR, RoleCode.OWNER)
+  @ApiOperation({
+    summary: 'Danh sách biên bản kiểm tra theo cơ sở',
+    description:
+      'Chủ cơ sở chỉ xem biên bản đã duyệt (APPROVED) của cơ sở mình; ' +
+      'cán bộ chỉ xem biên bản do mình thực hiện.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lấy danh sách biên bản kiểm tra thành công',
+  })
+  async findAll(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Query() query: QueryInspectionsDto,
+  ) {
+    return this.listService.findByFacility(currentUser, query);
+  }
 
   @Get('criteria')
   @Roles(RoleCode.ADMIN, RoleCode.LEADER, RoleCode.INSPECTOR)

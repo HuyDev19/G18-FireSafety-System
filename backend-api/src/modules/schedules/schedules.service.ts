@@ -16,6 +16,7 @@ import { CreateScheduleDto } from './dto/create-schedule.dto';
 import { QuerySchedulesDto } from './dto/query-schedules.dto';
 import { UpdateScheduleStatusDto } from './dto/update-schedule-status.dto';
 import {
+  assertRescheduleAllowed,
   endOfUtcDay,
   getRecurrenceMonths,
   InspectionType,
@@ -24,6 +25,7 @@ import {
   MIN_NOTICE_WORKING_DAYS,
   ScheduleStatus,
   startOfUtcDay,
+  startOfVnDay,
   suggestNextDate,
   validateStatusTransition,
 } from './schedule-rules';
@@ -73,7 +75,11 @@ export class SchedulesService {
     }
     const plannedDate = new Date(dto.plannedDate);
     const inspectionType = dto.inspectionType ?? InspectionType.PERIODIC;
-    if ((inspectionType === InspectionType.SURPRISE || inspectionType === InspectionType.REINSPECTION) && plannedDate < startOfUtcDay(now)) {
+    if (
+      (inspectionType === InspectionType.SURPRISE ||
+        inspectionType === InspectionType.REINSPECTION) &&
+      plannedDate < startOfVnDay(now)
+    ) {
       throw new BadRequestException('Ngày dự kiến không được nằm trong quá khứ');
     }
     if (
@@ -171,8 +177,9 @@ export class SchedulesService {
     const isChangingDate = Boolean(dto.plannedDate) && new Date(dto.plannedDate).getTime() !== existing.plannedDate.getTime();
     let targetStatus = dto.status;
     if (isChangingDate) {
+      assertRescheduleAllowed(currentStatus);
       const newDate = new Date(dto.plannedDate);
-      const todayStart = startOfUtcDay(now);
+      const todayStart = startOfVnDay(now);
       if (newDate < todayStart) throw new BadRequestException('Ngày dự kiến mới không được sớm hơn đầu ngày hôm nay');
       if (existing.inspectionType === InspectionType.PERIODIC && !isWorkingDay(newDate)) {
         throw new BadRequestException(

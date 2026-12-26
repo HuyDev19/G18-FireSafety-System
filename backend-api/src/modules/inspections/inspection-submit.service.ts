@@ -8,6 +8,7 @@ import { Prisma, RoleCode } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { startOfNextVnDay } from '../schedules/schedule-rules';
 import {
   calculateInspectionScore,
   InspectionItemInput,
@@ -113,10 +114,10 @@ export class InspectionSubmitService {
         );
       }
       const deadline = new Date(inspection.remediationDeadline);
-      const now = new Date();
-      if (deadline <= now) {
+      const minDeadline = startOfNextVnDay(new Date());
+      if (deadline < minDeadline) {
         throw new BadRequestException(
-          'Hạn khắc phục phải là ngày trong tương lai',
+          'Hạn khắc phục phải từ ngày kế tiếp trở lên (theo giờ Việt Nam)',
         );
       }
     }
