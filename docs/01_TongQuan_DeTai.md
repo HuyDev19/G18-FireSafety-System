@@ -190,10 +190,10 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 | `lanhdao.q7@pccc.gov.vn` | `LEADER` | `Quận 7, TP. Thủ Đức` | Lãnh đạo cấp khu vực — giới hạn **10 / 40** cơ sở (demo IDOR `LEADER`) |
 | `canbo@pccc.gov.vn` | `INSPECTOR` | `Quận 1, Quận 3, Bình Tân` | Gán `assignedInspectorId` cho **13 / 40** cơ sở (gồm `CS-HCM-BTA-001` & 6 mẫu PC03 Q1–Q3) |
 | `canbo2@pccc.gov.vn` | `INSPECTOR` | `Quận 7, TP. Thủ Đức` | Gán `assignedInspectorId` cho **10 / 40** cơ sở (demo chéo 2 cán bộ khác địa bàn) |
-| `chucoso@duytan.vn` | `OWNER` | `null` | Chỉ sở hữu **`CS-HCM-BTA-001`** (Công ty CP SX Nhựa Duy Tân — **1 / 40**) |
+| `chucoso@duytan.com` | `OWNER` | `null` | Chỉ sở hữu **`CS-HCM-BTA-001`** (Công ty CP SX Nhựa Duy Tân — **1 / 40**, được cấp phát trực tiếp trên Web khi Demo) |
 | `chucoso@rexsaigon.vn` | `OWNER` | `null` | Chỉ sở hữu **`CS-HCM-Q1-001`** (Khách sạn Rex Sài Gòn — **1 / 40**, demo IDOR giữa 2 `OWNER`) |
 
-> **Ghi chú phân bổ:** **38 / 40 cơ sở** còn lại để `ownerUserId = null` phục vụ kiểm thử cấp tài khoản chủ cơ sở mới (FR-01); **17 / 40 cơ sở** tại 4 quận còn lại (`Quận 5`, `Quận 10`, `Bình Thạnh`, `Gò Vấp`) để `assignedInspectorId = null` nhằm kiểm chứng chặn `403 Forbidden` khi cán bộ truy cập ngoài địa bàn.
+> **Ghi chú phân bổ & chuẩn bị Demo (`prisma/seed.ts` Phương án B):** Khi chạy `npx prisma db seed`, hệ thống dọn sạch dữ liệu cũ theo thứ tự khóa ngoại và nạp sẵn **6 tài khoản nền + 39 cơ sở nền** (chừa trống `CS-HCM-BTA-001` và `chucoso@duytan.com` để trình diễn trực tiếp Nhập Excel → Thêm thiết bị → Cấp tài khoản chủ cơ sở & Đổi mật khẩu lần đầu trên Web); **38 / 40 cơ sở** còn lại để `ownerUserId = null` và **17 / 40 cơ sở** tại 4 quận còn lại (`Quận 5`, `Quận 10`, `Bình Thạnh`, `Gò Vấp`) để `assignedInspectorId = null` nhằm kiểm chứng chặn `403 Forbidden` ngoài địa bàn.
 
 ```text
 [BƯỚC 1: LẬP & DUYỆT PC03] ──> [BƯỚC 2: CHỦ CƠ SỞ NỘP ẢNH] ──> [BƯỚC 3: NGHIỆM THU ĐẠT] ──> [BƯỚC 4: HỆ THỐNG GIẢM ĐIỂM]

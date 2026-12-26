@@ -96,7 +96,7 @@ Mỗi thành viên sở hữu thư mục code độc quyền để phát triển
   VITE_PUBLIC_DEMO_ENABLED=true
   VITE_PUBLIC_DEMO_OFFICER_EMAIL=admin@pccc.gov.vn
   VITE_PUBLIC_DEMO_OFFICER_PASSWORD=password123
-  VITE_PUBLIC_DEMO_OWNER_EMAIL=chucoso@duytan.vn
+  VITE_PUBLIC_DEMO_OWNER_EMAIL=chucoso@duytan.com
   VITE_PUBLIC_DEMO_OWNER_PASSWORD=password123
   ```
 
@@ -109,7 +109,7 @@ npm install
 npm run prisma:generate
 npm run prisma:push
 
-# Nạp dữ liệu mẫu Idempotent (7 tài khoản, 11 loại hình, 16 tiêu chí, 40 cơ sở TP.HCM)
+# Dọn sạch dữ liệu cũ & nạp dữ liệu nền chuẩn Demo (6 tài khoản nền, 11 loại hình, 16 tiêu chí, 39 cơ sở nền)
 npm run prisma:seed
 
 # Chạy Unit Test & khởi chạy server dev
@@ -117,13 +117,13 @@ npm test
 npm run start:dev
 ```
 
-> **7 Tài khoản mẫu chuẩn từ `prisma/seed.ts` (Mật khẩu chung: `password123`, mã OTP dev: `123456`):**
+> **Bộ Tài khoản Demo chuẩn (6 tài khoản nền từ `prisma/seed.ts` — mật khẩu chung: `password123`, mã OTP dev: `123456`; riêng `OWNER 1` để trống để demo cấp phát trực tiếp trên Web):**
 > * **ADMIN:** `admin@pccc.gov.vn` (Quản trị toàn hệ thống — `40/40` cơ sở)
 > * **LEADER (Toàn TP):** `lanhdao@pccc.gov.vn` (Lãnh đạo PCCC TP.HCM — `40/40` cơ sở, duyệt biên bản, lập lịch)
 > * **LEADER (Khu vực):** `lanhdao.q7@pccc.gov.vn` (Lãnh đạo khu vực `Quận 7, TP. Thủ Đức` — `10/40` cơ sở)
 > * **INSPECTOR 1:** `canbo@pccc.gov.vn` (Cán bộ kiểm tra — địa bàn `Quận 1, Quận 3, Bình Tân` — `13/40` cơ sở, gồm `CS-HCM-BTA-001`)
 > * **INSPECTOR 2:** `canbo2@pccc.gov.vn` (Cán bộ kiểm tra — địa bàn `Quận 7, TP. Thủ Đức` — `10/40` cơ sở)
-> * **OWNER 1:** `chucoso@duytan.vn` (Chủ cơ sở `CS-HCM-BTA-001` — Công ty CP SX Nhựa Duy Tân — `1/40` cơ sở)
+> * **OWNER 1 (Cấp trực tiếp khi Demo):** `chucoso@duytan.com` (Chủ cơ sở `CS-HCM-BTA-001` — Công ty CP SX Nhựa Duy Tân — nhập từ `docs/demo/Mau_Import_Nhua_Duy_Tan_CS-HCM-BTA-001.xlsx`)
 > * **OWNER 2:** `chucoso@rexsaigon.vn` (Chủ cơ sở `CS-HCM-Q1-001` — Khách sạn Rex Sài Gòn — `1/40` cơ sở)
 
 ### 6.4. Khởi chạy Frontend (`frontend-web`)

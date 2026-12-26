@@ -2,7 +2,6 @@ import { Prisma, PrismaClient, RoleCode, RiskLevelCode, FacilityStatus } from '@
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { calculateRiskScoreAndLevel } from '../src/modules/facilities/risk.service';
-import { buildInspectionHash } from '../src/modules/inspections/inspection-rules';
 
 const prisma = new PrismaClient();
 
@@ -82,24 +81,16 @@ async function seedInspectionExamples() {
     if (!criterion) throw new Error('Thiếu tiêu chí mẫu: ' + content);
     return { ...criterion, label: 'TC-' + String(index + 1).padStart(2, '0') + ' · ' + content };
   });
-  const approvedSample = await prisma.inspection.findFirstOrThrow({
-    where: { facility: { code: 'CS-HCM-BTA-001' }, status: 'APPROVED',
-      schedule: { plannedDate: new Date('2026-11-19T08:30:00+07:00'), inspectionType: 'PERIODIC' } },
-    select: { id: true, scheduleId: true, startedAt: true, approvedAt: true,
-      items: { select: { criteriaId: true, result: true, note: true } } },
-  });
-  await prisma.$transaction(tx => seedInspectionHistory(tx, present, approvedSample, 'APPROVED',
-    approvedSample.startedAt, inspectorUser, leaderUser, approvedSample.items.map(i => ({
-      field: checklist.find(c => c.id === i.criteriaId)?.label ?? i.criteriaId, before: null, after: { result: i.result, note: i.note },
-    })), undefined, approvedSample.approvedAt));
 
+  // Lịch PLANNED có rescheduleNote = null không gọi /by-schedule nên không 404.
+  // Lịch OVERDUE (CS-HCM-Q3-003) gắn sẵn bản nháp DRAFT để /inspections tải danh sách trả 200 OK (0 lỗi 404 F12).
   const samples = [
     ['CS-HCM-Q1-001', 'PLANNED', null, 8],
     ['CS-HCM-Q1-002', 'IN_PROGRESS', 'DRAFT', 0],
     ['CS-HCM-Q3-001', 'IN_PROGRESS', 'DRAFT', 1],
     ['CS-HCM-Q3-002', 'IN_PROGRESS', 'SUBMITTED', 0],
     ['CS-HCM-Q1-003', 'IN_PROGRESS', 'REJECTED', 0],
-    ['CS-HCM-Q3-003', 'OVERDUE', null, -7],
+    ['CS-HCM-Q3-003', 'OVERDUE', 'DRAFT', -7],
   ] as const;
   for (const [code, scheduleStatus, reportStatus, days] of samples) {
     const fixture = 'PC03-DEMO-' + code;
@@ -136,14 +127,43 @@ async function seedInspectionExamples() {
   }
 }
 
-const DEMO_FACILITY_CODE = 'CS-HCM-BTA-001'; // Nhựa Duy Tân
-// Mốc demo sau khi duyệt PC03: 58 + 8đ MAJOR = 66 (HIGH). Khi nghiệm thu RESOLVED sẽ hạ về 58 (MEDIUM).
-const DEMO_RISK = { score: 66, riskLevel: RiskLevelCode.HIGH };
 const SEED_ASSESSOR = 'Hệ thống tự động chấm điểm ban đầu';
+
+/**
+ * Xóa sạch toàn bộ dữ liệu cũ / rác thử nghiệm theo đúng thứ tự khóa ngoại (con -> cha)
+ * trước khi nạp mới bộ dữ liệu nền chuẩn Demo & Tổng duyệt.
+ */
+async function cleanDatabaseInFkOrder() {
+  console.log('🧹 [SEED 0/5] Dọn sạch toàn bộ dữ liệu cũ/rác theo thứ tự khóa ngoại...');
+  const [{ present }] = await prisma.$queryRaw<{ present: boolean }[]>`SELECT to_regclass('"InspectionAuditLog"') IS NOT NULL AS present`;
+  if (present) {
+    await prisma.$executeRaw`DELETE FROM "InspectionAuditLog"`;
+  }
+  await prisma.$transaction([
+    prisma.violationEvidence.deleteMany(),
+    prisma.violation.deleteMany(),
+    prisma.incident.deleteMany(),
+    prisma.inspectionItem.deleteMany(),
+    prisma.riskScoreHistory.deleteMany(),
+    prisma.riskAssessment.deleteMany(),
+    prisma.inspection.deleteMany(),
+    prisma.inspectionSchedule.deleteMany(),
+    prisma.equipment.deleteMany(),
+    prisma.document.deleteMany(),
+    prisma.notification.deleteMany(),
+    prisma.auditLog.deleteMany(),
+    prisma.facility.deleteMany(),
+    prisma.user.updateMany({ data: { provisionedById: null } }),
+    prisma.user.deleteMany(),
+    prisma.inspectionCriteria.deleteMany(),
+    prisma.facilityType.deleteMany(),
+  ]);
+  console.log('   ✅ Đã xóa sạch toàn bộ 16 bảng dữ liệu cũ trên Database.');
+}
 
 // Chấm điểm FR-03 từ dữ liệu thật trong DB, cùng cách đếm với RiskService.recalculateFacilityRisk,
 // để điểm seed không nhảy khi hệ thống tính lại lần đầu.
-async function calculateSeedRisk(facilityId: string, isDemo: boolean) {
+async function calculateSeedRisk(facilityId: string) {
   const now = new Date();
   const since = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
   const facility = await prisma.facility.findUniqueOrThrow({
@@ -167,28 +187,28 @@ async function calculateSeedRisk(facilityId: string, isDemo: boolean) {
     missing += Math.max(0, minimum - available);
   }
   const major = facility.violations.filter((v) => v.severity === 'CRITICAL' || v.severity === 'MAJOR').length;
-  const result = calculateRiskScoreAndLevel({
+  return calculateRiskScoreAndLevel({
     baseTypeScore: facility.facilityType.baseRiskScore,
     areaM2: facility.areaM2,
     floors: facility.floors,
     requiredEquipCount: required,
     missingOrExpiredEquipCount: missing,
-    // Vi phạm MAJOR của Duy Tân được nạp ở bước 6, sau bước chấm điểm này.
-    majorViolationCount12m: isDemo ? 1 : major,
-    minorViolationCount12m: isDemo ? 0 : facility.violations.length - major,
-    fireIncidentCount12m: isDemo ? 0 : facility.incidents.length,
+    majorViolationCount12m: major,
+    minorViolationCount12m: facility.violations.length - major,
+    fireIncidentCount12m: facility.incidents.length,
   });
-  return isDemo ? { ...result, ...DEMO_RISK } : result;
 }
 
 async function main() {
   if (process.argv.includes('--pc03-only')) return seedInspectionExamples();
-  console.log('🚀 [SEED] Bắt đầu nạp dữ liệu Idempotent lên Database Cloud...');
+  console.log('🚀 [SEED] Bắt đầu dọn sạch và nạp dữ liệu chuẩn Phương án B lên Database Cloud...');
+
+  await cleanDatabaseInFkOrder();
 
   // ============================================================================
-  // 1. TÀI KHOẢN NGƯỜI DÙNG (7 TÀI KHOẢN CHUẨN PHÂN VÙNG FR-01 & DEMO IDOR)
+  // 1. TÀI KHOẢN NGƯỜI DÙNG (6 TÀI KHOẢN NỀN — ĐỂ TRỐNG chucoso@duytan.com ĐỂ DEMO CẤP TRÊN WEB)
   // ============================================================================
-  console.log('📌 [SEED 1/5] Khởi tạo 7 tài khoản đại diện vai trò & địa bàn...');
+  console.log('📌 [SEED 1/5] Khởi tạo 6 tài khoản nền đại diện vai trò & địa bàn...');
   const saltRounds = 10;
   const defaultPasswordHash = await bcrypt.hash('password123', saltRounds);
 
@@ -327,43 +347,6 @@ async function main() {
     },
   });
 
-  // Chuyển đổi an toàn tài khoản demo cũ chucoso@anlac.vn -> chucoso@duytan.vn (không tạo rác trùng lặp)
-  const legacyOwner = await prisma.user.findUnique({ where: { email: 'chucoso@anlac.vn' }, select: { id: true } });
-  const existingDuyTanOwner = await prisma.user.findUnique({ where: { email: 'chucoso@duytan.vn' }, select: { id: true } });
-  if (legacyOwner && !existingDuyTanOwner) {
-    await prisma.user.update({
-      where: { id: legacyOwner.id },
-      data: { email: 'chucoso@duytan.vn' },
-    });
-  }
-
-  const ownerUser = await prisma.user.upsert({
-    where: { email: 'chucoso@duytan.vn' },
-    update: {
-      fullName: 'Phạm Minh Tuấn - Đại diện Công ty CP SX Nhựa Duy Tân',
-      role: RoleCode.OWNER,
-      areaCode: null,
-      isActive: true,
-      isTwoFactorEnabled: false,
-      failedLoginCount: 0,
-      lockedUntil: null,
-      mustChangePassword: false,
-      deletedAt: null,
-      phone: '0987654321',
-    },
-    create: {
-      email: 'chucoso@duytan.vn',
-      passwordHash: defaultPasswordHash,
-      fullName: 'Phạm Minh Tuấn - Đại diện Công ty CP SX Nhựa Duy Tân',
-      phone: '0987654321',
-      role: RoleCode.OWNER,
-      areaCode: null,
-      isActive: true,
-      isTwoFactorEnabled: false,
-      mustChangePassword: false,
-    },
-  });
-
   const ownerRexUser = await prisma.user.upsert({
     where: { email: 'chucoso@rexsaigon.vn' },
     update: {
@@ -391,7 +374,7 @@ async function main() {
     },
   });
 
-  console.log(`   ✅ Đã khởi tạo 7 Users (ADMIN + 2 LEADER bật 2FA; 2 INSPECTOR + 2 OWNER; Password: password123)`);
+  console.log(`   ✅ Đã khởi tạo 6 Users nền (ADMIN + 2 LEADER bật 2FA; 2 INSPECTOR + 1 OWNER Rex; Password: password123; để trống chucoso@duytan.com)`);
 
   // ============================================================================
   // 2. DANH MỤC LOẠI HÌNH CƠ SỞ (FR-02, FR-03, FR-04)
@@ -568,14 +551,10 @@ async function main() {
   console.log(`   ✅ Đã nạp 16 Tiêu chí kiểm tra hiện trường theo 5 nhóm nghiệp vụ`);
 
   // ============================================================================
-  // 4. KHỞI TẠO 40 CƠ SỞ DEMO THEO G18-04B TẠI TP.HCM (FR-02, FR-03, FR-09)
+  // 4. KHỞI TẠO 39 CƠ SỞ NỀN TẠI TP.HCM (ĐỂ TRỐNG CS-HCM-BTA-001 ĐỂ DEMO IMPORT EXCEL TRÊN WEB)
   // ============================================================================
   async function seedFacilities() {
-    console.log('📌 [SEED 4/5] Nạp 40 cơ sở PCCC demo (upsert theo code)...');
-
-  // Hạn khắc phục DÙNG CHUNG cho kịch bản E2E PC03 (docs/01 mục 5.4 & 6):
-  // Inspection.remediationDeadline === Violation.deadline (duyệt 19/11/2026 + 7 ngày).
-  const PC03_REMEDIATION_DEADLINE = new Date('2026-12-26T17:00:00+07:00');
+    console.log('📌 [SEED 4/5] Nạp 39 cơ sở PCCC nền (để trống CS-HCM-BTA-001 Nhựa Duy Tân)...');
 
   const sampleFacilities = [
     // --- QUẬN 1 ---
@@ -1095,24 +1074,7 @@ async function main() {
       lng: 106.66564505056736,
       status: FacilityStatus.ACTIVE,
     },
-    // --- BÌNH TÂN ---
-    {
-      code: 'CS-HCM-BTA-001',
-      name: 'Công ty Cổ Phần Sản Xuất Nhựa Duy Tân',
-      typeCode: 'FACTORY',
-      address: '298 Hồ Học Lãm, An Lạc',
-      ward: 'An Lạc',
-      district: 'Bình Tân',
-      areaM2: 250000,
-      floors: 4,
-      builtYear: null,
-      ownerName: 'Ban quản lý Công ty Cổ Phần Sản Xuất Nhựa Duy Tân',
-      ownerPhone: '0900000031',
-      ownerEmail: 'chucoso@duytan.vn',
-      lat: 10.721726054904853,
-      lng: 106.61202838586914,
-      status: FacilityStatus.ACTIVE,
-    },
+    // --- BÌNH TÂN (4 cơ sở nền; CS-HCM-BTA-001 Nhựa Duy Tân sẽ được nhập trực tiếp từ Excel khi Demo) ---
     {
       code: 'CS-HCM-BTA-002',
       name: 'Khu căn hộ Akari City',
@@ -1269,14 +1231,13 @@ async function main() {
     },
   ];
 
-  if (sampleFacilities.length !== 40 || new Set(sampleFacilities.map((f) => f.code)).size !== 40) {
-    throw new Error('[SEED] Danh sách cơ sở phải có đúng 40 mã khác nhau');
+  if (sampleFacilities.length !== 39 || new Set(sampleFacilities.map((f) => f.code)).size !== 39) {
+    throw new Error('[SEED] Danh sách cơ sở nền phải có đúng 39 mã khác nhau');
   }
 
   const INSPECTOR_1_DISTRICTS = new Set(['Quận 1', 'Quận 3', 'Bình Tân']);
   const INSPECTOR_2_DISTRICTS = new Set(['Quận 7', 'TP. Thủ Đức']);
   const OWNER_USER_BY_CODE: Record<string, string> = {
-    'CS-HCM-BTA-001': ownerUser.id,
     'CS-HCM-Q1-001': ownerRexUser.id,
   };
 
@@ -1355,8 +1316,7 @@ async function main() {
             categoryCode: 'EXTINGUISHER',
             name: 'Bình chữa cháy bột ABC MFZ4',
             brandModel: 'Dragon Powder MFZ4',
-            // CS-HCM-BTA-001 (Nhựa Duy Tân): 9 bình để RiskService tính tròn 58 -> 66 -> 58 khi duyệt PC03; các cơ sở khác giữ 8.
-            quantity: f.code === 'CS-HCM-BTA-001' ? 9 : 8,
+            quantity: 8,
             locationNote: 'Hành lang các tầng 1 - 3',
             expiresAt: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000), // Sắp hết hạn (còn 20 ngày -> Trigger FR-04 cảnh báo)
             condition: 'GOOD',
@@ -1383,15 +1343,10 @@ async function main() {
           },
         ],
       });
-    } else if (f.code === 'CS-HCM-BTA-001') {
-      await prisma.equipment.updateMany({
-        where: { facilityId: facility.id, categoryCode: 'EXTINGUISHER', brandModel: 'Dragon Powder MFZ4', quantity: 8 },
-        data: { quantity: 9 },
-      });
     }
 
     // Điểm rủi ro FR-03: tính sau khi đã có thiết bị
-    const risk = await calculateSeedRisk(facility.id, f.code === DEMO_FACILITY_CODE);
+    const risk = await calculateSeedRisk(facility.id);
     await prisma.facility.update({
       where: { id: facility.id },
       data: { riskScore: risk.score, riskLevel: risk.riskLevel },
@@ -1403,266 +1358,24 @@ async function main() {
       riskLevel: risk.riskLevel,
       breakdown: { ...risk.breakdown },
     };
-    // DB đã seed trước đây còn giữ điểm cũ: chỉ sửa bản ghi do seed tạo, không đụng lịch sử chấm điểm thật.
-    const { count } = await prisma.riskAssessment.updateMany({
-      where: { facilityId: facility.id, assessedBy: SEED_ASSESSOR },
-      data: riskData,
+    await prisma.riskAssessment.create({
+      data: { facilityId: facility.id, ...riskData, isManual: false, assessedBy: SEED_ASSESSOR },
     });
-    if (!count && !await prisma.riskAssessment.findFirst({ where: { facilityId: facility.id }, select: { id: true } })) {
-      await prisma.riskAssessment.create({
-        data: { facilityId: facility.id, ...riskData, isManual: false, assessedBy: SEED_ASSESSOR },
-      });
-    }
   }
 
-  // Dọn liên kết seed cũ trên Cloud DB (gỡ liên kết OWNER/INSPECTOR mẫu bị gắn lệch khỏi cơ sở/địa bàn chuẩn, KHÔNG ghi đè tài khoản OWNER/phân công tạo mới qua UI)
-  const [detachedDuyTanOwners, detachedRexOwners, detachedInspectors1, detachedInspectors2] =
-    await Promise.all([
-      prisma.facility.updateMany({
-        where: {
-          ownerUserId: { in: [ownerUser.id, ...(legacyOwner ? [legacyOwner.id] : [])] },
-          code: { notIn: ['CS-HCM-BTA-001'] },
-        },
-        data: { ownerUserId: null },
-      }),
-      prisma.facility.updateMany({
-        where: {
-          ownerUserId: ownerRexUser.id,
-          code: { notIn: ['CS-HCM-Q1-001'] },
-        },
-        data: { ownerUserId: null },
-      }),
-      prisma.facility.updateMany({
-        where: {
-          assignedInspectorId: inspectorUser.id,
-          district: { notIn: Array.from(INSPECTOR_1_DISTRICTS) },
-        },
-        data: { assignedInspectorId: null },
-      }),
-      prisma.facility.updateMany({
-        where: {
-          assignedInspectorId: inspectorUser2.id,
-          district: { notIn: Array.from(INSPECTOR_2_DISTRICTS) },
-        },
-        data: { assignedInspectorId: null },
-      }),
-    ]);
-  const detachedOwnersCount = detachedDuyTanOwners.count + detachedRexOwners.count;
-  const detachedInspectorsCount = detachedInspectors1.count + detachedInspectors2.count;
-  console.log(
-    `   ✅ Phân vùng dữ liệu demo: gỡ ${detachedOwnersCount} liên kết OWNER thừa, ${detachedInspectorsCount} liên kết INSPECTOR ngoài địa bàn`,
-  );
-
-    // Khởi tạo Vi phạm mẫu để test quy trình 2 bước FR-07 và khớp kịch bản báo cáo tuần
-  const duyTanFacility = await prisma.facility.findFirst({
-    where: { code: 'CS-HCM-BTA-001' }, // Công ty CP SX Nhựa Duy Tân (HIGH) - tình huống DEMO
-  });
-
-
-
-    // ========================================================================
-    // 6. DỮ LIỆU DÙNG CHUNG CHO KỊCH BẢN E2E THÁNG 2
-    //    1 Cơ sở (CS-HCM-BTA-001) + 1 Lịch + 1 Biên bản PC03 + Vi phạm xuyên suốt
-    //    Idempotent: chạy lại nhiều lần không tạo trùng, kể cả khi Neon DB đã có
-    //    Vi phạm từ lần seed trước (inspectionId đang null).
-    // ========================================================================
-    if (duyTanFacility) {
-      const pc03PlannedDate = new Date('2026-11-19T08:30:00+07:00');
-      const pc03StartedAt = new Date('2026-11-19T08:30:00+07:00');
-      const pc03FinishedAt = new Date('2026-11-19T11:30:00+07:00');
-      const pc03ApprovedAt = new Date('2026-11-19T15:00:00+07:00');
-
-      // 6.1. Lịch kiểm tra mẫu (COMPLETED) - kiểm tra tồn tại trước khi tạo
-      let pc03Schedule = await prisma.inspectionSchedule.findFirst({
-        where: {
-          facilityId: duyTanFacility.id,
-          inspectionType: 'PERIODIC',
-          status: 'COMPLETED',
-          plannedDate: pc03PlannedDate,
-        },
-      });
-      if (!pc03Schedule) {
-        pc03Schedule = await prisma.inspectionSchedule.create({
-          data: {
-            facilityId: duyTanFacility.id,
-            inspectorId: inspectorUser.id,
-            inspectionType: 'PERIODIC',
-            plannedDate: pc03PlannedDate,
-            status: 'COMPLETED',
-          },
-        });
-      }
-
-      // 6.2. Biên bản PC03 mẫu - upsert theo scheduleId (@unique) nên không bao giờ trùng
-      const pc03Data = {
-        facilityId: duyTanFacility.id,
-        inspectorId: inspectorUser.id,
-        startedAt: pc03StartedAt,
-        submittedAt: pc03FinishedAt,
-        finishedAt: pc03FinishedAt,
-        score: 78,
-        result: 'FAILED',
-        status: 'APPROVED',
-        approvedById: leaderUser.id,
-        approvedAt: pc03ApprovedAt,
-        attendees: [
-          'Ông NGUYỄN VĂN A - Đội trưởng – Trưởng đoàn kiểm tra',
-          'Bà TRẦN THỊ B - Cán bộ Đội Công tác PCCC',
-        ],
-        representativeName: 'LÊ VĂN C',
-        representativeTitle: 'Tổng Giám đốc',
-        parentAgencyName: 'CÔNG AN TP. HỒ CHÍ MINH',
-        inspectingAgencyName: 'PHÒNG CẢNH SÁT PCCC VÀ CNCH',
-        facilityStatement:
-          'Đại diện Công ty (Ông LÊ VĂN C - Tổng Giám đốc; Bà PHẠM THỊ D - Trưởng phòng Hành chính – An toàn) trình bày tóm tắt việc thực hiện quy định PCCC tại cơ sở.',
-        previousRemedyResult:
-          'Các kiến nghị của lần kiểm tra trước đã được cơ sở khắc phục xong, không còn tồn tại chuyển tiếp.',
-        conclusion:
-          'Hệ thống báo cháy tự động, họng nước vách tường, lối thoát nạn và khoảng cách ngăn cháy: ĐẠT. Tồn tại vi phạm: 02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ).',
-        recommendation:
-          'Yêu cầu người đứng đầu cơ sở nạp sạc lại hoặc thay mới 02 bình chữa cháy MFZ4; hoàn thành trước ngày 26/12/2026 và nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp.',
-        remediationDeadline: PC03_REMEDIATION_DEADLINE,
-      };
-
-      const pc03Inspection = await prisma.inspection.upsert({
-        where: { scheduleId: pc03Schedule.id },
-        update: pc03Data,
-        create: { scheduleId: pc03Schedule.id, ...pc03Data },
-      });
-
-      // 6.3. Gắn Vi phạm 1 (MFZ4) vào PC03 và đồng bộ severity/deadline theo docs mới nhất.
-      //      Chỉ động vào bản ghi chưa gắn biên bản nào (inspectionId = null) hoặc đã gắn đúng PC03 này
-      //      -> không tạo trùng, không đụng vi phạm của biên bản khác do E2E sinh ra.
-      //      Cập nhật cả bản ghi cũ trên Neon (trước đây MINOR + deadline = now + 7 ngày).
-      const existingViolation = await prisma.violation.findFirst({
-        where: {
-          facilityId: duyTanFacility.id, description: { contains: 'MFZ4' },
-          OR: [{ inspectionId: null }, { inspectionId: pc03Inspection.id }],
-        },
-      });
-      if (!existingViolation) {
-        // Vi phạm 1: bình chữa cháy (khớp kịch bản báo cáo tuần)
-        await prisma.violation.create({
-          data: {
-            facilityId: duyTanFacility.id,
-            inspectionId: pc03Inspection.id,
-            description: '02 bình chữa cháy bột MFZ4 tại khu vực sản xuất có kim đồng hồ áp suất tụt về vạch đỏ (hết áp lực).',
-            severity: 'MAJOR', // risk.service: MINOR +3đ, MAJOR +8đ -> 58 + 8 = 66 (HIGH)
-            legalBasis: 'Điểm a Khoản 2 Điều 21 Nghị định 106/2025/NĐ-CP',
-            actionTaken: 'Yêu cầu nạp sạc lại hoặc thay bình mới và gửi ảnh chụp minh chứng nghiệm thu.',
-            deadline: PC03_REMEDIATION_DEADLINE, // = Inspection.remediationDeadline
-            status: 'OPEN',
-            evidenceImageUrls: ['https://images.unsplash.com/photo-1542385151-efd9000785a0?w=800'],
-          },
-        });
-      }
-      const linkedV1 = await prisma.violation.updateMany({
-        where: {
-          facilityId: duyTanFacility.id,
-          description: { contains: 'MFZ4' },
-          OR: [{ inspectionId: null }, { inspectionId: pc03Inspection.id }],
-        },
-        data: {
-          inspectionId: pc03Inspection.id,
-          severity: 'MAJOR',
-          deadline: PC03_REMEDIATION_DEADLINE,
-          status: 'OPEN',
-          resolvedAt: null,
-          resolutionNote: null,
-        },
-      });
-      // Vi phạm 2 (lối thoát nạn) đã bị loại khỏi kịch bản dùng chung -> xóa nếu còn từ lần seed trước
-      const removedV2 = await prisma.violation.deleteMany({
-        where: { facilityId: duyTanFacility.id, description: { contains: 'Lối thoát nạn khu nhà xưởng' } },
-      });
-
-      // 6.4. Lưu vết điểm rủi ro trước/sau duyệt PC03: 58 (MEDIUM) -> 66 (HIGH)
-      const existingRiskHistory = await prisma.riskScoreHistory.findFirst({
-        where: {
-          facilityId: duyTanFacility.id,
-          inspectionId: pc03Inspection.id,
-          triggerEvent: 'INSPECTION_APPROVED',
-        },
-      });
-      const pc03RiskData = {
-            facilityId: duyTanFacility.id,
-            inspectionId: pc03Inspection.id,
-            scoreBefore: 58,
-            scoreAfter: 66,
-            triggerEvent: 'INSPECTION_APPROVED',
-            changeReason:
-              'Duyệt Biên bản PC03 (CS-HCM-BTA-001) phát hiện 01 vi phạm MAJOR (+8đ): bình chữa cháy MFZ4 hết áp lực. ' +
-              'Điểm 58→66 (MEDIUM→HIGH) theo kịch bản E2E (docs/01 mục 6).',
-            recordedAt: pc03ApprovedAt,
-          };
-      if (existingRiskHistory) {
-        // Đã có từ lần seed trước -> cập nhật lại nội dung (vd. changeReason), không tạo trùng
-        await prisma.riskScoreHistory.update({ where: { id: existingRiskHistory.id }, data: pc03RiskData });
-      } else {
-        await prisma.riskScoreHistory.create({ data: pc03RiskData });
-      }
-
-      // 6.5. Checklist 16 tiêu chí (TC-01..TC-16) của PC03: TC-07 (bình chữa cháy) FAIL, còn lại PASS.
-      //      Thứ tự TC-xx = thứ tự trong criteriaData (khớp CRITERIA của InspectionExecutionPage).
-      //      InspectionItem không có unique (inspectionId, criteriaId) -> xóa rồi tạo lại để idempotent.
-      const FAIL_CRITERIA_CODES = new Set(['TC-07']);
-      const criteriaRecords = await prisma.inspectionCriteria.findMany({
-        where: { content: { in: criteriaData.map((c) => c.content) } },
-      });
-      const criteriaIdByContent = new Map(criteriaRecords.map((c) => [c.content, c.id]));
-
-      const pc03Items = criteriaData.map((crit, idx) => {
-        const code = `TC-${String(idx + 1).padStart(2, '0')}`;
-        const criteriaId = criteriaIdByContent.get(crit.content);
-        if (!criteriaId) throw new Error(`[SEED] Thiếu InspectionCriteria cho ${code}`);
-        const isFail = FAIL_CRITERIA_CODES.has(code);
-        return {
-          inspectionId: pc03Inspection.id,
-          criteriaId,
-          result: isFail ? 'FAIL' : 'PASS',
-          note: isFail
-            ? '02 bình chữa cháy bột MFZ4 tại khu vực sản xuất hết áp lực (kim đồng hồ tụt về vạch đỏ).'
-            : null,
-          imageUrls: isFail
-            ? ['https://images.unsplash.com/photo-1542385151-efd9000785a0?w=800']
-            : [],
-        };
-      });
-
-      const pdfHash = buildInspectionHash({
-        id: pc03Inspection.id,
-        approvedAt: pc03ApprovedAt.toISOString(),
-        facilityId: duyTanFacility.id,
-        scheduleId: pc03Schedule.id,
-        conclusion: pc03Data.conclusion,
-        items: pc03Items.map((i) => ({
-          criteriaId: i.criteriaId,
-          result: i.result,
-          note: i.note ?? null,
-        })),
-      });
-      await prisma.$transaction([
-        prisma.inspectionItem.deleteMany({ where: { inspectionId: pc03Inspection.id } }),
-        prisma.inspectionItem.createMany({ data: pc03Items }),
-        prisma.inspection.update({ where: { id: pc03Inspection.id }, data: { pdfHash } }),
-      ]);
-
-      console.log(
-        `   ✅ PC03 Nhựa Duy Tân: Schedule ${pc03Schedule.id} | Inspection ${pc03Inspection.id} | gắn Vi phạm 1: ${linkedV1.count} | xóa Vi phạm 2: ${removedV2.count}`,
-      );
-    }
-
+  console.log('   ✅ Đã phân vùng chuẩn cho 39 cơ sở nền (Rex Sài Gòn gắn chucoso@rexsaigon.vn; 38 cơ sở để trống chủ sở hữu)');
   } // Kết thúc hàm seedFacilities()
 
-  await seedFacilities()
+  await seedFacilities();
 
+  console.log('📌 [SEED 5/5] Khởi tạo 6 lịch & biên bản mẫu nền (0 lỗi 404 F12)...');
   await seedInspectionExamples();
 
-  console.log(`   ✅ Đã nạp 40 cơ sở PCCC demo tại 9 khu vực TP.HCM`);
-  console.log(`   ✅ Đã phân bổ đầy đủ 3 mức rủi ro: LOW (Xanh), MEDIUM (Vàng), HIGH (Đỏ)`);
-  console.log(`   ✅ Đã tạo thiết bị sắp hết hạn (<= 30 ngày) và vi phạm GIẢ LẬP để kiểm thử`);
+  console.log(`   ✅ Đã nạp 39 cơ sở PCCC nền tại 9 khu vực TP.HCM (để trống CS-HCM-BTA-001 để Demo Import Excel)`);
+  console.log(`   ✅ Đã chấm điểm khớp 100% công thức FR-03 cho 39 cơ sở nền (LOW & MEDIUM; mức HIGH sinh trực tiếp khi nhập Excel / duyệt PC03)`);
+  console.log(`   ✅ Đã để trống tài khoản chucoso@duytan.com để Demo Cấp tài khoản & Đổi mật khẩu lần đầu trên Web`);
 
-  console.log('\n🎉 [SEED] Nạp dữ liệu hoàn tất thành công 100%! Toàn bộ 5 thành viên đã có thể kết nối Cloud DB.');
+  console.log('\n🎉 [SEED] Dọn sạch và nạp dữ liệu chuẩn Phương án B hoàn tất 100%!');
 }
 
 main()

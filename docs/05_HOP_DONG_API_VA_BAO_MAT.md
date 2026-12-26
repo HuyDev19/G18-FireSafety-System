@@ -106,6 +106,6 @@ Hệ thống PCCC GovTech không lưu ảnh bừa bãi mà quản lý file minh 
 4. **Phút 8 – 9 (Role 5 - Dashboard, Báo cáo Excel & In Biên bản PDF có QR):**
    * Mở Dashboard xem biểu đồ ECharts, xuất báo cáo thống kê ra file Excel và bấm **In Biên bản kiểm tra ra PDF có gắn mã QR** xác thực.
 5. **Phút 9 – 10 (Role 1 & Role 2 - Khép kín Nghiệm thu `66 → 58`, Cổng Doanh nghiệp & Cổng Tra cứu Dân sự):**
-   * Mở Cổng Doanh nghiệp `/doanh-nghiep/login`: Đăng nhập bằng `chucoso@duytan.vn`, mở Chi tiết cơ sở `CS-HCM-BTA-001` -> Tab Vi phạm -> Upload ảnh minh chứng khắc phục (`POST /api/violations/:id/evidences`) chuyển trạng thái sang `FIXING`.
+   * Mở Cổng Doanh nghiệp `/doanh-nghiep/login`: Đăng nhập bằng `chucoso@duytan.com`, mở Chi tiết cơ sở `CS-HCM-BTA-001` -> Tab Vi phạm -> Upload ảnh minh chứng khắc phục (`POST /api/violations/:id/evidences`) chuyển trạng thái sang `FIXING`.
    * Cán bộ/Lãnh đạo mở `/violations-incidents`, xem ảnh qua Presigned URL 5 phút và bấm **Xác nhận nghiệm thu (Đạt)** (`POST /api/violations/:id/verify-resolve`) -> Điểm rủi ro tự động giảm từ **66 (HIGH - Đỏ) về 58 (MEDIUM - Vàng)**, bản đồ GIS đổi màu tức thì và bảng `RiskScoreHistory` hiển thị đầy đủ chuỗi **58 → 66 → 58**.
    * Mở trang `/tra-cuu` (`FR-16` - cửa sổ ẩn danh không cần đăng nhập), lọc **Quận Bình Tân** tìm Nhựa Duy Tân và quét/xác thực mã QR biên bản PC03 (`/tra-cuu?pdfHash=...`), chứng minh không lộ SĐT/email chủ cơ sở hay dữ liệu nội bộ.
