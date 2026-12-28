@@ -15,7 +15,7 @@ export const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
- * Danh sách ngày nghỉ lễ, Tết năm 2026-2027 (YYYY-MM-DD, giờ UTC).
+ * Danh sách ngày nghỉ lễ, Tết năm 2026-2027 (YYYY-MM-DD, giờ Việt Nam).
  * Nguồn: VTC News; Tết theo TB 11483/TB-BNV; 27/7 và 24/11 theo Luật sửa đổi BLLĐ
  * hiệu lực 01/03/2027 (một phần còn tạm thời).
  */

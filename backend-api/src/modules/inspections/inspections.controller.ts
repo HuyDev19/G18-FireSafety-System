@@ -26,6 +26,11 @@ import { InspectionDraftService } from './inspection-draft.service';
 import { InspectionSubmitService } from './inspection-submit.service';
 import { InspectionApprovalService } from './inspection-approval.service';
 
+const VIEW_INSPECTION_DESCRIPTION =
+  'ADMIN: tất cả; LEADER: trong địa bàn; INSPECTOR: biên bản của mình, ' +
+  'hoặc biên bản SUBMITTED/APPROVED của đồng nghiệp tại cơ sở trong phạm vi ' +
+  '(địa bàn hoặc được phân công); OWNER: chỉ biên bản APPROVED của cơ sở mình.';
+
 @ApiTags('Inspections (FR-06)')
 @ApiBearerAuth('BearerAuth')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -44,8 +49,9 @@ export class InspectionsController {
   @ApiOperation({
     summary: 'Danh sách biên bản kiểm tra theo cơ sở',
     description:
-      'Chủ cơ sở chỉ xem biên bản đã duyệt (APPROVED) của cơ sở mình; ' +
-      'cán bộ chỉ xem biên bản do mình thực hiện.',
+      'ADMIN: toàn quyền; LEADER: cơ sở trong địa bàn; INSPECTOR: cơ sở trong địa bàn hoặc ' +
+      'được phân công, thấy biên bản của mình và biên bản SUBMITTED/APPROVED của đồng nghiệp ' +
+      '(ẩn bản nháp DRAFT của người khác); OWNER: chỉ cơ sở của mình và chỉ biên bản APPROVED.',
   })
   @ApiResponse({
     status: 200,
@@ -68,7 +74,10 @@ export class InspectionsController {
 
   @Get('by-schedule/:scheduleId')
   @Roles(RoleCode.ADMIN, RoleCode.LEADER, RoleCode.INSPECTOR, RoleCode.OWNER)
-  @ApiOperation({ summary: 'Xem biên bản theo ID lịch kiểm tra' })
+  @ApiOperation({
+    summary: 'Xem biên bản theo ID lịch kiểm tra',
+    description: VIEW_INSPECTION_DESCRIPTION,
+  })
   @ApiResponse({ status: 200, description: 'Lấy biên bản theo lịch thành công' })
   async getBySchedule(
     @CurrentUser() currentUser: AuthenticatedUser,
@@ -79,7 +88,10 @@ export class InspectionsController {
 
   @Get(':id')
   @Roles(RoleCode.ADMIN, RoleCode.LEADER, RoleCode.INSPECTOR, RoleCode.OWNER)
-  @ApiOperation({ summary: 'Xem chi tiết biên bản kiểm tra' })
+  @ApiOperation({
+    summary: 'Xem chi tiết biên bản kiểm tra',
+    description: VIEW_INSPECTION_DESCRIPTION,
+  })
   @ApiResponse({ status: 200, description: 'Lấy chi tiết biên bản thành công' })
   async getOne(
     @CurrentUser() currentUser: AuthenticatedUser,
