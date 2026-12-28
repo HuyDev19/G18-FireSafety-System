@@ -6,6 +6,7 @@ import {
 import { Prisma, RoleCode } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { assertFacilityAccess } from '../../common/utils/facility-scope.util';
 import { QueryInspectionsDto } from './dto/query-inspections.dto';
 import { assertFacilityInScope } from './inspection-scope';
 
@@ -15,16 +16,15 @@ export const INSPECTION_LIST_SELECT = {
   facilityId: true,
   status: true,
   result: true,
+  score: true,
+  remediationDeadline: true,
+  pdfHash: true,
   startedAt: true,
   finishedAt: true,
   approvedAt: true,
   createdAt: true,
-  inspector: {
-    select: {
-      id: true,
-      fullName: true,
-    },
-  },
+  inspector: { select: { id: true, fullName: true } },
+  approvedBy: { select: { id: true, fullName: true } },
 } as const;
 
 @Injectable()
@@ -41,6 +41,7 @@ export class InspectionsListService {
         id: true,
         district: true,
         ownerUserId: true,
+        assignedInspectorId: true,
         deletedAt: true,
       },
     });
@@ -65,7 +66,15 @@ export class InspectionsListService {
         where.status = query.status;
       }
     } else if (currentUser.role === RoleCode.INSPECTOR) {
-      where.inspectorId = currentUser.id;
+      assertFacilityAccess(currentUser, {
+        district: facility.district,
+        ownerUserId: facility.ownerUserId,
+        assignedInspectorId: facility.assignedInspectorId,
+      });
+      where.OR = [
+        { inspectorId: currentUser.id },
+        { status: { in: ['SUBMITTED', 'APPROVED'] } },
+      ];
       if (query.status) {
         where.status = query.status;
       }
