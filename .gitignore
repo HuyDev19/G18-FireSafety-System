@@ -44,3 +44,6 @@ minio_data/
 
 # AI Agent directories
 .agents/
+
+# Local presentation slides (không đẩy lên Git)
+docs/demo/Slide_Bao_Cao_Giua_Ky_G18.html
