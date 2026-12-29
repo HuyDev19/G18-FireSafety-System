@@ -75,6 +75,18 @@ export class ViolationEvidenceService {
     let result;
     try {
       result = await this.prisma.$transaction(async (tx) => {
+        const latest = await tx.violation.findUnique({
+          where: { id },
+          select: { status: true },
+        });
+        if (!latest) {
+          throw new NotFoundException('Không tìm thấy vi phạm');
+        }
+        if (latest.status === 'RESOLVED') {
+          throw new BadRequestException(
+            'Vi phạm đã được khắc phục, không thể nộp thêm ảnh',
+          );
+        }
         const evidence = await tx.violationEvidence.create({
           data: {
             violationId: id,

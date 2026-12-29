@@ -21,6 +21,7 @@ import {
   deriveViolationSeverity,
 } from './inspection-rules';
 import { INSPECTION_INCLUDE } from './inspection-include';
+import { computeNextInspectionDue } from './inspection-next-due';
 
 const RESULT_LABELS: Record<string, string> = {
   PASSED: 'Đạt',
@@ -63,7 +64,11 @@ export class InspectionApprovalService {
       include: {
         ...INSPECTION_INCLUDE,
         facility: {
-          select: { ...INSPECTION_INCLUDE.facility.select, deletedAt: true },
+          select: {
+            ...INSPECTION_INCLUDE.facility.select,
+            deletedAt: true,
+            facilityType: { select: { inspectionIntervalDays: true } },
+          },
         },
       },
     });
@@ -141,14 +146,18 @@ export class InspectionApprovalService {
         );
       }
 
-      // b. Cập nhật Lịch COMPLETED, Facility.lastInspectedAt
+      // b. Cập nhật Lịch COMPLETED, Facility.lastInspectedAt & nextInspectionDue
+      const nextInspectionDue = computeNextInspectionDue(
+        now,
+        inspection.facility.facilityType?.inspectionIntervalDays,
+      );
       await tx.inspectionSchedule.update({
         where: { id: inspection.scheduleId },
         data: { status: 'COMPLETED' },
       });
       await tx.facility.update({
         where: { id: inspection.facilityId },
-        data: { lastInspectedAt: now },
+        data: { lastInspectedAt: now, nextInspectionDue },
       });
 
       // c. SINH VIOLATION cho mỗi item FAIL (idempotent)

@@ -268,9 +268,7 @@ describe('SchedulesService - các ca biên hủy, dời và tạo lịch', () =>
       },
     );
 
-    // BUG-QA-01: updateStatus kiểm tra ngày quá khứ trước validateStatusTransition,
-    // nên dời lịch COMPLETED sang ngày quá khứ ném nhầm lỗi ngày quá khứ.
-    it.skip('dời lịch COMPLETED sang ngày quá khứ -> 400 đúng thông điệp', async () => {
+    it('dời lịch COMPLETED sang ngày quá khứ -> 400 đúng thông điệp', async () => {
       prisma.inspectionSchedule.findUnique.mockResolvedValue(
         makeExisting(ScheduleStatus.COMPLETED, InspectionType.PERIODIC),
       );

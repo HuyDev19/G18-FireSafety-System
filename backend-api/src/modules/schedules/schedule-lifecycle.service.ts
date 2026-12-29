@@ -9,8 +9,8 @@ import { AuditService } from '../audit/audit.service';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import {
   ScheduleStatus,
-  endOfUtcDay,
-  startOfUtcDay,
+  endOfVnDay,
+  startOfVnDay,
 } from './schedule-rules';
 
 const SCHEDULE_INCLUDE = {
@@ -26,7 +26,7 @@ export class ScheduleLifecycleService {
   ) {}
 
   async syncOverdueSchedules(now: Date = new Date()): Promise<number> {
-    const todayStart = startOfUtcDay(now);
+    const todayStart = startOfVnDay(now);
     const result = await this.prisma.inspectionSchedule.updateMany({
       where: {
         status: { in: [ScheduleStatus.PLANNED, ScheduleStatus.IN_PROGRESS] },
@@ -87,8 +87,8 @@ export class ScheduleLifecycleService {
     const where: Prisma.InspectionScheduleWhereInput = {
       facilityId,
       plannedDate: {
-        gte: startOfUtcDay(plannedDate),
-        lte: endOfUtcDay(plannedDate),
+        gte: startOfVnDay(plannedDate),
+        lte: endOfVnDay(plannedDate),
       },
       status: { notIn: [ScheduleStatus.COMPLETED, ScheduleStatus.CANCELLED] },
     };

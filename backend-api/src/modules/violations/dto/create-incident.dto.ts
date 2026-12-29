@@ -10,6 +10,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   MaxLength,
   Min,
@@ -75,5 +76,12 @@ export class CreateIncidentDto {
   @ArrayMaxSize(10, { message: 'imageUrls tối đa 10 ảnh' })
   @IsString({ each: true, message: 'Mỗi phần tử imageUrls phải là chuỗi' })
   @MaxLength(500, { each: true, message: 'Mỗi URL ảnh tối đa 500 ký tự' })
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    {
+      each: true,
+      message: 'Mỗi đường dẫn ảnh phải là URL http hoặc https hợp lệ',
+    },
+  )
   imageUrls?: string[];
 }

@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../../common/decorators/current-user.decorato
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { assertFacilityInScope } from './inspection-scope';
 import { INSPECTION_INCLUDE } from './inspection-include';
+import { assertInspectorCanView } from './inspection-view-access';
 
 @Injectable()
 export class InspectionsService {
@@ -38,20 +39,36 @@ export class InspectionsService {
       include: {
         ...INSPECTION_INCLUDE,
         facility: {
-          select: { ...INSPECTION_INCLUDE.facility.select, deletedAt: true },
+          select: {
+            ...INSPECTION_INCLUDE.facility.select,
+            assignedInspectorId: true,
+            deletedAt: true,
+          },
         },
       },
     });
     if (!inspection) {
       throw new NotFoundException('Không tìm thấy biên bản kiểm tra');
     }
-    const { deletedAt, ...facility } = inspection.facility;
+    const { deletedAt, assignedInspectorId, ...facility } = inspection.facility;
     if (deletedAt) {
       throw new NotFoundException('Không tìm thấy biên bản kiểm tra');
     }
 
     const sanitized = { ...inspection, facility };
-    this.assertAccess(currentUser, sanitized);
+    if (currentUser.role === RoleCode.INSPECTOR) {
+      assertInspectorCanView(
+        currentUser,
+        {
+          district: facility.district,
+          ownerUserId: facility.ownerUserId,
+          assignedInspectorId: assignedInspectorId ?? null,
+        },
+        inspection,
+      );
+    } else {
+      this.assertAccess(currentUser, sanitized);
+    }
 
     return sanitized;
   }
@@ -68,7 +85,13 @@ export class InspectionsService {
         inspectorId: true,
         status: true,
         facility: {
-          select: { id: true, district: true, ownerUserId: true, deletedAt: true },
+          select: {
+            id: true,
+            district: true,
+            ownerUserId: true,
+            assignedInspectorId: true,
+            deletedAt: true,
+          },
         },
       },
     });
@@ -76,13 +99,7 @@ export class InspectionsService {
       throw new NotFoundException('Không tìm thấy lịch kiểm tra');
     }
 
-    if (currentUser.role === RoleCode.INSPECTOR) {
-      if (schedule.inspectorId !== currentUser.id) {
-        throw new ForbiddenException(
-          'Bạn không có quyền xem biên bản kiểm tra của cán bộ khác',
-        );
-      }
-    } else if (currentUser.role === RoleCode.OWNER) {
+    if (currentUser.role === RoleCode.OWNER) {
       if (schedule.facility.ownerUserId !== currentUser.id) {
         throw new ForbiddenException(
           'Chủ cơ sở chỉ được xem biên bản của chính mình',
@@ -96,6 +113,20 @@ export class InspectionsService {
       where: { scheduleId },
       include: INSPECTION_INCLUDE,
     });
+
+    if (currentUser.role === RoleCode.INSPECTOR) {
+      assertInspectorCanView(
+        currentUser,
+        {
+          district: schedule.facility.district,
+          ownerUserId: schedule.facility.ownerUserId,
+          assignedInspectorId: schedule.facility.assignedInspectorId ?? null,
+        },
+        inspection,
+        schedule.inspectorId,
+      );
+    }
+
     if (!inspection) {
       throw new NotFoundException('Lịch kiểm tra này chưa có biên bản');
     }
@@ -113,20 +144,13 @@ export class InspectionsService {
     currentUser: AuthenticatedUser,
     inspection: {
       facility: { district: string | null; ownerUserId: string | null };
-      inspectorId: string;
       status: string;
     },
     district?: string | null,
   ): void {
     const targetDistrict = district ?? inspection.facility.district;
 
-    if (currentUser.role === RoleCode.INSPECTOR) {
-      if (inspection.inspectorId !== currentUser.id) {
-        throw new ForbiddenException(
-          'Bạn không có quyền xem biên bản kiểm tra của cán bộ khác',
-        );
-      }
-    } else if (currentUser.role === RoleCode.OWNER) {
+    if (currentUser.role === RoleCode.OWNER) {
       if (
         inspection.facility.ownerUserId !== currentUser.id ||
         inspection.status !== 'APPROVED'

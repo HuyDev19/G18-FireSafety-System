@@ -183,7 +183,10 @@ describe('InspectionApprovalService', () => {
       });
       expect(prisma.facility.update).toHaveBeenCalledWith({
         where: { id: 'fac-1' },
-        data: { lastInspectedAt: expect.any(Date) },
+        data: {
+          lastInspectedAt: expect.any(Date),
+          nextInspectionDue: expect.any(Date),
+        },
       });
     });
 

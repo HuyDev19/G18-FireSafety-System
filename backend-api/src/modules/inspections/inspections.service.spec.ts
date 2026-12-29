@@ -2,9 +2,10 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { RiskLevelCode, RoleCode } from '@prisma/client';
+import { RoleCode } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PEER_INSPECTION_FORBIDDEN_MSG } from './inspection-view-access';
 import { InspectionsService } from './inspections.service';
 
 interface MockPrisma {
@@ -60,7 +61,12 @@ describe('InspectionsService', () => {
     const insp = {
       id: 'ins-1', scheduleId: 'sch-1', facilityId: 'fac-1',
       inspectorId: 'i1', status: 'APPROVED',
-      facility: { district: 'Quận 1', ownerUserId: 'o1' },
+      facility: {
+        district: 'Quận 1',
+        ownerUserId: 'o1',
+        assignedInspectorId: null as string | null,
+        deletedAt: null as Date | null,
+      },
     };
 
     it('không tồn tại -> 404', async () => {
@@ -69,10 +75,75 @@ describe('InspectionsService', () => {
         .rejects.toThrow(NotFoundException);
     });
 
-    it('INSPECTOR xem biên bản người khác -> 403', async () => {
-      prisma.inspection.findUnique.mockResolvedValue({ ...insp, inspectorId: 'other' });
-      await expect(service.getInspection(inspectorUser, 'ins-1'))
-        .rejects.toThrow(ForbiddenException);
+    it('INSPECTOR cùng địa bàn xem APPROVED/SUBMITTED người khác -> trả biên bản', async () => {
+      for (const status of ['APPROVED', 'SUBMITTED']) {
+        prisma.inspection.findUnique.mockResolvedValue({
+          ...insp,
+          inspectorId: 'other',
+          status,
+        });
+        const res = await service.getInspection(inspectorUser, 'ins-1');
+        expect(res.id).toBe('ins-1');
+      }
+    });
+
+    it('INSPECTOR xem DRAFT / REJECTED của người khác cùng địa bàn -> 403', async () => {
+      for (const status of ['DRAFT', 'REJECTED']) {
+        prisma.inspection.findUnique.mockResolvedValue({
+          ...insp,
+          inspectorId: 'other',
+          status,
+        });
+        await expect(service.getInspection(inspectorUser, 'ins-1')).rejects.toThrow(
+          new ForbiddenException(PEER_INSPECTION_FORBIDDEN_MSG),
+        );
+      }
+    });
+
+    it('INSPECTOR ngoài địa bàn xem APPROVED của người khác -> 403', async () => {
+      prisma.inspection.findUnique.mockResolvedValue({
+        ...insp,
+        inspectorId: 'other',
+        status: 'APPROVED',
+        facility: { ...insp.facility, district: 'Quận 7', assignedInspectorId: null },
+      });
+      await expect(service.getInspection(inspectorUser, 'ins-1')).rejects.toThrow(
+        new ForbiddenException(
+          'Bạn không có quyền truy cập cơ sở ngoài địa bàn phụ trách',
+        ),
+      );
+    });
+
+    it('INSPECTOR ngoài địa bàn được phân công cơ sở xem APPROVED người khác -> ok', async () => {
+      prisma.inspection.findUnique.mockResolvedValue({
+        ...insp,
+        inspectorId: 'other',
+        status: 'APPROVED',
+        facility: { ...insp.facility, district: 'Quận 7', assignedInspectorId: 'i1' },
+      });
+      const res = await service.getInspection(inspectorUser, 'ins-1');
+      expect(res.id).toBe('ins-1');
+    });
+
+    it('INSPECTOR xem biên bản của chính mình ngoài địa bàn -> vẫn OK', async () => {
+      prisma.inspection.findUnique.mockResolvedValue({
+        ...insp,
+        inspectorId: 'i1',
+        status: 'DRAFT',
+        facility: { ...insp.facility, district: 'Quận 7', assignedInspectorId: null },
+      });
+      const res = await service.getInspection(inspectorUser, 'ins-1');
+      expect(res.id).toBe('ins-1');
+    });
+
+    it('response getInspection không chứa assignedInspectorId và deletedAt', async () => {
+      prisma.inspection.findUnique.mockResolvedValue({
+        ...insp,
+        facility: { ...insp.facility, assignedInspectorId: 'i1', deletedAt: null },
+      });
+      const res = await service.getInspection(inspectorUser, 'ins-1');
+      expect('assignedInspectorId' in res.facility).toBe(false);
+      expect('deletedAt' in res.facility).toBe(false);
     });
 
     it('OWNER xem biên bản chưa APPROVED -> 403', async () => {
