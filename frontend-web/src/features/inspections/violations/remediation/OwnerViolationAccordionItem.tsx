@@ -2,9 +2,12 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Eye } from 'lucide
 import { button, dateText } from '../Controls';
 import { getOverdueDays, severityLabels, statusLabels } from '../violations.types';
 import type { Violation } from '../violations.types';
-import { buildRemediationNote, noteLimit } from './remediationNote';
+import { effectiveGroup, groupLabels } from './remediation.groups';
+import { toRemediationData } from './remediationData';
+import { buildRemediationNote, noteLimit, wireNote } from './remediationNote';
 import type { Declaration, ReportPhoto } from './remediationTypes';
-import { emptyDeclaration, maxPhotos, validateDeclaration } from './remediationTypes';
+import { emptyDeclaration, maxPhotos } from './remediationTypes';
+import { validateRemediation } from './remediationValidation';
 import { RemediationWizardBody } from './RemediationWizardBody';
 
 export interface ViolationDraft {
@@ -38,18 +41,27 @@ export function hasDraftInput(draft?: ViolationDraft): boolean {
     || data.performer.trim()
     || data.documentNumber.trim()
     || data.remarks.trim()
-    || data.confirmed,
+    || data.confirmed
+    || data.group
+    || Object.values(data.details).some(value => value.trim()),
   );
+}
+
+/** Ảnh đầu đã gửi (vi phạm chuyển Chờ nghiệm thu) nhưng vẫn còn ảnh chưa gửi được. */
+export function hasUnsentPhotos(draft?: ViolationDraft): boolean {
+  return Boolean(draft && !draft.completed
+    && draft.photos.some(p => p.state === 'sent') && draft.photos.some(p => p.state !== 'sent'));
 }
 
 export function isDraftReady(draft: ViolationDraft | undefined, violation: Violation): boolean {
   if (!draft || draft.completed) return false;
   if (violation.status !== 'OPEN' && violation.status !== 'OVERDUE') return false;
-  if (validateDeclaration(draft.data, violation.createdAt) !== '') return false;
+  if (Object.keys(validateRemediation(draft.data, violation)).length) return false;
   if (!draft.photos.length) return false;
-  const firstCaption = draft.photos[0]?.caption.trim() ?? '';
-  if (buildRemediationNote(draft.data, firstCaption).length > noteLimit) return false;
-  return draft.photos.some(p => p.state !== 'sent');
+  const note = buildRemediationNote(toRemediationData(draft.data, violation), draft.photos[0].caption);
+  if (wireNote(note).length > noteLimit) return false;
+  // Ảnh lỗi phải được chủ cơ sở thử lại hoặc thay riêng, nút gửi tất cả bỏ qua.
+  return draft.photos[0].state !== 'failed' && draft.photos.some(p => p.state === 'ready');
 }
 
 function deadlineLabel(item: Violation): string {
@@ -85,7 +97,8 @@ export function OwnerViolationAccordionItem({
   onDraftChange: (updater: (prev: ViolationDraft) => ViolationDraft) => void;
   onSendSingle: (onlyKey?: string) => void;
 }) {
-  const reportable = violation.status === 'OPEN' || violation.status === 'OVERDUE';
+  const reportable = violation.status === 'OPEN' || violation.status === 'OVERDUE'
+    || (violation.status === 'FIXING' && hasUnsentPhotos(draft));
   const overdue = violation.status === 'OVERDUE';
   const overdueDays = overdue ? getOverdueDays(violation.deadline) : 0;
   const ready = isDraftReady(draft, violation);
@@ -93,6 +106,7 @@ export function OwnerViolationAccordionItem({
   const sentCount = draft.photos.filter(p => p.state === 'sent').length;
   const remainingQuota = Math.max(0, maxPhotos - existingCount);
   const deadlineNote = deadlineLabel(violation);
+  const group = effectiveGroup(draft.data.group, violation);
 
   const statusTone =
     violation.status === 'OVERDUE'
@@ -125,6 +139,11 @@ export function OwnerViolationAccordionItem({
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
               Mức độ: {severityLabels[violation.severity]}
             </span>
+            {group !== 'GENERAL' && (
+              <span className="rounded-full bg-sky-50 px-2.5 py-0.5 font-medium text-sky-900">
+                Loại: {groupLabels[group]}
+              </span>
+            )}
             {reportable && ready && !hasFailed && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
                 <CheckCircle2 aria-hidden="true" size={12} />

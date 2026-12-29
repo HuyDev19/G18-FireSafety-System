@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Info } from 'lucide-react';
 import { button, field } from '../Controls';
-import { maxPhotoBytes, uploadPhotoGuide } from './remediationTypes';
+import { PhotoHints } from './PhotoHints';
+import type { RemediationGroupCode } from './remediation.groups';
+import { maxPhotoBytes } from './remediationTypes';
 import type { ReportPhoto } from './remediationTypes';
 
 export function Thumbnail({ file }: { file: File }) {
@@ -22,12 +23,14 @@ export function Thumbnail({ file }: { file: File }) {
 }
 
 export function ReportPhotos({
+  group,
   photos,
   maximum,
   disabled = false,
   update,
   reportError,
 }: {
+  group: RemediationGroupCode;
   photos: ReportPhoto[];
   maximum: number;
   disabled?: boolean;
@@ -59,10 +62,7 @@ export function ReportPhotos({
 
   return (
     <section className="space-y-3 text-sm">
-      <p className="flex items-start gap-1.5 text-xs text-slate-600 sm:text-sm">
-        <Info aria-hidden="true" size={15} className="mt-0.5 shrink-0 text-slate-500" />
-        <span>{uploadPhotoGuide}</span>
-      </p>
+      <PhotoHints group={group} />
       <p className="text-slate-700">Chọn tối thiểu 1 ảnh định dạng JPG hoặc PNG, dung lượng tối đa 10 MB mỗi ảnh.</p>
       <label className="block font-medium text-slate-800">
         Chọn hoặc chụp ảnh minh chứng
@@ -108,7 +108,7 @@ export function ReportPhotos({
                   maxLength={100}
                   disabled={disabled}
                   value={photo.caption}
-                  placeholder="Ví dụ: Ảnh bình chữa cháy đã nạp sạc"
+                  placeholder="Ví dụ: Cận cảnh hạng mục đã khắc phục"
                   onChange={(e) => {
                     update(photos.map(p => (p.key === photo.key ? { ...p, caption: e.target.value } : p)));
                     reportError('');

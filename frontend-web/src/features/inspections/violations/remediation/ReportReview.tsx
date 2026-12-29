@@ -1,9 +1,17 @@
 import { button } from '../Controls';
+import { groupLabels } from './remediation.groups';
+import type { RemediationGroupCode } from './remediation.groups';
+import type { DetailRow } from './remediationData';
 import { formatIsoDayToDisplay } from './remediationTypes';
 import type { Declaration, ReportPhoto } from './remediationTypes';
 import { Thumbnail } from './ReportPhotos';
 
-export function DeclarationSummary({ data }: { data: Declaration }) {
+export function DeclarationSummary({ data, group, rows }: {
+  data: Declaration;
+  /** null với bản khai cũ chưa có nhóm. */
+  group: RemediationGroupCode | null;
+  rows: DetailRow[];
+}) {
   const fields = [
     ['Biện pháp đã thực hiện', data.measure],
     ['Ngày hoàn thành khắc phục', formatIsoDayToDisplay(data.completedOn)],
@@ -24,6 +32,19 @@ export function DeclarationSummary({ data }: { data: Declaration }) {
             </div>
           ))}
       </dl>
+      {rows.length > 0 && (
+        <div className="space-y-2 border-t border-slate-200 pt-2">
+          {group && <p className="font-semibold text-slate-900">{groupLabels[group]}</p>}
+          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {rows.map(row => (
+              <div key={row.label} className={row.highlight ? 'rounded border border-amber-300 bg-amber-50 px-2 py-1' : ''}>
+                <dt className="text-xs font-semibold text-slate-600">{row.label}</dt>
+                <dd className={`mt-0.5 break-words text-slate-900 ${row.highlight ? 'text-base font-bold' : ''}`}>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       {data.confirmed && (
         <p className="border-t border-slate-200 pt-2 text-xs text-slate-600">
           Chủ cơ sở đã xác nhận thông tin và hình ảnh là đúng sự thật.

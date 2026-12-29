@@ -4,10 +4,11 @@ import type { Violation } from '../violations.types';
 import {
   createEmptyDraft,
   hasDraftInput,
+  hasUnsentPhotos,
   isDraftReady,
 } from './OwnerViolationAccordionItem';
 import type { ViolationDraft } from './OwnerViolationAccordionItem';
-import { buildRemediationNote, buildSecondaryPhotoNote } from './remediationNote';
+import { toRemediationData } from './remediationData';
 import { createUploadRunState, uploadViolationPhotos } from './uploadSequential';
 import type { UploadRunState } from './uploadSequential';
 
@@ -41,7 +42,8 @@ export function useOwnerBatchRemediation({
 
   const reportable = violations.filter(v => v.status === 'OPEN' || v.status === 'OVERDUE');
   const readyViolations = reportable.filter(v => isDraftReady(drafts[v.id], v));
-  const hasUnsaved = batchBusy || sendingId !== null || reportable.some(v => hasDraftInput(drafts[v.id]));
+  const hasUnsaved = batchBusy || sendingId !== null || reportable.some(v => hasDraftInput(drafts[v.id]))
+    || violations.some(v => v.status === 'FIXING' && hasUnsentPhotos(drafts[v.id]));
 
   useEffect(() => {
     if (!hasUnsaved) return;
@@ -93,12 +95,6 @@ export function useOwnerBatchRemediation({
     }
 
     const photosSnapshot = current.photos;
-    const dataSnapshot = current.data;
-    const firstCaption = photosSnapshot[0]?.caption.trim() ?? '';
-    const noteFor = (index: number) =>
-      index === 0
-        ? buildRemediationNote(dataSnapshot, firstCaption)
-        : buildSecondaryPhotoNote(index, photosSnapshot.length, photosSnapshot[index]?.caption);
 
     updateDraft(v.id, prev => ({ ...prev, attempted: true, error: '' }));
 
@@ -107,7 +103,7 @@ export function useOwnerBatchRemediation({
         violationId: v.id,
         ownerId,
         photos: photosSnapshot,
-        noteFor,
+        remediation: toRemediationData(current.data, v),
         supplemental: false,
         signal,
         state,

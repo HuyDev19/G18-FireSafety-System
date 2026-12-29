@@ -1,9 +1,13 @@
+import { useRef, useState } from 'react';
 import { button, primary } from '../Controls';
-import type { Violation } from '../violations.types';
 import { DeclarationFields } from './DeclarationFields';
-import { buildRemediationNote, lengthHint, noteLimit } from './remediationNote';
+import { detailRows, toRemediationData } from './remediationData';
+import { buildRemediationNote, lengthHint, noteLimit, wireNote } from './remediationNote';
+import type { ParsedRemediationNote } from './remediationNote';
 import type { Declaration, ReportPhoto } from './remediationTypes';
-import { maxPhotos, validateDeclaration } from './remediationTypes';
+import { maxPhotos } from './remediationTypes';
+import { validateRemediation } from './remediationValidation';
+import type { RemediableViolation } from './remediationValidation';
 import { ReportPhotos } from './ReportPhotos';
 import { DeclarationSummary, ReportReview } from './ReportReview';
 
@@ -16,7 +20,7 @@ export function RemediationWizardBody({
   uploadError = '',
   attempted,
   busy,
-  hasPreviousDeclaration = false,
+  previous,
   maximum = maxPhotos,
   onStepChange,
   onDataChange,
@@ -25,7 +29,7 @@ export function RemediationWizardBody({
   onSend,
   onCancel,
 }: {
-  violation: Pick<Violation, 'id' | 'description' | 'severity' | 'legalBasis' | 'createdAt'>;
+  violation: RemediableViolation;
   step: 1 | 2 | 3;
   data: Declaration;
   photos: ReportPhoto[];
@@ -33,7 +37,8 @@ export function RemediationWizardBody({
   uploadError?: string;
   attempted: boolean;
   busy: boolean;
-  hasPreviousDeclaration?: boolean;
+  /** Bản khai đã gửi trước đó; có giá trị khi chủ cơ sở chỉ bổ sung ảnh. */
+  previous?: ParsedRemediationNote;
   maximum?: number;
   onStepChange: (next: 1 | 2 | 3) => void;
   onDataChange: (next: Declaration) => void;
@@ -43,13 +48,25 @@ export function RemediationWizardBody({
   onCancel?: () => void;
 }) {
   const firstCaption = photos[0]?.caption.trim() ?? '';
-  const firstNote = hasPreviousDeclaration ? firstCaption : buildRemediationNote(data, firstCaption);
-  const over = !hasPreviousDeclaration && firstNote.length > noteLimit;
+  const remediation = toRemediationData(data, violation);
+  const noteLength = previous ? 0 : wireNote(buildRemediationNote(remediation, firstCaption)).length;
+  const over = noteLength > noteLimit;
+  const summary = previous
+    ? { group: previous.group, rows: previous.extra }
+    : { group: remediation.group, rows: detailRows(remediation) };
+  const [checked, setChecked] = useState(false);
+  const fieldErrors = checked && !previous ? validateRemediation(data, violation) : {};
+  const form = useRef<HTMLDivElement>(null);
 
   function next() {
+    const invalid = step === 1 && !previous ? Object.keys(validateRemediation(data, violation)).length : 0;
+    if (invalid) {
+      setChecked(true);
+      requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+    }
     const issue =
-      step === 1 && !hasPreviousDeclaration
-        ? validateDeclaration(data, violation.createdAt)
+      invalid
+        ? `Còn ${invalid} mục cần kiểm tra lại, xem thông báo dưới từng mục.`
         : step === 2 && !photos.length
           ? 'Hãy chọn ít nhất một ảnh minh chứng.'
           : '';
@@ -64,7 +81,7 @@ export function RemediationWizardBody({
   const sentCount = photos.filter(p => p.state === 'sent').length;
 
   return (
-    <div className="space-y-4">
+    <div ref={form} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
         <p className="text-sm font-semibold text-[#0d3b6e]">
           Bước {step}/3 · {titles[step - 1]}
@@ -89,18 +106,18 @@ export function RemediationWizardBody({
       </div>
 
       {step === 1 && (
-        hasPreviousDeclaration ? (
+        previous ? (
           <div className="space-y-3">
             <p className="text-sm text-slate-700">
               Bản khai đã gửi cùng minh chứng trước. Bạn có thể bổ sung ảnh cho hồ sơ này.
             </p>
-            <DeclarationSummary data={data} />
+            <DeclarationSummary data={data} {...summary} />
           </div>
         ) : (
           <DeclarationFields
             data={data}
-            createdAt={violation.createdAt}
             violation={violation}
+            errors={fieldErrors}
             disabled={busy}
             change={(value) => {
               onDataChange(value);
@@ -112,6 +129,7 @@ export function RemediationWizardBody({
 
       {step === 2 && (
         <ReportPhotos
+          group={summary.group ?? remediation.group}
           photos={photos}
           maximum={maximum}
           disabled={busy}
@@ -122,7 +140,7 @@ export function RemediationWizardBody({
 
       {step === 3 && (
         <div className="space-y-3">
-          <DeclarationSummary data={data} />
+          <DeclarationSummary data={data} {...summary} />
           <p className="text-sm font-medium text-slate-800">
             Đã gửi {sentCount}/{photos.length} ảnh.
           </p>
@@ -135,10 +153,10 @@ export function RemediationWizardBody({
         </div>
       )}
 
-      {!hasPreviousDeclaration && (
+      {!previous && (
         <p className={`text-xs sm:text-sm ${over ? 'font-medium text-red-800' : 'text-slate-600'}`} aria-live="polite">
-          Tổng độ dài nội dung gửi kèm ảnh đầu tiên: {firstNote.length}/{noteLimit} ký tự.{' '}
-          {over && lengthHint(data, firstCaption)}
+          Tổng độ dài nội dung gửi kèm ảnh đầu tiên: {noteLength}/{noteLimit} ký tự.{' '}
+          {over && lengthHint(remediation, firstCaption)}
         </p>
       )}
 
@@ -155,7 +173,8 @@ export function RemediationWizardBody({
       )}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        {step > 1 && !attempted && (
+        {/* Chưa ảnh nào được lưu thì vẫn cho quay lại để thay ảnh bị từ chối. */}
+        {step > 1 && (!attempted || sentCount === 0) && (
           <button
             type="button"
             className={button}

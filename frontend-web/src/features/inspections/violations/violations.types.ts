@@ -31,6 +31,8 @@ export interface Violation {
   severity: Severity;
   deadline: string;
   createdAt: string;
+  /** Backend bổ sung ở Tuần 10 (Violation.criteriaId); hiện API chưa trả. */
+  criteria?: { groupName: string } | null;
 }
 export interface Evidence {
   id: string;

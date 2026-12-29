@@ -3,6 +3,7 @@ import type { RoleCode } from '../../../types/pccc.types';
 import { dateText, LoadStatus, Modal, primary } from './Controls';
 import { EvidenceGallery } from './EvidenceGallery';
 import { FacilityRiskSummary } from './FacilityRiskSummary';
+import { resolveViolationGroup } from './remediation/remediation.groups';
 import { OwnerRemediationWizard } from './remediation/OwnerRemediationWizard';
 import { RemediationReports } from './remediation/RemediationReports';
 import { RiskChangeNotice } from './RiskChangeNotice';
@@ -132,6 +133,12 @@ export function ViolationDetailDialog({
                 Đang chờ chủ cơ sở nộp minh chứng.
               </p>
             )}
+            {isOwner && wizard && item.status === 'RESOLVED' && (
+              <p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-950">
+                Cán bộ đã nghiệm thu đạt vi phạm này trong lúc bạn đang bổ sung ảnh. Ảnh chưa gửi sẽ không được lưu
+                và bạn không cần làm gì thêm.
+              </p>
+            )}
             {isOwner && item.status === 'FIXING' && !notice && (
               <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
                 Đã gửi minh chứng, đang chờ cán bộ nghiệm thu.
@@ -149,7 +156,7 @@ export function ViolationDetailDialog({
               started={detail.started}
               refreshing={detail.loading}
               refresh={detail.refresh}
-              showUploadHint={isOwner}
+              hintGroup={isOwner && !wizard && item.status !== 'RESOLVED' ? resolveViolationGroup(item).code : undefined}
               showSubmitter={isOfficer}
             />
             {isOwner && wizard && item.status !== 'RESOLVED' && (

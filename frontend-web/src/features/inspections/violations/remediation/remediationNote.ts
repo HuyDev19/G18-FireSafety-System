@@ -1,9 +1,14 @@
+import { getExtraBlock } from './remediation.fields';
+import { groupFromLabel, groupLabels } from './remediation.groups';
+import type { RemediationGroupCode } from './remediation.groups';
+import { detailRows } from './remediationData';
+import type { DetailRow, RemediationData } from './remediationData';
+import { emptyDeclaration, formatIsoDayToDisplay } from './remediationTypes';
 import type { Declaration } from './remediationTypes';
-import { formatIsoDayToDisplay } from './remediationTypes';
 
 export const noteLimit = 1000;
-export const noteVersion = '[KHAC_PHUC v1]';
-const legacyNoteVersion = '[KHAC_PHUC:v1]';
+const currentVersion = '[KHAC_PHUC v2]';
+const firstVersions = ['[KHAC_PHUC v1]', '[KHAC_PHUC:v1]'];
 
 const labels = {
   measure: 'Biện pháp',
@@ -13,6 +18,8 @@ const labels = {
   remarks: 'Ghi chú',
   caption: 'Chú thích ảnh',
 } as const;
+type Field = keyof typeof labels;
+const keys = Object.keys(labels) as Field[];
 
 const legacyLabels: Record<Field, string> = {
   measure: 'Biện pháp đã thực hiện',
@@ -22,15 +29,19 @@ const legacyLabels: Record<Field, string> = {
   remarks: 'Ghi chú thêm',
   caption: 'Chú thích ảnh',
 };
-
-type Field = keyof typeof labels;
-const keys = Object.keys(labels) as Field[];
-const affirmation = 'Tôi xác nhận thông tin và hình ảnh là đúng sự thật';
+const groupPrefix = 'Nhóm: ';
+const affirmations = ['Cam kết: Có', 'Cam kết: Tôi xác nhận thông tin và hình ảnh là đúng sự thật'];
 
 export interface ParsedRemediationNote {
+  version: 1 | 2;
   data: Declaration;
+  group: RemediationGroupCode | null;
+  extra: DetailRow[];
   caption: string;
 }
+
+/** Trình duyệt đổi mỗi "\n" thành "\r\n" khi gửi multipart, nên phải đếm và so khớp theo dạng đó. */
+export const wireNote = (note: string) => note.replace(/\r\n?|\n/g, '\r\n');
 
 function parseCompletedDate(raw: string): string | null {
   const value = raw.trim();
@@ -66,19 +77,32 @@ function parseCompletedDate(raw: string): string | null {
   return null;
 }
 
-export function buildRemediationNote(data: Declaration, caption = ''): string {
+/**
+ * [KHAC_PHUC v2]
+ * Nhóm: Phương tiện Chữa cháy ban đầu
+ * Biện pháp: ...            (dòng nối tiếp thụt vào 2 dấu cách)
+ * #Số bình đã xử lý: 2      (dòng "#" là trường riêng của nhóm)
+ * Cam kết: Có
+ * Mục tùy chọn bỏ trống thì không ghi dòng tương ứng.
+ */
+export function buildRemediationNote(data: RemediationData, caption = ''): string {
+  const { common } = data;
   const fields: Record<Field, string> = {
-    measure: data.measure,
-    completedOn: formatIsoDayToDisplay(data.completedOn),
-    performer: data.performer,
-    documentNumber: data.documentNumber,
-    remarks: data.remarks,
-    caption,
+    measure: common.measure,
+    completedOn: formatIsoDayToDisplay(common.completedOn),
+    performer: common.performer,
+    documentNumber: common.documentNumber ?? '',
+    remarks: common.remarks ?? '',
+    caption: caption.trim(),
   };
-  const lines = keys
-    .filter(key => fields[key].trim())
-    .map(key => `${labels[key]}: ${fields[key].trim().replace(/\r\n?/g, '\n').replace(/\n/g, '\n  ')}`);
-  return [noteVersion, ...lines, `Cam kết: ${data.confirmed ? affirmation : 'Chưa xác nhận'}`].join('\n');
+  return [
+    currentVersion,
+    groupPrefix + groupLabels[data.group],
+    ...keys.filter(key => fields[key])
+      .map(key => `${labels[key]}: ${fields[key].replace(/\r\n?/g, '\n').replace(/\n/g, '\n  ')}`),
+    ...detailRows(data).map(row => `#${row.label}: ${row.value}`),
+    common.confirmed ? affirmations[0] : 'Cam kết: Chưa xác nhận',
+  ].join('\n');
 }
 
 export function buildSecondaryPhotoNote(index: number, total: number, caption = ''): string {
@@ -87,20 +111,18 @@ export function buildSecondaryPhotoNote(index: number, total: number, caption = 
   return trimmed ? `${prefix} ${trimmed}` : prefix;
 }
 
+/** Đọc được cả v1 lẫn v2; trả null khi không phải note khắc phục hoặc note bị sửa hỏng. */
 export function parseRemediationNote(note: string | null): ParsedRemediationNote | null {
   if (!note) return null;
-  const [version, ...lines] = note.split(/\r?\n/);
-  if (version !== noteVersion && version !== legacyNoteVersion) return null;
-  if (lines.pop() !== `Cam kết: ${affirmation}`) return null;
+  const [header, ...lines] = note.split(/\r?\n/);
+  const version = header === currentVersion ? 2 : firstVersions.includes(header) ? 1 : null;
+  if (!version || !affirmations.includes(lines.pop() ?? '')) return null;
 
   const fields: Record<Field, string> = {
-    measure: '',
-    completedOn: '',
-    performer: '',
-    documentNumber: '',
-    remarks: '',
-    caption: '',
+    measure: '', completedOn: '', performer: '', documentNumber: '', remarks: '', caption: '',
   };
+  let group: RemediationGroupCode | null = null;
+  const extra: DetailRow[] = [];
   let current: Field | undefined;
 
   for (const line of lines) {
@@ -108,34 +130,45 @@ export function parseRemediationNote(note: string | null): ParsedRemediationNote
       fields[current] += `\n${line.slice(2)}`;
       continue;
     }
+    if (version === 2 && line.startsWith(groupPrefix)) {
+      group = groupFromLabel(line.slice(groupPrefix.length));
+      current = undefined;
+      continue;
+    }
+    const detail = version === 2 && /^#(.+?): (.+)$/.exec(line);
+    if (detail) {
+      const [, label, value] = detail;
+      const config = group && getExtraBlock(group)?.fields.find(field => field.label === label);
+      extra.push({ label, value, highlight: Boolean(config && config.highlight) });
+      current = undefined;
+      continue;
+    }
     let matchedPrefix = '';
-    current = keys.find((key) => {
-      for (const prefix of [`${labels[key]}: `, `${legacyLabels[key]}: `]) {
-        if (line.startsWith(prefix)) {
-          matchedPrefix = prefix;
-          return true;
-        }
-      }
-      return false;
-    });
+    current = keys.find(key =>
+      [`${labels[key]}: `, `${legacyLabels[key]}: `].some((prefix) => {
+        if (!line.startsWith(prefix)) return false;
+        matchedPrefix = prefix;
+        return true;
+      }));
     if (!current || fields[current]) return null;
     fields[current] = line.slice(matchedPrefix.length);
   }
 
-  const normalizedDate = parseCompletedDate(fields.completedOn);
-  if (!fields.measure || !fields.performer || !normalizedDate) return null;
-
-  const { caption, ...rest } = fields;
-  return {
-    data: { ...rest, completedOn: normalizedDate, confirmed: true },
-    caption,
-  };
+  const completedOn = parseCompletedDate(fields.completedOn);
+  if (!fields.measure || !fields.performer || !completedOn) return null;
+  const { caption, ...common } = fields;
+  return { version, data: { ...emptyDeclaration, ...common, completedOn, confirmed: true, group }, group, extra, caption };
 }
 
-export function lengthHint(data: Declaration, caption: string): string {
-  const fields = { ...data, caption };
-  const editable = (['measure', 'performer', 'documentNumber', 'remarks', 'caption'] as const)
-    .map(key => ({ label: labels[key], length: fields[key].trim().length }))
-    .sort((a, b) => b.length - a.length);
-  return `Hãy rút gọn trường “${editable[0].label}” (${editable[0].length} ký tự).`;
+export function lengthHint(data: RemediationData, caption: string): string {
+  const { measure, performer, documentNumber, remarks } = data.common;
+  const longest = [
+    { label: labels.measure, length: measure.length },
+    { label: labels.performer, length: performer.length },
+    { label: labels.documentNumber, length: documentNumber?.length ?? 0 },
+    { label: labels.remarks, length: remarks?.length ?? 0 },
+    { label: labels.caption, length: caption.trim().length },
+    ...detailRows(data).map(row => ({ label: row.label, length: row.value.length })),
+  ].reduce((a, b) => (b.length > a.length ? b : a));
+  return `Hãy rút gọn trường “${longest.label}” (${longest.length} ký tự).`;
 }
