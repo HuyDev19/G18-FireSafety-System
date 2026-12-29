@@ -7,6 +7,11 @@ export function formatUpdate(instant: string) {
   return time.format(value) + ' ' + date.format(value);
 }
 
+/** Ngày YYYY-MM-DD theo giờ Việt Nam, cộng thêm `offset` ngày. */
+export function vnDate(instant: string, offset = 0) {
+  return new Date(Date.parse(instant) + 7 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
+}
+
 export function expiryStatus(expiresAt: string, generatedAt: string) {
   // UTC+7 calendar days, including when two timestamps are less than 24 hours apart.
   const localDay = (instant: string) => Math.floor((Date.parse(instant) + 7 * 3600000) / 86400000);

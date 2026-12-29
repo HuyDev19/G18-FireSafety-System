@@ -22,8 +22,8 @@ export function InspectionChecklist({ criteria, items, update }: {
           return <fieldset key={c.id} className="min-w-0 border-t border-slate-200 pt-3">
             <legend className={FIELD_LABEL + ' max-w-full break-words'}>{code && code + ' · '}{c.content}{c.isMandatory && ' (bắt buộc)'}</legend>
             <div className="grid grid-cols-3 gap-2">
-              {RESULTS.map(({ value, label, selected }) =>
-                <button key={value} type="button" aria-pressed={item.result === value}
+              {RESULTS.map(({ value, label, selected }, index) =>
+                <button key={value} id={index === 0 ? 'pc03-criterion-' + c.id : undefined} type="button" aria-pressed={item.result === value}
                   className={'min-w-0 rounded-lg border px-1 py-3 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 sm:px-3 ' + (item.result === value ? selected : 'border-slate-300 bg-white')}
                   onClick={() => update(c.id, { result: item.result === value ? null : value })}>{label}</button>)}
             </div>

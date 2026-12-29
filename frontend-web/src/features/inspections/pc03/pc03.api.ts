@@ -87,9 +87,21 @@ function hasPc03FacilityDetails(facility: ScheduleRow['facility']): facility is 
   return !!facility.facilityTypeId && facility.address !== undefined && facility.ward !== undefined && facility.ownerName !== undefined;
 }
 
+// Cán bộ được xem biên bản đã nộp/đã duyệt của đồng nghiệp cùng địa bàn, nhưng GET /schedules/:id trả 403 với lịch của người khác.
+// Khi đó lấy lịch và cơ sở kèm trong biên bản; Backend vẫn quyết định quyền xem.
+async function getScheduleAndReport(scheduleId: string, signal: AbortSignal): Promise<{ row: ScheduleRow; report: Inspection | null }> {
+  const row = await get<ScheduleRow>('/schedules/' + scheduleId, signal).catch((error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 403) return null;
+    throw error;
+  });
+  if (row) return { row, report: await getReport(row, signal) };
+  const report = await get<Inspection & Pick<ScheduleRow, 'facility' | 'inspector'> & { schedule: Pick<ScheduleRow, 'id' | 'plannedDate' | 'status'> }>(
+    '/inspections/by-schedule/' + scheduleId, signal);
+  return { row: { ...report.schedule, updatedAt: report.updatedAt, facility: report.facility, inspector: report.inspector }, report };
+}
+
 async function getScheduleContext(scheduleId: string, signal: AbortSignal): Promise<Pick<InspectionContext, 'schedule' | 'report'>> {
-  const row = await get<ScheduleRow>('/schedules/' + scheduleId, signal);
-  const report = await getReport(row, signal);
+  const { row, report } = await getScheduleAndReport(scheduleId, signal);
   if (hasPc03FacilityDetails(row.facility)) {
     return { schedule: { ...row, facility: { ...row.facility, district: row.facility.district ?? '' } }, report };
   }

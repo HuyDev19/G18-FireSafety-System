@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import type { RoleCode } from '../../../types/pccc.types';
 import { dateText, field, LoadStatus, Pagination } from './Controls';
 import { FacilityPicker } from './FacilityPicker';
 import { ViolationDetailDialog } from './ViolationDetailDialog';
-import { getViolations } from './violations.api';
+import { getViolations, member } from './violations.api';
 import { getOverdueDays, officerRoles, severityLabels, statusLabels } from './violations.types';
 import type { FacilityChoice } from './violations.types';
 import { useRemote } from './useRemote';
@@ -16,12 +17,19 @@ const pill = 'inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs fo
 
 export function ViolationsTab({ role }: { role: RoleCode }) {
   const [facility, setFacility] = useState<FacilityChoice | null>(null);
-  const [status, setStatus] = useState('');
+  // Trạng thái nằm trên URL để Dashboard mở thẳng danh sách đã lọc.
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('status');
+  const status = member(requested, statusLabels) ? requested : '';
   const [severity, setSeverity] = useState('');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string>();
   const load = useCallback((signal: AbortSignal) =>
     getViolations({ status, severity, facilityId: facility?.id, page }, signal), [status, severity, facility, page]);
+  function changeStatus(next: string) {
+    setParams(next ? { status: next } : {}, { replace: true });
+    setPage(1);
+  }
   const list = useRemote(load, officerRoles.includes(role));
   const totalPages = list.value?.meta.totalPages;
   useEffect(() => {
@@ -29,11 +37,11 @@ export function ViolationsTab({ role }: { role: RoleCode }) {
   }, [page, totalPages]);
   return <section aria-label="Danh sách vi phạm PCCC" className="space-y-4">
     <button type="button" aria-pressed={status === 'FIXING'} className="rounded border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-900"
-      onClick={() => { setStatus(status === 'FIXING' ? '' : 'FIXING'); setPage(1); }}>Chờ nghiệm thu</button>
+      onClick={() => changeStatus(status === 'FIXING' ? '' : 'FIXING')}>Chờ nghiệm thu</button>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
       <FacilityPicker selected={facility} onChange={value => { setFacility(value); setPage(1); }} />
       <div><label htmlFor="violation-status" className="text-sm font-medium">Trạng thái</label><select id="violation-status" className={field} value={status}
-        onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="">Tất cả trạng thái</option>
+        onChange={e => changeStatus(e.target.value)}><option value="">Tất cả trạng thái</option>
         {Object.entries(statusLabels).map(([key, value]) => <option key={key} value={key}>{value}</option>)}</select></div>
       <div><label htmlFor="violation-severity" className="text-sm font-medium">Mức độ</label><select id="violation-severity" className={field} value={severity}
         onChange={e => { setSeverity(e.target.value); setPage(1); }}><option value="">Tất cả mức độ</option>

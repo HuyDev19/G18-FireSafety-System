@@ -17,6 +17,12 @@ export function emptyPerson(): Person {
   return { id: Math.random().toString(36).slice(2), name: '', title: '' };
 }
 
+// Tên tài khoản có thể kèm chức danh ("Nguyễn Văn A - Cán bộ Kiểm tra"); chức danh chỉ in ở cột Chức vụ.
+export function splitTitle(name: string): [string, string] {
+  const match = /^(.*?\S)\s+[-–—]\s+(.*)$/.exec(name.trim());
+  return match ? [match[1], match[2]] : [name, ''];
+}
+
 function emptyDraft(): Draft {
   return {
     ...EMPTY_FIELDS,

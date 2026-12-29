@@ -94,7 +94,7 @@ export const PERSON_EXAMPLES = {
 export const INPUT = 'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm';
 export const CARD = 'rounded-lg border border-slate-200 bg-white p-4';
 export const BUTTON = 'rounded-md border border-slate-300 px-3 py-2 text-sm font-medium';
-export const FIELD_INPUT = 'mt-1.5 block min-h-12 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 shadow-sm focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200 read-only:bg-slate-100 read-only:text-slate-700 disabled:bg-slate-100 disabled:text-slate-700';
+export const FIELD_INPUT = 'mt-1.5 block min-h-12 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 shadow-sm focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200 aria-[invalid=true]:border-red-600 aria-[invalid=true]:bg-red-50 read-only:bg-slate-100 read-only:text-slate-700 disabled:bg-slate-100 disabled:text-slate-700';
 export const FIELD_LABEL = 'block text-sm font-medium text-slate-800';
 export const DETAIL_CARD = 'min-w-0 space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6';
 export const STATUS_COLORS = {

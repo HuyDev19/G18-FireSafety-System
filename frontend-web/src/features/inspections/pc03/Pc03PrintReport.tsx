@@ -1,8 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { RESULTS } from './constants';
-import type { Draft, Person } from './draft';
 import { criterionCode, groupCriteria } from './checklist';
-import { EMPTY_ITEM } from './draft';
+import { EMPTY_ITEM, splitTitle, type Draft, type Person } from './draft';
 import type { Criterion } from './pc03.api';
 import { getPc03VerificationUrl } from './verification';
 
@@ -31,12 +30,6 @@ const printName = (name: string) =>
   name.normalize('NFC').trim().replace(/^(?:ông\/bà|ông|bà)(?=\s|[:.\-–]|$)\s*[:.\-–]?\s*/iu, '')
     .replace(RANK, '').toLocaleUpperCase('vi');
 
-// Tên tài khoản có thể kèm chức danh ("Nguyễn Văn A - Cán bộ Kiểm tra"); chức danh chỉ in ở cột Chức vụ.
-function splitTitle(name: string): [string, string] {
-  const match = /^(.*?\S)\s+[-–—]\s+(.*)$/.exec(name.trim());
-  return match ? [match[1], match[2]] : [name, ''];
-}
-
 function PrintPeople({ people }: { people: Person[] }) {
   const rows = people.filter(({ name, title }) => name.trim() || title.trim());
 
@@ -57,6 +50,11 @@ function PrintPeople({ people }: { people: Person[] }) {
 
 export function Pc03PrintReport({ draft, criteria, pdfHash }: { draft: Draft; criteria: Criterion[]; pdfHash: string | null }) {
   const verificationUrl = pdfHash && getPc03VerificationUrl(pdfHash);
+  // Đã đánh giá xong và không có lỗi thì không phát sinh hạn khắc phục, không in dòng chấm.
+  const nothingToFix = criteria.length > 0 && criteria.every(c => {
+    const result = draft.items[c.id]?.result;
+    return result ? result !== 'FAIL' : !c.isMandatory;
+  });
 
   return (
     <article className="pc03-print">
@@ -122,7 +120,7 @@ export function Pc03PrintReport({ draft, criteria, pdfHash }: { draft: Draft; cr
 
       <h3>2. Kiến nghị:</h3>
       <p className="pc03-text">{filled(draft.recommendation)}</p>
-      <p><strong>Hạn khắc phục: </strong>{filled(printDate(draft.remediationDeadline))}</p>
+      <p><strong>Hạn khắc phục: </strong>{printDate(draft.remediationDeadline) || (nothingToFix ? 'Không có' : BLANK)}</p>
 
       <section className="pc03-closing">
         <p>

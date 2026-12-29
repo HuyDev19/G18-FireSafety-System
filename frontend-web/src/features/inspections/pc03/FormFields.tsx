@@ -12,10 +12,12 @@ export function InputExample({ id, children }: { id: string; children: string })
 export function PersonFields({
   people,
   label,
+  invalid,
   onChange,
 }: {
   people: Person[];
   label: keyof typeof PERSON_EXAMPLES;
+  invalid: ReadonlySet<string>;
   onChange: (people: Person[]) => void;
 }) {
   function update(id: string, field: 'name' | 'title', value: string) {
@@ -43,6 +45,7 @@ export function PersonFields({
                   id={nameId}
                   className={FIELD_INPUT}
                   value={person.name}
+                  aria-invalid={invalid.has(nameId) || undefined}
                   aria-describedby={`${nameId}-example`}
                   onChange={(event) => update(person.id, 'name', event.target.value)}
                 />
@@ -57,6 +60,7 @@ export function PersonFields({
                   id={titleId}
                   className={FIELD_INPUT}
                   value={person.title}
+                  aria-invalid={invalid.has(titleId) || undefined}
                   aria-describedby={`${titleId}-example`}
                   onChange={(event) => update(person.id, 'title', event.target.value)}
                 />

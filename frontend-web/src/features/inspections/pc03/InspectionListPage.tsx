@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { BUTTON, CARD, STATUS_COLORS } from './constants';
-import { errorMessage, isOfflineError, listInspections, localDate, reportLabels, resultLabels, type RegisterQuery, type RegisterRow } from './pc03.api';
+import { errorMessage, isOfflineError, listInspections, localDate, reportLabels, resultLabels, type RegisterQuery, type RegisterRow, type ReportStatus } from './pc03.api';
 import { useReadRetry } from './useOnlineStatus';
 import { CreateInspectionDialog, type FacilityChoice } from './CreateInspectionDialog';
 import { InspectionListFilters } from './InspectionListFilters';
 
 const headings = ['Cơ sở', 'Phường / Quận', 'Ngày kiểm tra', 'Cán bộ phụ trách', 'Trạng thái', 'Kết quả', 'Cập nhật cuối'];
+
+const statuses = Object.keys(reportLabels) as ReportStatus[];
 
 function InspectionRow({ row }: { row: RegisterRow }) {
   const navigate = useNavigate();
@@ -34,7 +36,10 @@ export function InspectionListPage() {
   const location = useLocation();
   const newFacility = location.state?.newFacility as FacilityChoice | undefined;
   const [creating, setCreating] = useState(Boolean(newFacility));
-  const [query, setQuery] = useState<RegisterQuery>({ search: '', status: '', fromDate: '', toDate: '' });
+  // Trạng thái nằm trên URL để Dashboard mở thẳng danh sách đã lọc và nút Back của trình duyệt giữ bộ lọc.
+  const [params, setParams] = useSearchParams();
+  const status = statuses.find(value => value === params.get('status')) ?? '';
+  const [filters, setFilters] = useState<Omit<RegisterQuery, 'status'>>({ search: '', fromDate: '', toDate: '' });
   const [page, setPage] = useState(1);
   const { attempt, retry } = useReadRetry();
   const [result, setResult] = useState<Awaited<ReturnType<typeof listInspections>> | null>(null);
@@ -43,19 +48,24 @@ export function InspectionListPage() {
     const controller = new AbortController();
     setResult(null); setError('');
     const timer = window.setTimeout(() => {
-      listInspections(page, query, controller.signal).then(r => { if (!controller.signal.aborted) setResult(r); })
+      listInspections(page, { ...filters, status }, controller.signal).then(r => { if (!controller.signal.aborted) setResult(r); })
         .catch(e => {
           if (!controller.signal.aborted) setError(isOfflineError(e) ? 'Mất kết nối mạng. Danh sách cần có mạng để tải.' : errorMessage(e));
         });
     }, 150);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [page, query, attempt, user?.id]);
+  }, [page, filters, status, attempt, user?.id]);
+  function changeQuery({ status: next, ...rest }: RegisterQuery) {
+    setFilters(rest);
+    setPage(1);
+    if (next !== status) setParams(next ? { status: next } : {}, { replace: true });
+  }
   return <main className="mx-auto max-w-screen-2xl space-y-5 p-4 text-sm text-slate-900 md:p-6">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-semibold">Biên bản kiểm tra an toàn PCCC (Mẫu PC03)</h1>
       {(user?.role === 'ADMIN' || user?.role === 'INSPECTOR') && <button className={BUTTON + ' bg-blue-800 text-white'} onClick={() => setCreating(true)}>+ Tạo biên bản mới</button>}
     </header>
-    <div className={CARD}><InspectionListFilters value={query} set={v => { setQuery(v); setPage(1); }} leader={user?.role === 'LEADER'} /></div>
+    <div className={CARD}><InspectionListFilters value={{ ...filters, status }} set={changeQuery} leader={user?.role === 'LEADER'} /></div>
     {error ? <section role="alert">{error} <button className={BUTTON} onClick={retry}>Thử lại</button></section> :
       !result ? <p role="status">Đang tải danh sách biên bản…</p> :
       result.data.length === 0 ? <p className={CARD}>Chưa có biên bản nào</p> :

@@ -56,10 +56,13 @@ a.dash-kpi:hover { border-color: #7293b6; }
 .dash-details table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 .dash-details th, .dash-details td { border-bottom: 1px solid var(--dash-line); padding: 6px 4px; text-align: right; }
 .dash-details th:first-child { text-align: left; }
-.dash-alerts li { gap: 12px; justify-content: space-between; padding: 10px 0; }
+.dash-alerts li { position: relative; gap: 12px; justify-content: space-between; padding: 10px 0; }
 .dash-alerts li + li { border-top: 1px solid var(--dash-line); }
 .dash-alerts small { display: block; }
+.dash-alerts li:hover { background: #f8fafc; }
 .dash-alerts a { font-weight: 600; }
+/* Cả dòng cảnh báo là vùng bấm của liên kết. */
+.dash-alerts a::after { content: ''; position: absolute; inset: 0; }
 .dash-alerts strong, .dash-alerts time { white-space: nowrap; font-size: .88rem; }
 .dash-feedback button { margin-top: 10px; }
 .dash-page :focus-visible { outline: 3px solid #2a71aa; outline-offset: 3px; }
