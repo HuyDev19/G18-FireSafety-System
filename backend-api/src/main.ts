@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { parseCorsOrigins } from './common/utils/cors.util';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -17,9 +18,10 @@ async function bootstrap() {
   // 1. Bảo mật Header bằng Helmet
   app.use(helmet());
 
-  // 2. Cấu hình CORS
+  // 2. Cấu hình CORS theo danh sách Origin cho phép (CORS_ORIGINS)
+  const corsOrigins = parseCorsOrigins(configService.get<string>('CORS_ORIGINS'));
   app.enableCors({
-    origin: true,
+    origin: corsOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],

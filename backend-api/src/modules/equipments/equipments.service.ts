@@ -22,6 +22,7 @@ import {
   enrichEquipmentRecord,
   EquipmentCondition,
   evaluateEquipmentCompliance,
+  getEquipmentCategoryLabel,
 } from './equipment-rules';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -382,7 +383,7 @@ export class EquipmentsService {
 
       const riskResult = await this.riskService.recalculateFacilityRisk(facility.id, {
         performedByUserId: currentUser.id,
-        reason: `Thêm thiết bị PCCC: ${saved.name} (${saved.categoryCode})`,
+        reason: `Thêm thiết bị PCCC: ${saved.name} (${getEquipmentCategoryLabel(saved.categoryCode)})`,
         triggerEvent: 'EQUIPMENT_STATUS_CHANGED',
         tx,
       });
@@ -488,7 +489,7 @@ export class EquipmentsService {
 
       const riskResult = await this.riskService.recalculateFacilityRisk(existing.facilityId, {
         performedByUserId: currentUser.id,
-        reason: `Cập nhật thiết bị PCCC: ${saved.name} (${saved.categoryCode})`,
+        reason: `Cập nhật thiết bị PCCC: ${saved.name} (${getEquipmentCategoryLabel(saved.categoryCode)})`,
         triggerEvent: 'EQUIPMENT_STATUS_CHANGED',
         tx,
       });
@@ -561,7 +562,7 @@ export class EquipmentsService {
       await tx.equipment.delete({ where: { id } });
       return this.riskService.recalculateFacilityRisk(existing.facilityId, {
         performedByUserId: currentUser.id,
-        reason: `Xóa thiết bị PCCC: ${existing.name} (${existing.categoryCode})`,
+        reason: `Xóa thiết bị PCCC: ${existing.name} (${getEquipmentCategoryLabel(existing.categoryCode)})`,
         triggerEvent: 'EQUIPMENT_STATUS_CHANGED',
         tx,
       });

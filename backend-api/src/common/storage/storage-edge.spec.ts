@@ -83,9 +83,7 @@ describe('Storage - ca biên kích thước, tên tệp, xóa local, MinIO và c
       expect(localDriver.put).not.toHaveBeenCalled();
     });
 
-    // BUG-QA-02: storage.service.ts chỉ kiểm tra file.size > maxSizeBytes,
-    // chưa kiểm tra file.buffer.length > maxSizeBytes nên lọt buffer > 10MB khi file.size nhỏ.
-    it.skip('file.size nhỏ nhưng buffer.length > 10MB -> 400 Tệp vượt quá 10MB', async () => {
+    it('file.size nhỏ nhưng buffer.length > 10MB -> 400 Tệp vượt quá 10MB', async () => {
       const bigBuf = makeBuffer(JPEG_HEADER, MAX_UPLOAD_BYTES + 1);
       const spoofedFile = makeFile(bigBuf, 'image/jpeg', 'spoof.jpg', 1024);
       await expect(

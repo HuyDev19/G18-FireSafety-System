@@ -133,6 +133,7 @@ describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
             scoreBefore: 58,
             scoreAfter: 66,
             triggerEvent: 'INSPECTION_APPROVED',
+            changeReason: 'Lãnh đạo duyệt Biên bản PC03: tính lại điểm rủi ro 4 nhóm FR-03',
           }),
         }),
       );
@@ -517,6 +518,83 @@ describe('RiskService (FR-03 Trigger & Trend Chart Engine)', () => {
       expect(result.overriddenPreserved).toBe(true);
       expect(mockPrisma.riskAssessment.create).toHaveBeenCalledTimes(1);
       expect(mockPrisma.facility.update).not.toHaveBeenCalled();
+    });
+
+    it('records scoreBefore equal to calculated score on FACILITY_CREATED (avoids 20 -> 67 jump)', async () => {
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        id: 'fac-new',
+        areaM2: 6000, // 20đ
+        floors: 2,
+        riskScore: 20, // giá trị mặc định schema
+        riskLevel: RiskLevelCode.LOW,
+        riskOverridden: false,
+        facilityType: {
+          baseRiskScore: 22, // 22đ
+          requiredEquipments: [{ code: 'EXTINGUISHER', minQuantity: 4 }], // thiếu 4/4 -> 25đ
+        },
+        equipments: [],
+        violations: [],
+        incidents: [],
+      });
+      mockPrisma.riskAssessment.create.mockResolvedValue({ id: 'ra-new' });
+      mockPrisma.facility.update.mockResolvedValue({});
+      mockPrisma.riskScoreHistory.create.mockResolvedValue({ id: 'hist-new' });
+
+      const result = await service.recalculateFacilityRisk('fac-new', {
+        performedByUserId: 'admin-1',
+        triggerEvent: 'FACILITY_CREATED',
+        reason: 'Chấm điểm rủi ro ban đầu khi tạo mới cơ sở',
+      });
+
+      expect(result.score).toBe(67);
+      expect(mockPrisma.riskScoreHistory.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            facilityId: 'fac-new',
+            scoreBefore: 67,
+            scoreAfter: 67,
+            triggerEvent: 'FACILITY_CREATED',
+          }),
+        }),
+      );
+    });
+
+    it('records initial FACILITY_CREATED history even when calculated score matches default 20', async () => {
+      mockPrisma.facility.findFirst.mockResolvedValue({
+        id: 'fac-default',
+        areaM2: 200, // 5đ
+        floors: 1,
+        riskScore: 20,
+        riskLevel: RiskLevelCode.LOW,
+        riskOverridden: false,
+        facilityType: {
+          baseRiskScore: 15, // 15đ -> tổng 20đ
+          requiredEquipments: [],
+        },
+        equipments: [],
+        violations: [],
+        incidents: [],
+      });
+      mockPrisma.riskAssessment.create.mockResolvedValue({ id: 'ra-default' });
+      mockPrisma.riskScoreHistory.create.mockResolvedValue({ id: 'hist-default' });
+
+      const result = await service.recalculateFacilityRisk('fac-default', {
+        performedByUserId: 'admin-1',
+        triggerEvent: 'FACILITY_CREATED',
+        reason: 'Chấm điểm rủi ro ban đầu khi tạo mới cơ sở',
+      });
+
+      expect(result.score).toBe(20);
+      expect(mockPrisma.facility.update).not.toHaveBeenCalled();
+      expect(mockPrisma.riskScoreHistory.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            scoreBefore: 20,
+            scoreAfter: 20,
+            triggerEvent: 'FACILITY_CREATED',
+          }),
+        }),
+      );
     });
   });
 });

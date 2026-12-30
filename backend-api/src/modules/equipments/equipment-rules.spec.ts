@@ -2,6 +2,7 @@ import {
   classifyEquipmentExpiry,
   EquipmentCondition,
   evaluateEquipmentCompliance,
+  getEquipmentCategoryLabel,
 } from './equipment-rules';
 
 describe('EquipmentRules (FR-04 Expiry & Compliance Engine)', () => {
@@ -68,6 +69,16 @@ describe('EquipmentRules (FR-04 Expiry & Compliance Engine)', () => {
       );
       expect(broken.expiryStatus).toBe('VALID');
       expect(broken.isOperational).toBe(false);
+    });
+  });
+
+  describe('getEquipmentCategoryLabel', () => {
+    it('maps equipment category codes to readable Vietnamese labels', () => {
+      expect(getEquipmentCategoryLabel('EXTINGUISHER')).toBe('Bình chữa cháy');
+      expect(getEquipmentCategoryLabel('fire_pump')).toBe('Máy bơm chữa cháy');
+      expect(getEquipmentCategoryLabel('FIRE_HOSE')).toBe('Họng nước vách tường');
+      expect(getEquipmentCategoryLabel('SMOKE_DETECTOR')).toBe('Đầu báo khói');
+      expect(getEquipmentCategoryLabel('UNKNOWN_CODE')).toBe('Thiết bị PCCC khác');
     });
   });
 

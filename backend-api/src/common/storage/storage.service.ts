@@ -53,7 +53,7 @@ export class StorageService {
     }
 
     const maxSizeBytes = options.maxSizeBytes ?? MAX_UPLOAD_BYTES;
-    if (file.size > maxSizeBytes) {
+    if (file.size > maxSizeBytes || file.buffer.length > maxSizeBytes) {
       throw new BadRequestException('Tệp vượt quá 10MB');
     }
 
