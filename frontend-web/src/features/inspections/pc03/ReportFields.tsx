@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import { DETAIL_CARD, FIELD_EXAMPLES, FIELD_INPUT, FIELD_LABEL, type Field } from './constants';
 import type { Draft } from './draft';
 import { InputExample, PersonFields } from './FormFields';
+import { minRemediationDate } from './submitChecks';
 
-export function ReportFields({ draft, change, children }: { draft: Draft; change: (value: Partial<Draft>) => void; children: ReactNode }) {
+export function ReportFields({ draft, change, invalid, children }: {
+  draft: Draft; change: (value: Partial<Draft>) => void; invalid: ReadonlySet<string>; children: ReactNode;
+}) {
   const setField = (field: Field, value: string) => change({ [field]: value });
   function field(name: Field, label: string, type = 'text') {
     const inputId = `pc03-${name}`;
@@ -16,9 +19,10 @@ export function ReportFields({ draft, change, children }: { draft: Draft; change
           id={inputId}
           className={FIELD_INPUT}
           type={type}
-          min={type === 'number' ? 1 : undefined}
+          min={name === 'remediationDeadline' ? minRemediationDate() : type === 'number' ? 1 : undefined}
           readOnly={['facilityName', 'facilityAddress', 'facilityManagerName', 'startedAt'].includes(name)}
           value={draft[name]}
+          aria-invalid={invalid.has(inputId) || undefined}
           aria-describedby={exampleId}
           onChange={(event) => setField(name, event.target.value)}
         />
@@ -39,6 +43,7 @@ export function ReportFields({ draft, change, children }: { draft: Draft; change
           className={FIELD_INPUT}
           rows={5}
           value={draft[name]}
+          aria-invalid={invalid.has(inputId) || undefined}
           aria-describedby={exampleId}
           onChange={(event) => setField(name, event.target.value)}
         />
@@ -58,6 +63,7 @@ export function ReportFields({ draft, change, children }: { draft: Draft; change
         <PersonFields
           people={draft.attendees}
           label="thành viên đoàn"
+          invalid={invalid}
           onChange={(attendees) => change({ attendees })}
         />
       </section>
@@ -72,6 +78,7 @@ export function ReportFields({ draft, change, children }: { draft: Draft; change
         <PersonFields
           people={draft.representatives}
           label="người đại diện cơ sở"
+          invalid={invalid}
           onChange={(representatives) => change({ representatives })}
         />
         {notes('facilityStatement', 'Nội dung cơ sở trình bày về công tác PCCC')}

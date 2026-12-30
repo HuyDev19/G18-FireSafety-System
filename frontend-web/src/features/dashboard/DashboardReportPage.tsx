@@ -44,7 +44,7 @@ function Dashboard() {
     </div>}
     {result.status === 'ready' && <>
       <DashboardIndicators kpis={result.data.kpis} />
-      <ActionCenterPanel actions={result.data.actions} />
+      <ActionCenterPanel actions={result.data.actions} generatedAt={result.data.generatedAt} />
       <div className="dash-grid"><RiskDonutChart rows={result.data.charts.riskDistribution} />
         <DistrictBarChart rows={result.data.charts.topHighRiskDistricts} /></div>
       <div className="dash-grid"><ViolationSeverityChart rows={result.data.charts.violationSeverity} />

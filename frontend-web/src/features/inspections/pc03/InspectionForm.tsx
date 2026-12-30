@@ -8,9 +8,11 @@ import { reportCriteria } from './checklist';
 import { draftFromInspection, draftPayload, EMPTY_ITEM, withFacility, type Draft } from './draft';
 import { InspectionChecklist } from './InspectionChecklist';
 import { InspectionReview } from './InspectionReview';
+import { MissingFieldsDialog } from './MissingFieldsDialog';
 import { ReportFields } from './ReportFields';
 import { errorMessage, getCriteria, getLatestReport, isOfflineError, reportLabels, reviewReport, saveReport, submitReport, type Decision, type Inspection, type RiskChange } from './pc03.api';
 import { storeCache, type CachedInspection } from './pc03Cache';
+import { findMissingFields } from './submitChecks';
 import { useOnlineStatus } from './useOnlineStatus';
 import { normalizePdfHash } from './verification';
 
@@ -38,6 +40,10 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
   const [risk, setRisk] = useState<RiskChange | null>(null);
   const [copies, setCopies] = useState(draft.copyCount || '3');
   const criteria = editable ? context.criteria : reportCriteria(context.criteria, report);
+  // Chỉ tô đỏ ô trống sau lần bấm nộp đầu tiên; ô hết đỏ khi cán bộ nhập xong.
+  const [submitTried, setSubmitTried] = useState(false);
+  const missingFields = editable && submitTried ? findMissingFields(draft, criteria) : [];
+  const [showMissing, setShowMissing] = useState(false);
   const hash = report?.status === 'APPROVED' ? normalizePdfHash(report.pdfHash) : null;
 
   useEffect(() => {
@@ -107,11 +113,10 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
     if (!editable) return;
     const payload = draftPayload(draft, criteria);
     if (submit) {
-      if (!payload.attendees.length) throw new Error('Hãy nhập tên ít nhất một người trong đoàn kiểm tra.');
-      const missing = criteria.find(c => c.isMandatory && !draft.items[c.id]?.result);
-      if (missing) throw new Error('Còn tiêu chí bắt buộc chưa đánh giá: ' + missing.content);
-      if (payload.items.some(i => i.result === 'FAIL') && (!payload.remediationDeadline || Date.parse(payload.remediationDeadline) <= Date.now())) {
-        throw new Error('Hãy chọn hạn khắc phục trong tương lai cho tiêu chí không đạt.');
+      setSubmitTried(true);
+      if (findMissingFields(draft, criteria).length) {
+        setShowMissing(true);
+        return;
       }
     }
     const localNotes = Object.values(draft.items).some(i => !i.result && i.note.trim());
@@ -198,12 +203,13 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
     </header>
     {(!editable && !report) ? <p>Lịch kiểm tra này chưa có biên bản để xem.</p> : <>
       <fieldset disabled={!editable || busy} className="min-w-0 space-y-5">
-        <ReportFields draft={draft} change={change}>
+        <ReportFields draft={draft} change={change} invalid={new Set(missingFields.map(({ id }) => id))}>
           <InspectionChecklist criteria={criteria} items={draft.items} update={(id, patch) => change({
             items: { ...draft.items, [id]: { ...(draft.items[id] ?? EMPTY_ITEM), ...patch } },
           })} />
         </ReportFields>
       </fieldset>
+      {showMissing && missingFields.length > 0 && <MissingFieldsDialog fields={missingFields} close={() => setShowMissing(false)} />}
       {editable && <div className="flex flex-wrap gap-2">
         <button className={BUTTON} disabled={busy} onClick={() => run(() => persist(false))}>Lưu nháp</button>
         <button className={BUTTON + ' bg-blue-700 text-white'} disabled={busy} onClick={() => run(() => persist(true))}>Nộp biên bản</button>
@@ -224,12 +230,13 @@ export function InspectionForm({ initial, storageKey, role, usingCache }: Props)
     {report?.status === 'APPROVED' && <Link className="text-blue-700 underline" to={'/facilities/' + schedule.facility.id}>Xem lịch sử điểm rủi ro cơ sở</Link>}
     {report?.previousVersion && <Link className="block text-blue-700 underline" to={'/inspections/' + report.previousVersion.scheduleId}>Xem biên bản gốc</Link>}
     {report?.nextVersion ? <Link className="block text-blue-700 underline" to={'/inspections/' + report.nextVersion.scheduleId}>Mở phiên bản chỉnh sửa</Link>
-      : report?.status === 'APPROVED' && (role === 'ADMIN' || role === 'INSPECTOR') && <section className={DETAIL_CARD}>
+      : report?.status === 'APPROVED' && role === 'ADMIN' && <section className={DETAIL_CARD}>
         <label className={FIELD_LABEL}>Lý do chỉnh sửa biên bản đã duyệt
           <textarea className={FIELD_INPUT} required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} />
         </label>
         <button className={BUTTON} disabled={busy || !reason.trim()} onClick={() => run(revise)}>Tạo phiên bản chỉnh sửa</button>
       </section>}
-    <AuditTimeline id={report?.id} key={report?.updatedAt ?? ''} />
+    {/* API nhật ký chỉ mở cho ADMIN và LEADER; cán bộ xem lại biên bản ở chế độ chỉ đọc. */}
+    {(role === 'ADMIN' || role === 'LEADER') && <AuditTimeline id={report?.id} key={report?.updatedAt ?? ''} />}
   </main>;
 }
