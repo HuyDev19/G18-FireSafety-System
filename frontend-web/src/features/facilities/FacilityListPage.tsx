@@ -14,7 +14,7 @@ import './facilities.css';
 const riskLabels = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao' } as const;
 const statusLabels = { ACTIVE: 'Hoạt động', SUSPENDED: 'Tạm đình chỉ', CLOSED: 'Ngừng hoạt động' } as const;
 const numberFormat = new Intl.NumberFormat('vi-VN');
-const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
 const filterKeys = ['search', 'district', 'facilityTypeId', 'riskLevel'] as const;
 function normalize(value: string) { return value.trim().normalize('NFC'); }
 function positive(value: string | null, fallback: number) {

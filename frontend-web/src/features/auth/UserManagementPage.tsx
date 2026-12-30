@@ -1050,6 +1050,7 @@ function UserManagementSessionPage() {
         isManagementSessionCurrent(provisionResult.session) && (
           <PasswordResetResultDialog
             result={provisionResult}
+            operation="provision"
             onClose={() => setProvisionResult(null)}
           />
         )}
