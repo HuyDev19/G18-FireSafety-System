@@ -9,6 +9,30 @@ export enum EquipmentCondition {
   EXPIRED = 'EXPIRED',
 }
 
+export const EQUIPMENT_CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  EXTINGUISHER: 'Bình chữa cháy',
+  SMOKE_DETECTOR: 'Đầu báo khói',
+  HEAT_DETECTOR: 'Đầu báo nhiệt',
+  EXIT_LIGHT: 'Đèn thoát nạn',
+  EMERGENCY_LIGHT: 'Đèn chiếu sáng sự cố',
+  FIRE_PUMP: 'Máy bơm chữa cháy',
+  FIRE_HOSE: 'Họng nước vách tường',
+  SPRINKLER: 'Hệ thống Sprinkler tự động',
+  SAND_BUCKET: 'Bể cát chữa cháy',
+  FOAM_SYSTEM: 'Hệ thống chữa cháy bọt',
+  FIRE_ALARM_PANEL: 'Tủ trung tâm báo cháy',
+  FIRE_ALARM_BUTTON: 'Nút ấn báo cháy khẩn cấp',
+  OTHER: 'Thiết bị PCCC khác',
+};
+
+export function getEquipmentCategoryLabel(categoryCode?: string | null): string {
+  const normalized = categoryCode?.trim().toUpperCase();
+  if (!normalized) {
+    return EQUIPMENT_CATEGORY_LABELS.OTHER;
+  }
+  return EQUIPMENT_CATEGORY_LABELS[normalized] ?? EQUIPMENT_CATEGORY_LABELS.OTHER;
+}
+
 export type ExpiryStatus = 'VALID' | 'EXPIRING_SOON' | 'EXPIRED';
 
 export interface RequiredEquipmentRule {

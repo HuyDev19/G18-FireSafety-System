@@ -147,7 +147,7 @@ export class RiskService {
     const scoreBefore = facility.riskScore;
     const changeReason =
       customReason ||
-      `Lãnh đạo duyệt Biên bản PC03 (${inspectionId}): tính lại điểm rủi ro 4 nhóm FR-03`;
+      'Lãnh đạo duyệt Biên bản PC03: tính lại điểm rủi ro 4 nhóm FR-03';
 
     const { recalculated, riskScoreHistoryId } = await this.prisma.$transaction(async (tx) => {
       await tx.facility.update({
@@ -242,7 +242,7 @@ export class RiskService {
     const scoreBefore = facility.riskScore;
     const resolutionNote =
       options?.resolutionNote ||
-      `Cán bộ xác nhận hoàn thành khắc phục vi phạm ${violationId}, tính lại điểm rủi ro 4 nhóm FR-03`;
+      'Cán bộ xác nhận hoàn thành khắc phục vi phạm, tính lại điểm rủi ro 4 nhóm FR-03';
 
     const { recalculated, riskScoreHistoryId } = await this.prisma.$transaction(async (tx) => {
       await tx.violation.update({
@@ -441,8 +441,12 @@ export class RiskService {
       };
     }
 
+    const isCreationEvent = options?.triggerEvent === 'FACILITY_CREATED';
+    const scoreChanged =
+      facility.riskScore !== calculated.score || facility.riskLevel !== calculated.riskLevel;
+
     let riskScoreHistoryId: string | undefined;
-    if (facility.riskScore !== calculated.score || facility.riskLevel !== calculated.riskLevel) {
+    if (scoreChanged) {
       await db.facility.update({
         where: { id: facility.id },
         data: {
@@ -450,12 +454,14 @@ export class RiskService {
           riskLevel: calculated.riskLevel,
         },
       });
+    }
 
+    if (scoreChanged || isCreationEvent) {
       const history = await db.riskScoreHistory.create({
         data: {
           facilityId: facility.id,
           ...(options?.inspectionId ? { inspectionId: options.inspectionId } : {}),
-          scoreBefore: facility.riskScore,
+          scoreBefore: isCreationEvent ? calculated.score : facility.riskScore,
           scoreAfter: calculated.score,
           triggerEvent: options?.triggerEvent || 'FACILITY_RECALCULATED',
           changeReason: reason,

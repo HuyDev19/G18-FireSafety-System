@@ -396,7 +396,10 @@ describe('EquipmentsService (FR-04 CRUD, Expiry Filtering, Compliance & IDOR)', 
       });
       expect(mockRiskService.recalculateFacilityRisk).toHaveBeenCalledWith(
         'fac-1',
-        expect.objectContaining({ triggerEvent: 'EQUIPMENT_STATUS_CHANGED' }),
+        expect.objectContaining({
+          triggerEvent: 'EQUIPMENT_STATUS_CHANGED',
+          reason: 'Thêm thiết bị PCCC: Bình chữa cháy MFZ4 (Bình chữa cháy)',
+        }),
       );
       expect(mockAuditService.createLog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -472,6 +475,13 @@ describe('EquipmentsService (FR-04 CRUD, Expiry Filtering, Compliance & IDOR)', 
         now,
       );
       expect(mockRiskService.recalculateFacilityRisk).toHaveBeenCalledTimes(1);
+      expect(mockRiskService.recalculateFacilityRisk).toHaveBeenCalledWith(
+        'fac-1',
+        expect.objectContaining({
+          triggerEvent: 'EQUIPMENT_STATUS_CHANGED',
+          reason: 'Cập nhật thiết bị PCCC: Bình MFZ4 (Bình chữa cháy)',
+        }),
+      );
       expect(updatedBroken.facilityRiskUpdate?.riskScore).toBe(55);
     });
 
@@ -511,7 +521,10 @@ describe('EquipmentsService (FR-04 CRUD, Expiry Filtering, Compliance & IDOR)', 
       expect(result.facilityRiskUpdate.riskScore).toBe(60);
       expect(mockRiskService.recalculateFacilityRisk).toHaveBeenCalledWith(
         'fac-1',
-        expect.objectContaining({ triggerEvent: 'EQUIPMENT_STATUS_CHANGED' }),
+        expect.objectContaining({
+          triggerEvent: 'EQUIPMENT_STATUS_CHANGED',
+          reason: 'Xóa thiết bị PCCC: Bình MFZ4 (Bình chữa cháy)',
+        }),
       );
       expect(mockAuditService.createLog).toHaveBeenCalledWith(
         expect.objectContaining({
