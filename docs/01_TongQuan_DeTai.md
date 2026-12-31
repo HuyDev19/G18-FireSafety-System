@@ -206,10 +206,10 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 1. **Bước 1: Cán bộ lập và duyệt Biên bản kiểm tra PC03**
    * *Ai thao tác:* Cán bộ PCCC (`INSPECTOR`) lập biên bản PC03 tại hiện trường → Lãnh đạo (`LEADER`) bấm duyệt.
    * *Dữ liệu thay đổi:* 
-     - Bản ghi `Inspection` chuyển `status: "APPROVED"`.
-     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `severity: "MAJOR"`, `status: "OPEN"`, `inspectionId: ins-001`, `deadline: +7 ngày`).
+     - Bản ghi `Inspection` chuyển `status: "APPROVED"`, đồng thời cập nhật `Facility.lastInspectedAt` và tự động tính `Facility.nextInspectionDue` theo chu kỳ loại hình cơ sở.
+     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `severity: "MAJOR"`, `status: "OPEN"`, `inspectionId: ins-001`, `deadline: +7 ngày` theo múi giờ Việt Nam `Asia/Ho_Chi_Minh`).
      - Hệ thống kích hoạt Engine tính lại toàn bộ 4 nhóm điểm FR-03: 1 vi phạm `MAJOR` chưa `RESOLVED` cộng `+8đ` vào Nhóm 4. Cập nhật `Facility.riskScore = 66` (Mức rủi ro chuyển thành `HIGH` - Báo động đỏ).
-     - Lưu snapshot 4 nhóm điểm vào `RiskAssessment` và ghi 1 bản ghi vào `RiskScoreHistory`: `scoreBefore: 58`, `scoreAfter: 66`, `inspectionId: "ins-001"`, `changeReason: "Duyệt Biên bản PC03 phát hiện 01 vi phạm MAJOR (+8đ)"`.
+     - Lưu snapshot 4 nhóm điểm vào `RiskAssessment` và ghi 1 bản ghi thuần tiếng Việt vào `RiskScoreHistory`: `scoreBefore: 58`, `scoreAfter: 66`, `inspectionId: "ins-001"`, `changeReason: "Duyệt biên bản kiểm tra PC03: phát hiện 01 vi phạm nghiêm trọng (+8 điểm)"`.
    * *Quy tắc áp dụng:* Quy tắc kích hoạt FR-03 (Trigger Event on `Inspection.APPROVED`).
 
 2. **Bước 2: Chủ cơ sở nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp**
@@ -232,7 +232,7 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
    * *Dữ liệu thay đổi:*
      - Engine `calculateRiskScoreAndLevel` tính lại toàn bộ 4 nhóm từ đầu (vi phạm `vio-001` đã `RESOLVED` nên không còn bị cộng `+8đ` ở Nhóm 4).
      - Điểm số cơ sở hạ từ `66đ` về `58đ` → Mức rủi ro tự động chuyển từ `HIGH` (Đỏ) xuống `MEDIUM` (Vàng).
-     - Lưu snapshot vào `RiskAssessment` và ghi bản ghi vào `RiskScoreHistory`: `scoreBefore: 66`, `scoreAfter: 58`, `inspectionId: "ins-001"`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm vio-001 (-8đ)"`.
+     - Lưu snapshot vào `RiskAssessment` và ghi bản ghi thuần tiếng Việt vào `RiskScoreHistory`: `scoreBefore: 66`, `scoreAfter: 58`, `inspectionId: "ins-001"`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm (-8 điểm)"`.
      - Cập nhật màu Marker cơ sở `CS-HCM-BTA-001` trên Bản đồ số GIS (FR-09) chuyển từ Đỏ sang Vàng.
 
 ---

@@ -48,9 +48,10 @@ npx prisma db seed
    ```
    *(Hoặc `npm run start:dev` nếu đang cần xem log trực tiếp).*
 2. **Frontend (bản đóng gói thật `:4173`):**
-   - Kiểm tra tệp `frontend-web/.env` có đủ 2 dòng:
+   - Kiểm tra tệp `frontend-web/.env` có đủ các dòng cấu hình demo:
      - `VITE_DOCUMENT_STORAGE_ORIGINS=https://s3.us-east-005.backblazeb2.com,http://localhost:3000`
      - `VITE_PUBLIC_DEMO_OWNER_EMAIL=chucoso@duytan.com`
+     - `VITE_PUBLIC_DEMO_OWNER_PASSWORD=Password123@` *(khớp với mật khẩu mới đặt ở Bước 3)*
    - Chạy đóng gói và mở cổng preview:
      ```powershell
      cd d:\DH_GTVT_HCM\G18_FireSafety_System\frontend-web
@@ -154,8 +155,8 @@ npx prisma db seed
   4. Chấm Checklist 16 tiêu chí:
      - Tick **`Không đạt`** duy nhất tiêu chí **`TC-07`** *(Bình chữa cháy xách tay đủ số lượng, bố trí đúng vị trí, áp suất kim đồng hồ ở vạch xanh)* → Ghi chú: **`02 bình bột MFZ4 khu vực sản xuất tầng 2 hết áp lực, kim đồng hồ tụt về vạch đỏ`**.
      - 15 tiêu chí còn lại chấm **`Đạt`**.
-  5. Điền **Kết luận**: **`Không đạt yêu cầu an toàn PCCC, còn tồn tại 01 vi phạm nghiêm trọng về phương tiện chữa cháy ban đầu.`** · **Kiến nghị**: **`Yêu cầu nạp sạc hoặc thay mới ngay 02 bình MFZ4 đạt chuẩn kiểm định.`** · **Hạn khắc phục**: chọn ngày tương lai (VD: sau ngày demo 7 ngày).
-  6. Bấm **Lưu nháp** (có thể nhấn `F5` để chứng minh dữ liệu được lưu nháp không mất) → bấm **Nộp duyệt**.
+  5. Điền **Kết luận**: **`Không đạt yêu cầu an toàn PCCC, còn tồn tại 01 vi phạm nghiêm trọng về phương tiện chữa cháy ban đầu.`** · **Kiến nghị**: **`Yêu cầu nạp sạc hoặc thay mới ngay 02 bình MFZ4 đạt chuẩn kiểm định.`** · **Hạn khắc phục**: chọn ngày tương lai từ ngày mai trở đi theo giờ Việt Nam `UTC+7` (VD: sau ngày demo 7 ngày).
+  6. Bấm **Lưu nháp** (có thể nhấn `F5` để chứng minh dữ liệu được lưu nháp không mất) → bấm **Nộp duyệt** *(nếu lỡ bỏ trống các mục văn bản phôi in, hộp thoại hệ thống sẽ tự động nhắc kiểm tra trước khi gửi)*.
 - **Luồng hoạt động phía sau (Flow):**
   `Lưu nháp (DRAFT)` → `Nộp duyệt (POST /api/inspections/:id/submit)` → `BE kiểm tra đủ 16 tiêu chí, tự tính điểm đạt 15/16 (93.6%), kết luận FAILED do vi phạm tiêu chí bắt buộc TC-07 và khóa biên bản sang trạng thái SUBMITTED chờ Lãnh đạo ký duyệt`.
 
@@ -170,7 +171,7 @@ npx prisma db seed
   3. Mở nhanh **Bản đồ PCCC (`/map`)** hoặc **Dashboard (`/dashboard`)** cho Hội đồng xem biến động tức thì.
 - **Luồng hoạt động phía sau (Flow):**
   `POST /api/inspections/:id/approve` chạy trong **1 giao dịch (Database Transaction) nguyên tử**:
-  1. Đổi `Inspection.status → APPROVED`, `Schedule.status → COMPLETED`, cập nhật `Facility.lastInspectedAt`.
+  1. Đổi `Inspection.status → APPROVED`, `Schedule.status → COMPLETED`, cập nhật `Facility.lastInspectedAt` và tự động tính `Facility.nextInspectionDue` theo chu kỳ loại hình cơ sở.
   2. Tự động sinh **01 Vi phạm (`Violation`)** mức **`MAJOR`** (`+8 điểm`), trạng thái **`OPEN`**, hạn khắc phục lấy đúng từ biên bản.
   3. Kích hoạt `RiskService.recalculateFacilityRisk`: điểm nhảy **`58 → 66 điểm`**, mức rủi ro tự động chuyển **`MEDIUM (Vàng) → HIGH (Đỏ)`**, ghi mốc `INSPECTION_APPROVED` vào `RiskScoreHistory`.
   4. Tính mã băm toàn vẹn **`pdfHash` (SHA-256)** lưu vào CSDL và gắn thành **Mã QR** trên bản in PDF.
@@ -239,8 +240,8 @@ npx prisma db seed
 
 Khi bảo vệ Cuối kỳ, sau khi hoàn tất Bước 8 (H), nhóm nối thêm **4 điểm trình diễn nâng cao** sau (+5 phút):
 
-1. **Tab Kiểm tra Chủ cơ sở & Khắc phục có cấu trúc 6 nhóm tiêu chí (Phương án B — `G18-OPT`):**
-   - Chủ cơ sở xem trực tiếp lịch sử biên bản PC03 đã duyệt tại Tab **Kiểm tra**; khi nộp khắc phục, biểu mẫu tự động hiển thị các trường thông số chuyên ngành theo từng nhóm tiêu chí (VD nhóm bình chữa cháy: *số bình thay mới, đơn vị nạp sạc, hạn kiểm định mới*) và sau khi nghiệm thu Đạt gợi ý cập nhật nhanh sang Tab Thiết bị.
+1. **Khắc phục có cấu trúc 6 nhóm tiêu chí & Chống trùng theo tiêu chí (Phương án B — `G18-OPT`):**
+   - Tiếp nối Tab **Kiểm tra** Chủ cơ sở đã mở sớm từ Tuần 9, sang giai đoạn mở rộng hệ thống bổ sung khóa tiêu chí `Violation.criteriaId` và biểu mẫu khắc phục tự động hiển thị các trường thông số chuyên ngành theo từng nhóm tiêu chí (VD nhóm bình chữa cháy: *số bình thay mới, đơn vị nạp sạc, hạn kiểm định mới*), sau khi nghiệm thu Đạt gợi ý cập nhật nhanh sang Tab Thiết bị.
 2. **Cảnh báo Tự động hàng ngày lúc 06:00 sáng (`FR-14` — `G18-16A`):**
    - Trình diễn trung tâm thông báo (`Notification`) tự động sinh cảnh báo lịch kiểm tra sắp tới hạn (7 ngày), thiết bị/hồ sơ sắp hết hạn (30 ngày) và vi phạm quá hạn khắc phục.
 3. **Dashboard Phân tích chuyên sâu & Xuất 7 Báo cáo Thống kê Excel (`FR-10`, `FR-11` — `G18-15A`):**
@@ -259,7 +260,7 @@ Khi bảo vệ Cuối kỳ, sau khi hoàn tất Bước 8 (H), nhóm nối thêm
 | **Role 1 – Huỳnh Nhất Huy** *(Leader)* | 3 phút | Giới thiệu bài toán, kiến trúc hệ thống, trình diễn **Bản đồ số GIS (`/map`)** đổi màu Vàng → Đỏ → Vàng và **Cổng Tra cứu Công khai (`/tra-cuu`) + Quét QR (Bước 6)**. |
 | **Role 2 – Nguyễn Minh Trí** | 3 phút | Trình diễn **Bước 1 (Nhập Excel)**, **Bước 2 (Thêm 9 bình MFZ4 & Hồ sơ điện tử FR-08)**, **Bước 3 (Cấp tài khoản chủ cơ sở & đổi mật khẩu lần đầu)** và **Bước 7 (Chủ cơ sở nộp ảnh)**. |
 | **Role 3 – Bùi Văn Ý** | 2 phút | Giải thích **Động cơ tính điểm rủi ro 4 nhóm (`67 → 58 → 66 → 58`)**, cơ chế bảo mật **2 cổng + 2FA + Chống IDOR + Chống giả mạo IP Rate Limit** (Phần 4). |
-| **Role 4 – Vũ Mạnh Huynh** | 2 phút | Giải thích luồng **Transaction duyệt PC03 tự sinh vi phạm + mã băm SHA-256**, **Kho lưu trữ đám mây riêng tư 5 phút (`StorageService`)** và độ phủ **487/487 bài kiểm thử tự động CI**. |
+| **Role 4 – Vũ Mạnh Huynh** | 2 phút | Giải thích luồng **Transaction duyệt PC03 tự sinh vi phạm + tự tính hạn kiểm tra tiếp theo + mã băm SHA-256**, **Kho lưu trữ đám mây riêng tư 5 phút (`StorageService`)** và độ phủ **72/72 suites — 568/568 bài kiểm thử tự động CI (0 skip)**. |
 | **Role 5 – Nguyễn Tiến Đức** | 3 phút | Trình diễn **Bước 4 (Chấm Checklist 16 tiêu chí TC-07)**, **Bước 5 (Lãnh đạo duyệt & In PDF chuẩn 16 vị trí PC03)**, **Bước 8 (Nghiệm thu hạ điểm)** và **Dashboard KPI (`/dashboard`)**. |
 
 ### 6.2. Bảng xử lý nhanh sự cố tại phòng Hội đồng (Backup Plan)

@@ -153,8 +153,9 @@ Mỗi thành viên sao chép `backend-api/.env.example` thành `backend-api/.env
 # Chuỗi kết nối Cloud PostgreSQL (Bắt buộc có ?sslmode=require)
 DATABASE_URL="postgresql://[USER]:[PASSWORD]@[ENDPOINT].neon.tech/neondb?sslmode=require"
 
-# Cổng khởi chạy Backend API
+# Cổng khởi chạy Backend API & Danh sách tên miền Frontend được phép gọi (CORS Whitelist)
 PORT=3000
+CORS_ORIGINS=http://localhost:5173,http://localhost:4173
 
 # Secret Key cho JWT Authentication & MFA
 JWT_SECRET=super_secret_jwt_key_pccc_g18
