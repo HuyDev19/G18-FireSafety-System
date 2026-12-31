@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAuthStore } from '../../../../stores/useAuthStore';
 import type { ViolationDetail } from '../violations.types';
-import { buildRemediationNote, buildSecondaryPhotoNote, noteLimit, parseRemediationNote } from './remediationNote';
+import { toRemediationData } from './remediationData';
+import { parseRemediationNote } from './remediationNote';
 import { emptyDeclaration, maxPhotos } from './remediationTypes';
 import type { ReportPhoto } from './remediationTypes';
 import { RemediationWizardBody } from './RemediationWizardBody';
@@ -39,20 +40,11 @@ export function OwnerRemediationWizard({
   const [error, setError] = useState('');
   const [attempted, setAttempted] = useState(false);
 
-  const firstCaption = photos[0]?.caption.trim() ?? '';
-  const firstNote = previous ? buildSecondaryPhotoNote(0, photos.length || 1, firstCaption) : buildRemediationNote(data, firstCaption);
-  const over = !previous && firstNote.length > noteLimit;
-
-  const noteFor = (index: number) =>
-    index === 0 && !previous
-      ? firstNote
-      : buildSecondaryPhotoNote(index, photos.length, photos[index]?.caption);
-
   const upload = useReportUpload({
     item,
     ownerId: ownerId ?? '',
     photos,
-    noteFor,
+    remediation: previous ? undefined : toRemediationData(data, item),
     supplemental: supplement,
     busyChanged: setBusy,
     saved: onSaved,
@@ -62,7 +54,7 @@ export function OwnerRemediationWizard({
   });
 
   function send(onlyKey?: string) {
-    if (!ownerId || over) return;
+    if (!ownerId) return;
     setAttempted(true);
     void upload.send(onlyKey);
   }
@@ -84,7 +76,7 @@ export function OwnerRemediationWizard({
         uploadError={upload.error}
         attempted={attempted}
         busy={upload.busy}
-        hasPreviousDeclaration={Boolean(previous)}
+        previous={previous}
         maximum={maximum}
         onStepChange={setStep}
         onDataChange={setData}

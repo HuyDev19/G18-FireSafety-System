@@ -1,7 +1,6 @@
-import type { Violation } from '../violations.types';
 import type { Declaration } from './remediationTypes';
 
-export type CommonFieldKey = keyof Omit<Declaration, 'confirmed'>;
+export type CommonFieldKey = keyof Omit<Declaration, 'confirmed' | 'group' | 'details'>;
 
 export interface RemediationFieldConfig {
   key: CommonFieldKey;
@@ -9,17 +8,13 @@ export interface RemediationFieldConfig {
   type: 'textarea' | 'date' | 'text';
   required: boolean;
   minLength?: number;
+  maxLength?: number;
   rows?: number;
   placeholder?: string;
   fullWidth?: boolean;
 }
 
-export interface ExtraRemediationBlock {
-  id: string;
-  title: string;
-  fields: readonly RemediationFieldConfig[];
-}
-
+/** Trường chung của mọi nhóm. maxLength được chọn để note đầy đủ nhất vẫn trong 1000 ký tự. */
 export const COMMON_FIELDS: readonly RemediationFieldConfig[] = [
   {
     key: 'measure',
@@ -27,6 +22,7 @@ export const COMMON_FIELDS: readonly RemediationFieldConfig[] = [
     type: 'textarea',
     required: true,
     minLength: 20,
+    maxLength: 240,
     rows: 3,
     placeholder: 'Mô tả cụ thể công việc, vật tư hoặc thiết bị đã khắc phục…',
     fullWidth: true,
@@ -43,6 +39,7 @@ export const COMMON_FIELDS: readonly RemediationFieldConfig[] = [
     label: 'Đơn vị hoặc người thực hiện',
     type: 'text',
     required: true,
+    maxLength: 80,
     placeholder: 'Ví dụ: Cơ sở tự thực hiện',
     fullWidth: false,
   },
@@ -51,6 +48,7 @@ export const COMMON_FIELDS: readonly RemediationFieldConfig[] = [
     label: 'Số hóa đơn, biên bản hoặc chứng từ (nếu có)',
     type: 'text',
     required: false,
+    maxLength: 50,
     placeholder: 'Ví dụ: HD-00124 / BB-NT-02',
     fullWidth: false,
   },
@@ -59,18 +57,9 @@ export const COMMON_FIELDS: readonly RemediationFieldConfig[] = [
     label: 'Ghi chú thêm (tùy chọn)',
     type: 'textarea',
     required: false,
+    maxLength: 120,
     rows: 2,
     placeholder: 'Thông tin bổ sung cho cán bộ kiểm tra (nếu có)…',
     fullWidth: true,
   },
 ];
-
-/**
- * Điểm mở rộng cho Phương án B theo từng loại/nhóm vi phạm.
- * Hiện giữ cấu hình form chung nên trả về null.
- */
-export function getExtraBlock(
-  _violation: Pick<Violation, 'id' | 'description' | 'severity' | 'legalBasis'>,
-): ExtraRemediationBlock | null {
-  return null;
-}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Info } from 'lucide-react';
 import { button, dateText } from './Controls';
 import { EvidenceLightbox } from './EvidenceLightbox';
-import { uploadPhotoGuide } from './remediation/remediationTypes';
+import { PhotoHints } from './remediation/PhotoHints';
+import type { RemediationGroupCode } from './remediation/remediation.groups';
 import { roleLabels } from './violations.types';
 import type { Evidence } from './violations.types';
 
@@ -14,14 +14,15 @@ export function EvidenceGallery({
   started,
   refreshing,
   refresh,
-  showUploadHint = false,
+  hintGroup,
   showSubmitter = false,
 }: {
   items: Evidence[];
   started: number;
   refreshing: boolean;
   refresh: () => void;
-  showUploadHint?: boolean;
+  /** Nhóm vi phạm để gợi ý ảnh cần nộp; bỏ trống thì không hiện gợi ý. */
+  hintGroup?: RemediationGroupCode;
   showSubmitter?: boolean;
 }) {
   const [now, setNow] = useState(Date.now);
@@ -79,12 +80,7 @@ export function EvidenceGallery({
     <section className="space-y-3" aria-label="Ảnh minh chứng khắc phục">
       <div className="space-y-1">
         <h3 className="font-bold text-slate-900">Ảnh minh chứng khắc phục ({items.length})</h3>
-        {showUploadHint && (
-          <p className="flex items-start gap-1.5 text-xs text-slate-600">
-            <Info aria-hidden="true" size={14} className="mt-0.5 shrink-0 text-slate-500" />
-            <span>{uploadPhotoGuide}</span>
-          </p>
-        )}
+        {hintGroup && <PhotoHints group={hintGroup} />}
       </div>
 
       {!items.length && <p className="text-sm text-slate-600">Chưa có ảnh minh chứng.</p>}

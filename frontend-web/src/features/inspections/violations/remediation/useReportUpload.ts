@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '../violations.api';
 import type { ViolationDetail } from '../violations.types';
+import type { RemediationData } from './remediationData';
 import type { ReportPhoto } from './remediationTypes';
 import { createUploadRunState, uploadViolationPhotos } from './uploadSequential';
 
@@ -8,7 +9,7 @@ export function useReportUpload({
   item,
   ownerId,
   photos,
-  noteFor,
+  remediation,
   update,
   supplemental,
   busyChanged,
@@ -18,7 +19,7 @@ export function useReportUpload({
   item: ViolationDetail;
   ownerId: string;
   photos: ReportPhoto[];
-  noteFor: (index: number) => string;
+  remediation?: RemediationData;
   update: (key: string, state: ReportPhoto['state'], error?: string) => void;
   supplemental: boolean;
   busyChanged: (value: boolean) => void;
@@ -30,7 +31,11 @@ export function useReportUpload({
   const active = useRef<AbortController>();
   const runState = useRef(createUploadRunState());
 
-  useEffect(() => () => active.current?.abort(), []);
+  // Biểu mẫu có thể bị đóng khi đang gửi (cán bộ vừa nghiệm thu), nên phải mở khóa hộp thoại.
+  useEffect(() => () => {
+    active.current?.abort();
+    busyChanged(false);
+  }, [busyChanged]);
 
   async function send(only?: string) {
     if (active.current || !photos.length) return;
@@ -47,7 +52,7 @@ export function useReportUpload({
         violationId: item.id,
         ownerId,
         photos,
-        noteFor,
+        remediation,
         supplemental,
         signal,
         state: runState.current,

@@ -1,6 +1,7 @@
 import { dateText } from '../Controls';
 import { roleLabels } from '../violations.types';
 import type { Evidence } from '../violations.types';
+import { groupLabels } from './remediation.groups';
 import { parseRemediationNote } from './remediationNote';
 import { localDay } from './remediationTypes';
 import { DeclarationSummary } from './ReportReview';
@@ -16,7 +17,7 @@ export function RemediationReports({
   const parsedReports = evidences
     .flatMap((e) => {
       const parsed = parseRemediationNote(e.note);
-      return parsed ? [{ evidence: e, data: parsed.data }] : [];
+      return parsed ? [{ evidence: e, ...parsed }] : [];
     })
     .sort((a, b) => Date.parse(b.evidence.uploadedAt) - Date.parse(a.evidence.uploadedAt));
 
@@ -31,7 +32,7 @@ export function RemediationReports({
       {parsedReports.length > 0 && (
         <div className="space-y-2.5">
           <h3 className="font-bold text-slate-900">Thông tin khắc phục do chủ cơ sở khai báo</h3>
-          {parsedReports.map(({ evidence, data }, index) => {
+          {parsedReports.map(({ evidence, data, group, extra }, index) => {
             const completedAfterDeadline = data.completedOn > deadlineDay;
             return (
               <details
@@ -43,6 +44,11 @@ export function RemediationReports({
                   <span>
                     {evidence.uploadedBy.fullName || 'Chủ cơ sở'} · {dateText(evidence.uploadedAt)}
                   </span>
+                  {group && (
+                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-900">
+                      {groupLabels[group]}
+                    </span>
+                  )}
                   {completedAfterDeadline && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                       Hoàn thành sau hạn
@@ -50,7 +56,12 @@ export function RemediationReports({
                   )}
                 </summary>
                 <div className="mt-3">
-                  <DeclarationSummary data={data} />
+                  <DeclarationSummary data={data} group={group} rows={extra} />
+                  {extra.some(row => row.highlight) && (
+                    <p className="mt-2 text-xs text-slate-600">
+                      Đối chiếu ngày trong khung vàng với tem hoặc văn bản trong ảnh trước khi nghiệm thu.
+                    </p>
+                  )}
                 </div>
               </details>
             );

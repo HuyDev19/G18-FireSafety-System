@@ -1,4 +1,7 @@
 import { errorText, getDetail, uploadEvidence } from '../violations.api';
+import { submitRemediation } from './remediation.adapter';
+import type { RemediationData } from './remediationData';
+import { buildRemediationNote, buildSecondaryPhotoNote, wireNote } from './remediationNote';
 import type { ReportPhoto } from './remediationTypes';
 
 export interface UploadRunState {
@@ -19,7 +22,8 @@ export interface UploadSequenceOptions {
   violationId: string;
   ownerId: string;
   photos: ReportPhoto[];
-  noteFor: (index: number) => string;
+  /** Bản khai gửi cùng ảnh đầu tiên; bỏ trống khi chỉ bổ sung ảnh cho hồ sơ đã khai. */
+  remediation?: RemediationData;
   supplemental: boolean;
   signal: AbortSignal;
   state: UploadRunState;
@@ -37,7 +41,7 @@ export async function uploadViolationPhotos({
   violationId,
   ownerId,
   photos,
-  noteFor,
+  remediation,
   supplemental,
   signal,
   state,
@@ -66,7 +70,10 @@ export async function uploadViolationPhotos({
     if (i > 0 && !state.confirmed.has(photos[0].key)) break;
     if (!onlyKey && photo.state === 'failed') continue;
 
-    const note = noteFor(i);
+    const declared = i === 0 ? remediation : undefined;
+    const note = declared
+      ? buildRemediationNote(declared, photo.caption)
+      : buildSecondaryPhotoNote(i, photos.length, photo.caption);
     const baseline = state.attempts.get(photo.key);
     const found = baseline && latest.evidences.find(
       e =>
@@ -75,7 +82,7 @@ export async function uploadViolationPhotos({
         && e.uploadedBy.id === ownerId
         && e.fileName === photo.file.name
         && e.fileSize === photo.file.size
-        && (e.note ?? '') === note,
+        && wireNote(e.note ?? '') === wireNote(note),
     );
 
     onPhotoState(photo.key, 'sending');
@@ -83,7 +90,10 @@ export async function uploadViolationPhotos({
     if (!evidenceId) {
       state.attempts.set(photo.key, new Set(known));
       try {
-        evidenceId = (await uploadEvidence(violationId, photo.file, note, signal)).id;
+        const evidence = declared
+          ? await submitRemediation({ violationId, file: photo.file, data: declared, caption: photo.caption, signal })
+          : await uploadEvidence(violationId, photo.file, note, signal);
+        evidenceId = evidence.id;
       } catch (err) {
         if (signal.aborted) return { changed, allSent: false };
         onPhotoState(photo.key, 'failed', errorText(err));
