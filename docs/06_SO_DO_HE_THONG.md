@@ -126,7 +126,7 @@ flowchart LR
         direction TB
         
         subgraph GRP_ADMIN ["Nhóm Quản trị Hệ thống (Cổng /admin-portal/login + MFA)"]
-            UC_ADM["• FR-01: Quản lý Users, Reset MK, Khóa Brute-force & Cấu hình MFA<br/>• FR-02: Xóa mềm Cơ sở & Quản lý Danh mục gốc"]
+            UC_ADM["• FR-01: Tạo Cán bộ/Lãnh đạo (POST /api/users/staff), Quản lý Users, Reset MK & Khóa/Mở khóa<br/>• FR-02: Xóa mềm Cơ sở & Quản lý Danh mục gốc"]
         end
 
         subgraph GRP_LEADER ["Nhóm Chỉ đạo, Phân công & Phê duyệt (Cổng /admin-portal/login + MFA)"]
@@ -138,7 +138,7 @@ flowchart LR
         end
 
         subgraph GRP_OWNER ["Nhóm Chủ cơ sở Tự theo dõi (Cổng /doanh-nghiep/login)"]
-            UC_OWN["• FR-01: Bắt buộc đổi mật khẩu lần đầu (mustChangePassword)<br/>• FR-02 & 08: Xem Hồ sơ điện tử & Thông tin cơ sở mình<br/>• FR-07: Gửi ảnh minh chứng khắc phục vi phạm -> Chờ nghiệm thu (POST /api/violations/:id/evidences)"]
+            UC_OWN["• FR-01: Bắt buộc đổi mật khẩu lần đầu (mustChangePassword)<br/>• FR-02, 06 & 08: Xem Thông tin cơ sở, Biên bản PC03 đã duyệt & Hồ sơ điện tử<br/>• FR-07: Gửi ảnh minh chứng khắc phục vi phạm -> Chờ nghiệm thu (POST /api/violations/:id/evidences)"]
         end
 
         subgraph GRP_PUBLIC ["Cổng Tra cứu Công khai (Route /tra-cuu - Không cần Token)"]

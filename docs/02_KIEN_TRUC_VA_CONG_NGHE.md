@@ -153,8 +153,9 @@ Mỗi thành viên sao chép `backend-api/.env.example` thành `backend-api/.env
 # Chuỗi kết nối Cloud PostgreSQL (Bắt buộc có ?sslmode=require)
 DATABASE_URL="postgresql://[USER]:[PASSWORD]@[ENDPOINT].neon.tech/neondb?sslmode=require"
 
-# Cổng khởi chạy Backend API
+# Cổng khởi chạy Backend API & Danh sách tên miền Frontend được phép gọi (CORS Whitelist)
 PORT=3000
+CORS_ORIGINS=http://localhost:5173,http://localhost:4173
 
 # Secret Key cho JWT Authentication & MFA
 JWT_SECRET=super_secret_jwt_key_pccc_g18
@@ -262,6 +263,8 @@ apiClient.interceptors.response.use(
   }
 );
 ```
+
+> **Lộ trình nâng cấp Quản lý Phiên tại Tuần 10 (`G18-OPT`):** Bổ sung định danh phiên (`sessionEpoch` / `sessionId`) và hành động xoay thẻ truy cập (`rotateCredentials`) trong `useAuthStore.ts` kết hợp bộ chặn tự động gọi `POST /api/auth/refresh` tại `apiClient.ts` trước khi đăng xuất khi gặp lỗi `401`, đảm bảo giữ nguyên trạng thái hộp thoại hoặc bản nháp người dùng đang thao tác khi thẻ truy cập ngắn hạn hết hạn.
 
 ### 4.3. Hàm Tính Điểm Nguy Hiểm Cháy Nổ (`utils/riskCalculator.ts` - FR-03)
 ```typescript

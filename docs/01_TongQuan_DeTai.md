@@ -32,7 +32,7 @@
 ### 3.1. Nhóm Bắt buộc - MVP (Hoàn thành ổn định trước Tuần 6)
 | Mã | Tên Module | Yêu cầu nghiệp vụ cốt lõi & Quy chuẩn An ninh GovTech |
 | :--- | :--- | :--- |
-| **FR-01** | **Tài khoản, Xác thực & Phân quyền GovTech** | - Phân tách 2 cổng đăng nhập riêng biệt (`/admin-portal` cho Cán bộ; `/doanh-nghiep` cho Chủ cơ sở).<br>- **Cơ chế Cấp phát Danh tính (Identity Provisioning):** Cấm endpoint tự đăng ký công khai (`/api/auth/register` bị vô hiệu hóa); Cán bộ PCCC/Lãnh đạo/Admin cấp phát tài khoản Chủ cơ sở theo hồ sơ quản lý.<br>- **Xác thực Đa yếu tố (MFA/TOTP):** Hỗ trợ MFA TOTP cho toàn bộ tài khoản nội bộ `ADMIN`, `LEADER`, `INSPECTOR` *(trong bộ dữ liệu mẫu Demo, bật mặc định cho `ADMIN` và toàn bộ `LEADER`)*.<br>- **Chống Brute-force 3 lớp:** Rate Limit theo IP; Delay phản hồi từ lần sai thứ 3; Khóa tài khoản tạm thời 15 phút (`lockedUntil`) sau 5 lần sai; Tự động ghi cảnh báo an ninh vào `AuditLog`.<br>- Bắt buộc đổi mật khẩu lần đầu (`mustChangePassword`). Phân quyền dữ liệu RBAC + địa bàn phụ trách (`areaCode`). |
+| **FR-01** | **Tài khoản, Xác thực & Phân quyền GovTech** | - Phân tách 2 cổng đăng nhập riêng biệt (`/admin-portal` cho Cán bộ; `/doanh-nghiep` cho Chủ cơ sở).<br>- **Cơ chế Cấp phát Danh tính 2 Tầng (Identity Provisioning):** Cấm endpoint tự đăng ký công khai (`/api/auth/register` bị vô hiệu hóa); tầng 1 do `ADMIN` khởi tạo nhân sự nội bộ (`INSPECTOR`, `LEADER`) gắn địa bàn Quận/Huyện chuẩn; tầng 2 do Cán bộ PCCC/Lãnh đạo/Admin cấp phát tài khoản Chủ cơ sở gắn hồ sơ quản lý.<br>- **Xác thực Đa yếu tố (MFA/TOTP):** Hỗ trợ MFA TOTP cho toàn bộ tài khoản nội bộ `ADMIN`, `LEADER`, `INSPECTOR` *(trong bộ dữ liệu mẫu Demo, bật mặc định cho `ADMIN` và toàn bộ `LEADER`)*.<br>- **Chống Brute-force 3 lớp:** Rate Limit theo IP; Delay phản hồi từ lần sai thứ 3; Khóa tài khoản tạm thời 15 phút (`lockedUntil`) sau 5 lần sai; Tự động ghi cảnh báo an ninh vào `AuditLog`.<br>- Bắt buộc đổi mật khẩu tạm lần đầu (`mustChangePassword`). Phân quyền dữ liệu RBAC + địa bàn phụ trách (`areaCode`). |
 | **FR-02** | **Quản lý Cơ sở PCCC** | Thêm/sửa/xóa mềm (`deletedAt`); tìm kiếm & lọc đa tiêu chí; chọn tọa độ trên bản đồ. Trang chi tiết cơ sở gồm 7 Tabs: *Thông tin chung · Thiết bị · Kiểm tra · Vi phạm · Sự cố · Hồ sơ · Bản đồ*. Liên kết tài khoản chủ cơ sở (`ownerUserId`) và cán bộ phụ trách (`assignedInspectorId`). |
 | **FR-03** | **Đánh giá Mức độ Nguy hiểm** | Tự động tính điểm rủi ro (0–100 điểm) và phân mức **Thấp / Trung bình / Cao** khi thêm/sửa cơ sở, đổi thiết bị, có kết quả kiểm tra hoặc vi phạm mới. Cho phép ghi đè thủ công kèm lý do (lưu `RiskAssessment` & `AuditLog`). |
 | **FR-04** | **Quản lý Thiết bị PCCC** | Quản lý bình chữa cháy, báo khói, tủ báo cháy, bơm, đèn thoát hiểm... theo từng cơ sở. Tự động đánh dấu **Sắp hết hạn** (<= 30 ngày) và **Đã hết hạn** kiểm định; đối chiếu thiết bị bắt buộc theo loại cơ sở. |
@@ -206,10 +206,10 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
 1. **Bước 1: Cán bộ lập và duyệt Biên bản kiểm tra PC03**
    * *Ai thao tác:* Cán bộ PCCC (`INSPECTOR`) lập biên bản PC03 tại hiện trường → Lãnh đạo (`LEADER`) bấm duyệt.
    * *Dữ liệu thay đổi:* 
-     - Bản ghi `Inspection` chuyển `status: "APPROVED"`.
-     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `severity: "MAJOR"`, `status: "OPEN"`, `inspectionId: ins-001`, `deadline: +7 ngày`).
+     - Bản ghi `Inspection` chuyển `status: "APPROVED"`, đồng thời cập nhật `Facility.lastInspectedAt` và tự động tính `Facility.nextInspectionDue` theo chu kỳ loại hình cơ sở.
+     - Tự động sinh 1 bản ghi `Violation` (ID: `vio-001`, `severity: "MAJOR"`, `status: "OPEN"`, `inspectionId: ins-001`, `deadline: +7 ngày` theo múi giờ Việt Nam `Asia/Ho_Chi_Minh`).
      - Hệ thống kích hoạt Engine tính lại toàn bộ 4 nhóm điểm FR-03: 1 vi phạm `MAJOR` chưa `RESOLVED` cộng `+8đ` vào Nhóm 4. Cập nhật `Facility.riskScore = 66` (Mức rủi ro chuyển thành `HIGH` - Báo động đỏ).
-     - Lưu snapshot 4 nhóm điểm vào `RiskAssessment` và ghi 1 bản ghi vào `RiskScoreHistory`: `scoreBefore: 58`, `scoreAfter: 66`, `inspectionId: "ins-001"`, `changeReason: "Duyệt Biên bản PC03 phát hiện 01 vi phạm MAJOR (+8đ)"`.
+     - Lưu snapshot 4 nhóm điểm vào `RiskAssessment` và ghi 1 bản ghi thuần tiếng Việt vào `RiskScoreHistory`: `scoreBefore: 58`, `scoreAfter: 66`, `inspectionId: "ins-001"`, `changeReason: "Duyệt biên bản kiểm tra PC03: phát hiện 01 vi phạm nghiêm trọng (+8 điểm)"`.
    * *Quy tắc áp dụng:* Quy tắc kích hoạt FR-03 (Trigger Event on `Inspection.APPROVED`).
 
 2. **Bước 2: Chủ cơ sở nộp ảnh minh chứng khắc phục qua Cổng Doanh nghiệp**
@@ -232,7 +232,7 @@ Biên bản lập xong hồi 11 giờ 30 cùng ngày, gồm 02 trang, lập thà
    * *Dữ liệu thay đổi:*
      - Engine `calculateRiskScoreAndLevel` tính lại toàn bộ 4 nhóm từ đầu (vi phạm `vio-001` đã `RESOLVED` nên không còn bị cộng `+8đ` ở Nhóm 4).
      - Điểm số cơ sở hạ từ `66đ` về `58đ` → Mức rủi ro tự động chuyển từ `HIGH` (Đỏ) xuống `MEDIUM` (Vàng).
-     - Lưu snapshot vào `RiskAssessment` và ghi bản ghi vào `RiskScoreHistory`: `scoreBefore: 66`, `scoreAfter: 58`, `inspectionId: "ins-001"`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm vio-001 (-8đ)"`.
+     - Lưu snapshot vào `RiskAssessment` và ghi bản ghi thuần tiếng Việt vào `RiskScoreHistory`: `scoreBefore: 66`, `scoreAfter: 58`, `inspectionId: "ins-001"`, `changeReason: "Nghiệm thu khắc phục hoàn thành vi phạm (-8 điểm)"`.
      - Cập nhật màu Marker cơ sở `CS-HCM-BTA-001` trên Bản đồ số GIS (FR-09) chuyển từ Đỏ sang Vàng.
 
 ---

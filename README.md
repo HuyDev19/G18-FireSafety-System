@@ -19,7 +19,7 @@
 * **Nghị định 106/2025/NĐ-CP** (sửa đổi bởi **NĐ 69/2026/NĐ-CP**): Căn cứ hành vi vi phạm và biện pháp khắc phục.
 
 ### Các phân hệ chức năng cốt lõi (FR-01 → FR-16)
-* **FR-01 & FR-12 — Bảo mật 3 Cổng tách biệt, MFA & Audit Log:** Tách biệt Cổng Nội bộ (`/admin-portal/login` kèm MFA TOTP 2FA), Cổng Doanh nghiệp (`/doanh-nghiep/login`, cấm tự đăng ký — cấp phát tập trung qua `provision-owner`, bắt buộc đổi mật khẩu lần đầu), khóa tạm 15 phút sau 5 lần sai, chống IDOR theo `areaCode`/`ownerUserId` và lưu nhật ký bất biến `AuditLog`.
+* **FR-01 & FR-12 — Bảo mật 3 Cổng tách biệt, Cấp phát Định danh 2 Tầng, MFA & Audit Log:** Tách biệt Cổng Nội bộ (`/admin-portal/login` kèm MFA TOTP 2FA) và Cổng Doanh nghiệp (`/doanh-nghiep/login`), cấm tự đăng ký — phân cấp định danh tập trung (`ADMIN` tạo nhân sự nội bộ qua `users/staff`, Cán bộ/Lãnh đạo/Admin cấp Chủ cơ sở qua `provision-owner`, bắt buộc đổi mật khẩu tạm lần đầu), khóa tạm 15 phút sau 5 lần sai, chống IDOR theo `areaCode`/`ownerUserId` và lưu nhật ký bất biến `AuditLog`.
 * **FR-02, FR-04 & FR-13 — Quản lý Cơ sở, Thiết bị & Import Excel:** Hồ sơ cơ sở 7 Tabs, đối chiếu thiết bị PCCC bắt buộc theo loại hình, cảnh báo thiết bị sắp hết hạn (≤ 30 ngày) và nhập hàng loạt từ Excel có preview lỗi.
 * **FR-03 — Engine Chấm điểm Nguy hiểm Cháy nổ Tự động (0–100đ):** Tính lại toàn bộ 4 nhóm tiêu chí (*Loại hình ≤ 30đ · Quy mô ≤ 20đ · Thiết bị ≤ 25đ · Vi phạm chưa `RESOLVED` & Sự cố 12 tháng ≤ 25đ*, trong đó `MINOR` +3đ, `MAJOR`/`CRITICAL` +8đ, sự cố +10đ). Phân loại tự động: **Thấp (`LOW` 0–34đ - Xanh)** · **Trung bình (`MEDIUM` 35–64đ - Vàng)** · **Cao (`HIGH` 65–100đ - Đỏ)**. Lưu snapshot cấu thành vào `RiskAssessment` và chuỗi biến thiên vào `RiskScoreHistory`.
 * **FR-05, FR-06, FR-15 — Lập lịch, Kiểm tra PC03 & In PDF có QR:** Lịch định kỳ (báo trước ≥ 3 ngày làm việc theo Điều 14 NĐ 105/2025, gợi ý chu kỳ 3/6/12 tháng), Checklist 16 tiêu chí tự lưu nháp `localStorage`, tự sinh `Violation` khi `FAIL`, Lãnh đạo phê duyệt và in PDF chuẩn 16 vị trí Mẫu PC03 kèm mã QR SHA-256.
@@ -48,8 +48,8 @@ Mỗi thành viên sở hữu thư mục code độc quyền để phát triển
 | :---: | :--- | :--- | :--- |
 | **ROLE 1**<br>*(Leader)* | **Huỳnh Nhất Huy** | Team Leader, GIS & Public Portal<br>*(FR-09, FR-16 FE, Kiến trúc & SRS)* | `frontend-web/src/features/gis-map/`<br>`frontend-web/src/features/public-lookup/`<br>File dùng chung: `App.tsx`, `stores/`, `services/`, `types/`, `utils/` |
 | **ROLE 2** | **Nguyễn Minh Trí** | Frontend 1 (Core Management UI)<br>*(FR-01, 02, 04, 05, 07, 08, 13 FE)* | `frontend-web/src/layouts/`<br>`frontend-web/src/features/auth/`<br>`frontend-web/src/features/facilities/`<br>`frontend-web/src/features/equipments/`<br>`frontend-web/src/features/schedules/` |
-| **ROLE 3** | **Bùi Văn Ý** | Backend 1 (Cloud DB, Auth, Risk & Audit)<br>*(FR-01, 02, 03, 04, 12, 13 BE)* | `backend-api/prisma/schema.prisma`<br>`backend-api/src/main.ts`, `src/common/`<br>`src/modules/auth/`, `users/`, `facilities/`, `equipments/`, `audit/` |
-| **ROLE 4** | **Vũ Mạnh Huynh** | Backend 2 (Schedules, Inspections, S3, CI/CD)<br>*(FR-05, 06, 07, 08, 14, 16 BE)* | `.github/workflows/ci.yml`<br>`src/modules/schedules/`, `inspections/`, `violations/`, `documents/`, `public/`, `src/jobs/` |
+| **ROLE 3** | **Bùi Văn Ý** | Backend 1 (Cloud DB, Auth, Risk, Docs & Public)<br>*(FR-01, 02, 03, 04, 08, 12, 13, 16 BE)* | `backend-api/prisma/schema.prisma`<br>`backend-api/src/main.ts`, `src/common/` *(trừ `storage/`)*<br>`src/modules/auth/`, `users/`, `facilities/`, `equipments/`, `documents/`, `public/`, `audit/` |
+| **ROLE 4** | **Vũ Mạnh Huynh** | Backend 2 (Schedules, Inspections, S3, CI/CD)<br>*(FR-05, 06, 07, 14 BE + Storage/CI)* | `.github/workflows/ci.yml`<br>`src/common/storage/`<br>`src/modules/schedules/`, `inspections/`, `violations/`, `src/jobs/` |
 | **ROLE 5** | **Nguyễn Tiến Đức** | Fullstack 2 (Checklist UI, Reports, Seed & QA)<br>*(FR-06, 07, 10, 11, 15 + Seed/QA)* | `backend-api/prisma/seed.ts`, `src/modules/reports/`<br>`frontend-web/src/features/inspections/`<br>`frontend-web/src/features/dashboard/` |
 
 ---
@@ -62,9 +62,9 @@ Mỗi thành viên sở hữu thư mục code độc quyền để phát triển
 | Giai đoạn | Thời gian | Mục tiêu & Sản phẩm chính | Trạng thái |
 | :--- | :---: | :--- | :---: |
 | **M0: Khởi tạo & Hạ tầng** | Tuần 1–4 (`02/11 – 29/11/2026`) | Monorepo, Neon DB 16 bảng, MinIO S3, Auth 2 cổng + MFA + RBAC, UI `/admin/users`, 40 cơ sở thực tế, GitHub Actions CI. | **Hoàn thành 100%** |
-| **M1: Core & Nghiệp vụ (Tăng tốc song song)** | Tuần 5–8 (`30/11 – 27/12/2026`) | CRUD Cơ sở & Risk Engine, UI 7 Tabs, Thiết bị, Excel, Lập lịch FR-05, Kiểm tra PC03 & In PDF QR, Upload MinIO, Bản đồ GIS, E2E kịch bản chuẩn `CS-HCM-BTA-001` (`58đ → 66đ → 58đ`). | **Đang triển khai** |
-| **M2–M3: Giữa kỳ & Mở rộng** | Tuần 9–12 (`28/12/2026 – 24/01/2027`) | Đánh giá chéo Giữa kỳ (Tuần 9), tối ưu sau góp ý, Cronjob 06:00 (FR-14), Dashboard ECharts & 7 Báo cáo Excel (FR-10, 11). | Kế hoạch |
-| **M4–M5: Tinh chỉnh & Bàn giao** | Tuần 13–18 (`25/01 – 07/03/2027`) | Kiểm thử toàn hệ thống, nghỉ Tết (Tuần 14–15), Cổng tra cứu `/tra-cuu` (FR-16), Đánh giá chéo cuối kỳ & Bảo vệ đồ án. | Kế hoạch |
+| **M1: Core & Nghiệp vụ (Tăng tốc song song)** | Tuần 5–8 (`30/11 – 27/12/2026`) | CRUD Cơ sở & Risk Engine, UI 7 Tabs, Thiết bị, Excel, Lập lịch FR-05, Kiểm tra PC03 & In PDF QR, Upload S3/MinIO 5 phút, Hồ sơ FR-08, Bản đồ GIS, Cổng Công khai `/tra-cuu` FR-16, Dashboard MVP FR-10, E2E `CS-HCM-BTA-001` (`67 → 58 → 66 → 58`), Tổng duyệt 5 lớp (`72 suites / 568 tests PASS`). | **Hoàn thành 100%** |
+| **M2–M3: Giữa kỳ & Mở rộng** | Tuần 9–12 (`28/12/2026 – 24/01/2027`) | Đánh giá chéo Giữa kỳ (`v1.0-midterm-ready`, Tuần 9) & hoàn tất Làn 1 (PR #56, #57, #59, #60); Tuần 10 nâng cấp Vi phạm Phương án B, mở UI tạo tài khoản Cán bộ/Lãnh đạo & tự gia hạn phiên ngầm; Cronjob 06:00 (FR-14); mở rộng Dashboard & 7 Báo cáo Excel (FR-10, 11). | **Đang triển khai** |
+| **M4–M5: Tinh chỉnh & Bàn giao** | Tuần 13–18 (`25/01 – 07/03/2027`) | Kiểm thử toàn hệ thống, nghỉ Tết (Tuần 14–15), Kiểm thử chịu tải Rate Limit & đóng gói `/tra-cuu` (FR-16), Đánh giá chéo cuối kỳ & Bảo vệ đồ án. | Kế hoạch |
 
 ---
 
@@ -76,6 +76,8 @@ Mỗi thành viên sở hữu thư mục code độc quyền để phát triển
 4. [docs/04_PHAN_CONG_TASK_VA_GITFLOW.md](docs/04_PHAN_CONG_TASK_VA_GITFLOW.md) — Phân công 5 Role, ranh giới file dùng chung, lộ trình chi tiết 16–18 tuần và quy chế báo cáo UTH – GTel OTS.
 5. [docs/05_HOP_DONG_API_VA_BAO_MAT.md](docs/05_HOP_DONG_API_VA_BAO_MAT.md) — Hợp đồng RESTful API, ma trận RBAC, checklist bảo mật GovTech, ma trận Trigger FR-03 và quy chế file minh chứng `ViolationEvidence`.
 6. [docs/06_SO_DO_HE_THONG.md](docs/06_SO_DO_HE_THONG.md) — Bộ 5 sơ đồ Mermaid (Kiến trúc 4 tầng, Use Case RBAC, Sequence Diagram 4 bước `58 → 66 → 58`, Flowchart FR-03, ERD 16 bảng).
+7. [docs/07_KE_HOACH_KIEM_THU_VA_E2E.md](docs/07_KE_HOACH_KIEM_THU_VA_E2E.md) — Kế hoạch kiểm thử 4 tầng (`72 suites / 568 tests PASS`), bộ 7 tài khoản phân vùng, kịch bản nghiệm thu E2E và ma trận 10 nhóm bảo mật GovTech (`SEC-01..10`).
+8. [docs/demo/HUONG_DAN_DEMO_A_DEN_Z.md](docs/demo/HUONG_DAN_DEMO_A_DEN_Z.md) — Cẩm nang thao tác Demo chuẩn A–Z (`67 → 58 → 66 → 58`) cho Đánh giá Giữa kỳ và Bảo vệ Cuối kỳ.
 
 ---
 
@@ -87,17 +89,18 @@ Mỗi thành viên sở hữu thư mục code độc quyền để phát triển
 * **Object Storage (Local dev):** MinIO qua Docker (bucket `pccc-documents`)
 
 ### 6.2. Cấu hình Biến Môi trường (`.env`)
-* **Backend:** Sao chép `backend-api/.env.example` → `backend-api/.env` và điền `DATABASE_URL` (Neon Cloud DB), `JWT_SECRET`, `JWT_REFRESH_SECRET` (khóa ngẫu nhiên ≥ 32 bytes), cấu hình `MINIO_*`.
-* **Frontend:** Sao chép `frontend-web/.env.example` → `frontend-web/.env`:
+* **Backend:** Sao chép `backend-api/.env.example` → `backend-api/.env` và điền `DATABASE_URL` (Neon Cloud DB), `JWT_SECRET`, `JWT_REFRESH_SECRET` (khóa ngẫu nhiên ≥ 32 bytes), danh sách `CORS_ORIGINS` (mặc định `http://localhost:5173,http://localhost:4173`) và cấu hình `MINIO_*`.
+* **Frontend:** Sao chép `frontend-web/.env.example` → `frontend-web/.env` *(lưu ý tắt `VITE_PUBLIC_DEMO_ENABLED=false` khi đóng gói Production)*:
   ```env
   VITE_API_BASE_URL=http://localhost:3000/api
+  VITE_DOCUMENT_STORAGE_ORIGINS=https://s3.us-east-005.backblazeb2.com,http://localhost:3000
   VITE_FACILITY_DEMO_MODE=true
-  # Bật nút "Tài khoản demo nhanh" ở trang Login (chỉ dùng cho môi trường dev)
+  # Bật nút "Tài khoản demo nhanh" ở trang Login (chỉ dùng cho môi trường dev/demo)
   VITE_PUBLIC_DEMO_ENABLED=true
   VITE_PUBLIC_DEMO_OFFICER_EMAIL=admin@pccc.gov.vn
   VITE_PUBLIC_DEMO_OFFICER_PASSWORD=password123
   VITE_PUBLIC_DEMO_OWNER_EMAIL=chucoso@duytan.com
-  VITE_PUBLIC_DEMO_OWNER_PASSWORD=password123
+  VITE_PUBLIC_DEMO_OWNER_PASSWORD=Password123@
   ```
 
 ### 6.3. Khởi chạy Backend (`backend-api`)
