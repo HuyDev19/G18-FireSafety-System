@@ -11,6 +11,8 @@ import type { FacilityRiskHistoryResource } from "./useFacilityRiskHistory";
 
 const eventLabels = new Map<string, string>([
   ["FACILITY_CREATED", "Khởi tạo hồ sơ cơ sở"],
+  ["FACILITY_UPDATED", "Cập nhật loại hình hoặc quy mô cơ sở"],
+  ["MANUAL_OVERRIDE_RELEASED", "Gỡ ghi đè điểm rủi ro thủ công"],
   ["INCIDENT_REPORTED", "Ghi nhận sự cố cháy nổ"],
   ["INSPECTION_APPROVED", "Duyệt biên bản kiểm tra PC03"],
   ["VIOLATION_RESOLVED", "Nghiệm thu khắc phục vi phạm"],
@@ -124,6 +126,7 @@ function CopyReference({ value }: { value: string }) {
     text: "",
     kind: "idle",
   });
+  const [manualCopy, setManualCopy] = useState(false);
   const feedbackId = useId();
   const tailStart = Math.max(0, value.length - 8);
   const attempt = useRef(0);
@@ -131,6 +134,7 @@ function CopyReference({ value }: { value: string }) {
   const copying = feedback.kind === "pending";
   useEffect(() => {
     pending.current = false;
+    setManualCopy(false);
     setFeedback((previous) =>
       previous.kind === "idle" ? previous : { text: "", kind: "idle" },
     );
@@ -142,6 +146,7 @@ function CopyReference({ value }: { value: string }) {
     if (pending.current) return;
     pending.current = true;
     const current = ++attempt.current;
+    setManualCopy(false);
     setFeedback({ text: "Đang sao chép mã PC03…", kind: "pending" });
     try {
       if (!navigator.clipboard?.writeText)
@@ -152,7 +157,7 @@ function CopyReference({ value }: { value: string }) {
     } catch {
       if (current === attempt.current)
         setFeedback({
-          text: "Không thể sao chép. Vui lòng chọn mã và sao chép thủ công.",
+          text: "Không thể sao chép tự động. Hãy hiện mã đầy đủ để sao chép thủ công.",
           kind: "error",
         });
     } finally {
@@ -160,11 +165,10 @@ function CopyReference({ value }: { value: string }) {
     }
   }
   return (
-    <p className="facilities-risk-history-reference">
+    <div className="facilities-risk-history-reference">
       Mã liên kết PC03:{" "}
       <span className="facilities-risk-history-reference-code">
         <span className="facilities-risk-history-reference-id">
-          {value.slice(0, tailStart)}
           <span className="facilities-risk-history-reference-tail">
             {value.slice(tailStart)}
             <button
@@ -172,7 +176,7 @@ function CopyReference({ value }: { value: string }) {
               className="facilities-risk-history-copy"
               onClick={copy}
               aria-disabled={copying}
-              aria-label={"Sao chép mã liên kết PC03 " + value}
+              aria-label={"Sao chép mã PC03 đầy đủ, mã rút gọn " + value.slice(tailStart)}
               aria-describedby={feedbackId}
               title={feedback.text || "Sao chép mã PC03"}
               data-state={feedback.kind}
@@ -196,7 +200,23 @@ function CopyReference({ value }: { value: string }) {
       >
         {feedback.text}
       </span>
-    </p>
+      {feedback.kind === "error" && (
+        <div>
+          <button type="button" className="facilities-button" aria-expanded={manualCopy}
+            aria-controls={manualCopy ? `${feedbackId}-manual` : undefined}
+            onClick={() => setManualCopy((visible) => !visible)}>
+            {manualCopy ? "Ẩn mã đầy đủ" : "Hiện mã đầy đủ"}
+          </button>
+          {manualCopy && (
+            <label className="facilities-field">
+              Mã PC03 đầy đủ — chọn và sao chép thủ công
+              <input id={`${feedbackId}-manual`} readOnly value={value}
+                onFocus={(event) => event.currentTarget.select()} />
+            </label>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 function InspectionResult({ result }: { result: string }) {
@@ -220,8 +240,19 @@ function InspectionResult({ result }: { result: string }) {
 }
 function HistoryRow({ entry }: { entry: FacilityRiskHistory }) {
   const role = useAuthStore((state) => state.user?.role);
+  const inspectionId = entry.inspectionId && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(entry.inspectionId)
+    ? entry.inspectionId : null;
   const canOpenInspection =
     role === "ADMIN" || role === "LEADER" || role === "INSPECTOR";
+  const referenceLabel = canOpenInspection || role === "OWNER"
+    ? "tham chiếu bên dưới" : "mã biên bản PC03";
+  // The validated UUID is safe in this pattern; keep adjacent identifiers and punctuation intact.
+  const reason = inspectionId && entry.changeReason
+    ? entry.changeReason.replace(
+      new RegExp(`(^|[^0-9a-z_-])${inspectionId}(?=$|[^0-9a-z_-])`, "gi"),
+      (_match, prefix: string) => prefix + referenceLabel,
+    ) : entry.changeReason;
+  const isInitialScore = entry.triggerEvent === "FACILITY_CREATED";
   return (
     <tr role="row">
       <td role="cell" className="facilities-risk-history-time">
@@ -233,23 +264,27 @@ function HistoryRow({ entry }: { entry: FacilityRiskHistory }) {
       <td role="cell" className="facilities-risk-history-change">
         <div className="facilities-risk-history-change-content">
           <div className="facilities-risk-history-score-pair">
-            <div className="facilities-risk-history-before">
-              <span className="facilities-risk-history-score-label">Trước</span>
-              <span className="facilities-risk-history-score">
-                {entry.scoreBefore}
-              </span>
-            </div>
-            <span className="facilities-risk-history-arrow" aria-hidden="true">
-              →
-            </span>
+            {!isInitialScore && (
+              <>
+                <div className="facilities-risk-history-before">
+                  <span className="facilities-risk-history-score-label">Trước</span>
+                  <span className="facilities-risk-history-score">
+                    {entry.scoreBefore}
+                  </span>
+                </div>
+                <span className="facilities-risk-history-arrow" aria-hidden="true">
+                  →
+                </span>
+              </>
+            )}
             <div className="facilities-risk-history-after">
-              <span className="facilities-risk-history-score-label">Sau</span>
+              <span className="facilities-risk-history-score-label">{isInitialScore ? "Điểm khởi tạo" : "Sau"}</span>
               <strong className="facilities-risk-history-score">
                 {entry.scoreAfter}
               </strong>
             </div>
           </div>
-          <Delta before={entry.scoreBefore} after={entry.scoreAfter} />
+          {!isInitialScore && <Delta before={entry.scoreBefore} after={entry.scoreAfter} />}
         </div>
       </td>
       <td role="cell" className="facilities-risk-history-reason">
@@ -260,23 +295,23 @@ function HistoryRow({ entry }: { entry: FacilityRiskHistory }) {
           Lý do và căn cứ
         </span>
         <p>
-          {entry.changeReason?.trim()
-            ? entry.changeReason
+          {reason?.trim()
+            ? reason
             : "Chưa có lý do được ghi nhận."}
         </p>
-        {entry.inspectionId ? (
+        {inspectionId && (canOpenInspection || role === "OWNER") ? (
           canOpenInspection ? (
             <p className="facilities-risk-history-reference">
               Mã liên kết PC03:{" "}
               <Link
-                to={`/inspections/detail/${encodeURIComponent(entry.inspectionId)}`}
+                to={`/inspections/detail/${encodeURIComponent(inspectionId)}`}
                 style={{ textDecoration: "underline" }}
               >
-                {entry.inspectionId}
+                Xem biên bản PC03
               </Link>
             </p>
           ) : (
-            <CopyReference value={entry.inspectionId} />
+            <CopyReference key={`${role}:${inspectionId}`} value={inspectionId} />
           )
         ) : (
           <p className="facilities-risk-history-reference">

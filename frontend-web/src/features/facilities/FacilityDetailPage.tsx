@@ -15,6 +15,9 @@ import { EquipmentManagementPage } from "../equipments/EquipmentManagementPage";
 import type { EquipmentMutationSuccess } from "../equipments/equipments.types";
 import { FacilityViolationsPanel } from "./FacilityViolationsPanel";
 import { FacilityDocumentsPanel } from "./FacilityDocumentsPanel";
+import { FacilityInspectionsPanel } from "./FacilityInspectionsPanel";
+import { FacilityIncidentsPanel } from "./FacilityIncidentsPanel";
+import { FacilityLocationPanel } from "./FacilityLocationPanel";
 import "./facilities.css";
 import "./facility-equipment-sync.css";
 import "./facility-sync.css";
@@ -402,7 +405,7 @@ function DetailContent({
             </span>
             <StatusBadge status={facility.status} />
           </span>
-          <span>{text(facility.facilityTypeName)}</span>
+          <span>Loại hình: {text(facility.facilityTypeName)}</span>
         </div>
         <p>{text(facility.address)}</p>
       </header>
@@ -477,6 +480,8 @@ function DetailContent({
                     onEquipmentMutationSuccess(result);
                   }}
                 />
+              ) : tab.id === "inspection" ? (
+                <FacilityInspectionsPanel facilityId={facility.id} active navigationKey={navigationKey} />
               ) : tab.id === "violation" ? (
                 <FacilityViolationsPanel
                   facility={facility}
@@ -484,13 +489,11 @@ function DetailContent({
                   refreshVersion={refreshVersion}
                   onRefreshFacility={onRefresh}
                 />
-              ) : (
-                <section className="facilities-detail-placeholder">
-                  <h2>{tab.label}</h2>
-                  <p>Chức năng đang được tích hợp.</p>
-                  <p>Nội dung chi tiết của phân hệ sẽ được bổ sung tại đây.</p>
-                </section>
-              ))
+              ) : tab.id === "incident" ? (
+                <FacilityIncidentsPanel facilityId={facility.id} />
+              ) : tab.id === "map" ? (
+                <FacilityLocationPanel facility={facility} />
+              ) : null)
             )}
             {active === index &&
               tab.id === "equipment" &&

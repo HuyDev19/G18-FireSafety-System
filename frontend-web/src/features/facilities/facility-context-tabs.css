@@ -1,0 +1,54 @@
+.facility-context-tab { min-width: 0; padding: 20px 24px; color: #172b3d; font-size: 14px; line-height: 22px; }
+.facility-context-tab .context-tab-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.facility-context-tab h2 { margin: 0; color: var(--app-navy, #0d3b6e); font-size: 18px; line-height: 26px; font-weight: 600; }
+.facility-context-tab .context-tab-heading p { margin: 4px 0 0; color: #475569; overflow-wrap: anywhere; }
+.facility-context-tab .context-tab-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 9px 12px; border: 1px solid #7c8da3; border-radius: 8px; background: #fff; color: var(--app-navy, #0d3b6e); font: inherit; font-weight: 600; cursor: pointer; }
+.facility-context-tab .context-tab-button:hover:not(:disabled) { background: #eef4fc; }
+.facility-context-tab .context-tab-button:disabled { cursor: not-allowed; color: #64748b; }
+.facility-context-tab :is(button, a):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.facility-context-tab .context-tab-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 180px; margin: 0; padding-block: 24px; text-align: center; }
+.facility-context-tab .context-tab-table-wrap { overflow-x: auto; }
+.facility-context-tab table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.facility-context-tab :is(th, td) { padding: 12px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.facility-context-tab thead th { background: #f8fafc; color: #475569; font-size: 13px; font-weight: 600; }
+.facility-incidents thead th:nth-child(1) { width: 24%; }
+.facility-incidents thead th:nth-child(2) { width: 49%; }
+.facility-incidents thead th:nth-child(3) { width: 27%; }
+.facility-context-tab :is(dl, dd, td p) { margin: 0; }
+.facility-context-tab dl > div { margin-top: 8px; }
+.facility-context-tab dt, .facility-context-tab .context-tab-secondary { color: #475569; font-size: 13px; font-weight: 400; }
+.facility-context-tab .context-tab-secondary { display: block; margin-top: 4px; }
+.facility-context-tab .context-tab-pagination, .facility-context-tab .context-tab-pagination > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.facility-context-tab .context-tab-pagination { justify-content: space-between; padding-top: 16px; color: #475569; }
+.facility-location .location-coordinates { margin: 0 0 12px; color: #475569; overflow-wrap: anywhere; }
+.facility-location .location-map { position: relative; height: 420px; min-width: 0; border-radius: 8px; overflow: hidden; }
+.facility-location .location-map .leaflet-container { height: 100%; min-height: 0; border-radius: 8px; box-shadow: none; }
+.facility-location .location-map-status { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.facility-location .location-map-status p { margin: 0; }
+@media (max-width: 767px) {
+  .facility-context-tab { padding: 16px; }
+  .facility-context-tab .context-tab-heading { flex-wrap: wrap; gap: 12px; }
+  .facility-incidents table, .facility-incidents tbody { display: block; }
+  .facility-incidents thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .facility-incidents tbody tr { display: grid; gap: 12px; padding-block: 16px; border-top: 1px solid #e2e8f0; }
+  .facility-incidents tbody :is(th, td) { display: block; padding: 0; border: 0; }
+  .facility-location .location-map { height: 340px; }
+}
+
+/* Embedded tab headings follow the existing Equipment hierarchy, without changing its module. */
+.facilities-detail-page :is(.facility-documents, .facility-violations, .facility-inspections, .facility-context-tab) { padding: 24px; }
+.facilities-detail-page :is(.documents-heading, .violation-heading, .inspections-heading, .context-tab-heading) h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.facility-incidents td p { white-space: pre-wrap; }
+@media (min-width: 768px) {
+  .facilities-detail-page :is(.documents-table, .violation-table) :is(th, td), .facilities-detail-page .facility-inspections :is(th, td) { padding-block: 12px; }
+}
+@media (max-width: 767px) {
+  .facilities-detail-page :is(.facility-documents, .facility-violations, .facility-inspections, .facility-context-tab) { padding: 16px; }
+}
+
+@media (max-width: 600px) {
+  .facilities-detail-page :is(.facility-documents, .facility-violations, .facility-inspections, .facility-context-tab) { padding: 18px 12px; }
+  .facilities-detail-page :is(.documents-heading, .violation-heading, .inspections-heading, .context-tab-heading) { margin-bottom: 16px; }
+  .facilities-detail-page :is(.documents-heading, .violation-heading, .inspections-heading, .context-tab-heading) h2 { font-size: 18px; line-height: 26px; }
+  .facilities-detail-page :is(.facility-documents, .facility-violations) :is(input[type="search"], .role2-select__trigger) { font-size: 16px; }
+}
