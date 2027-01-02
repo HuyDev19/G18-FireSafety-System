@@ -240,8 +240,9 @@ npx prisma db seed
 
 Khi bảo vệ Cuối kỳ, sau khi hoàn tất Bước 8 (H), nhóm nối thêm **4 điểm trình diễn nâng cao** sau (+5 phút):
 
-1. **Cấp phát Nhân sự Nội bộ 2 Tầng & Khắc phục có cấu trúc 6 nhóm tiêu chí (`G18-OPT`):**
+1. **Cấp phát Nhân sự Nội bộ 2 Tầng, Ảnh Hiện trường 16 Tiêu chí PC03 & Khắc phục 6 nhóm tiêu chí (`G18-OPT`):**
    - Quản trị viên khởi tạo trực tiếp tài khoản **Cán bộ kiểm tra / Lãnh đạo** mới trên giao diện Quản lý người dùng theo danh mục Quận/Huyện chuẩn kèm mật khẩu tạm một lần.
+   - Khi Cán bộ chấm 16 tiêu chí PC03 (đặc biệt tiêu chí `Không đạt`), có thể **chụp trực tiếp hoặc tải ảnh hiện trường** đính kèm ngay dưới từng tiêu chí để Lãnh đạo xem đối chiếu qua Presigned URL 5 phút trước khi phê duyệt.
    - Tiếp nối Tab **Kiểm tra** Chủ cơ sở đã mở sớm từ Tuần 9, biểu mẫu nộp khắc phục tự động hiển thị các trường thông số chuyên ngành theo 6 nhóm tiêu chí PC03 (VD nhóm bình chữa cháy: *số bình thay mới, đơn vị nạp sạc, hạn kiểm định mới*), chống sinh trùng vi phạm theo `criteriaId` và sau khi nghiệm thu Đạt gợi ý cập nhật nhanh sang Tab Thiết bị.
 2. **Cảnh báo Tự động hàng ngày lúc 06:00 sáng (`FR-14` — `G18-16A`):**
    - Trình diễn trung tâm thông báo (`Notification`) tự động sinh cảnh báo lịch kiểm tra sắp tới hạn (7 ngày), thiết bị/hồ sơ sắp hết hạn (30 ngày) và vi phạm quá hạn khắc phục.
