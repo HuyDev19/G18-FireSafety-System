@@ -264,6 +264,8 @@ apiClient.interceptors.response.use(
 );
 ```
 
+> **Lộ trình nâng cấp Quản lý Phiên tại Tuần 10 (`G18-OPT`):** Bổ sung định danh phiên (`sessionEpoch` / `sessionId`) và hành động xoay thẻ truy cập (`rotateCredentials`) trong `useAuthStore.ts` kết hợp bộ chặn tự động gọi `POST /api/auth/refresh` tại `apiClient.ts` trước khi đăng xuất khi gặp lỗi `401`, đảm bảo giữ nguyên trạng thái hộp thoại hoặc bản nháp người dùng đang thao tác khi thẻ truy cập ngắn hạn hết hạn.
+
 ### 4.3. Hàm Tính Điểm Nguy Hiểm Cháy Nổ (`utils/riskCalculator.ts` - FR-03)
 ```typescript
 export interface RiskCalculationInput {

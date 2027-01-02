@@ -51,7 +51,7 @@ Tài liệu này quy định phạm vi kiểm thử tự động, danh sách tà
 
 | Mã TC | Nhóm bảo mật | Kịch bản kiểm thử | Kết quả bắt buộc |
 | :--- | :--- | :--- | :--- |
-| **SEC-01** | Cấm tự đăng ký | Gọi `POST /api/auth/register` | Trả về `404` / `403`, không tồn tại luồng tự đăng ký. |
+| **SEC-01** | Cấm tự đăng ký & Cấp phát 2 tầng | Gọi `POST /api/auth/register`; gọi `POST /api/users/staff` bằng tài khoản khác `ADMIN` hoặc truyền nhầm vai trò `OWNER` *(bổ sung ở Tuần 10 `G18-OPT`)* | `auth/register` trả về `404` / `403`; `users/staff` chặn `403` với vai trò không phải `ADMIN` và chặn `400` nếu truyền `OWNER`. |
 | **SEC-02** | Tách cổng đăng nhập | Dùng tài khoản `OWNER` đăng nhập ở `/admin-portal/login` hoặc `INSPECTOR` đăng nhập ở `/doanh-nghiep/login` | Bị từ chối (`401`/`403`), không cấp JWT. |
 | **SEC-03** | Xác thực 2 lớp (MFA) | Đăng nhập `admin@pccc.gov.vn`, `lanhdao@pccc.gov.vn`, `lanhdao.q7@pccc.gov.vn` bằng mật khẩu đúng | Trả về `{ mfaRequired: true, tempToken }`; chỉ cấp Access Token sau khi gọi `POST /api/auth/2fa/verify` với mã `code` TOTP hợp lệ. |
 | **SEC-04** | Chống Brute-force | Nhập sai mật khẩu 5 lần liên tiếp trên cùng 1 tài khoản | Tài khoản bị khóa tạm **15 phút** (`lockedUntil`), ghi nhận sự kiện vào `AuditLog`. |

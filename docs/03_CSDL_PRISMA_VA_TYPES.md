@@ -482,3 +482,40 @@ export interface ViolationEvidenceItem {
   createdAt: string;
 }
 ```
+
+---
+
+## 3. Đặc tả Mở rộng CSDL & Kiểu Dữ liệu cho Tuần 10 (`G18-OPT` — Sau Đánh giá Giữa kỳ)
+
+> [!NOTE]
+> Trong Tuần 8 – Tuần 9, cấu trúc 16 bảng Prisma ở Mục 1 được **đóng băng 100%** để đảm bảo ổn định tuyệt đối cho Đánh giá Giữa kỳ. Ngay sau khi hoàn tất Giữa kỳ, nhóm triển khai nâng cấp không phá vỡ tương thích ngược cho phân hệ Vi phạm (Phương án B — `BUG-QA-08`) theo hợp đồng thống nhất giữa Role 3, Role 4 và Role 5 như sau:
+
+1. **Mở rộng bảng `Violation` (không ảnh hưởng bản ghi cũ — cả 2 trường đều `nullable`):**
+   - `criteriaId String?` *(liên kết tùy chọn tới `InspectionCriteria.id`, kèm chỉ mục `@@index([facilityId, criteriaId, status])`)*: Khi phê duyệt biên bản PC03 mới, nếu cơ sở đang tồn tại vi phạm chưa đóng (`OPEN` / `FIXING` / `OVERDUE`) của cùng `criteriaId` thì cập nhật/gắn kết theo quy tắc chống sinh trùng thay vì nhân bản vi phạm trùng lặp.
+   - `remediationData Json?`: Lưu bản khai khắc phục có cấu trúc theo 6 nhóm tiêu chí PC03 khi Chủ cơ sở nộp minh chứng (song song với `note` tóm tắt ở `ViolationEvidence` để tương thích ngược với Phương án A).
+
+2. **Khung TypeScript JSON `RemediationData` thống nhất FE – BE:**
+```typescript
+export type RemediationGroupCode =
+  | 'EGRESS'        // Lối & Đường thoát nạn
+  | 'ALARM'         // Hệ thống Báo cháy tự động
+  | 'EXTINGUISHER'  // Phương tiện Chữa cháy ban đầu
+  | 'WATER_SUPPLY'  // Hệ thống Cấp nước Chữa cháy
+  | 'ELECTRICAL'    // An toàn Hệ thống Điện
+  | 'DOCUMENTS'     // Hồ sơ Quản lý & Phương án PCCC
+  | 'GENERAL';      // Nội dung khác
+
+export interface RemediationData {
+  schemaVersion: 2;
+  group: RemediationGroupCode;
+  common: {
+    measure: string;               // Biện pháp khắc phục đã thực hiện
+    completedOn: string;           // Ngày hoàn thành (YYYY-MM-DD)
+    performer: string;             // Đơn vị / Người thực hiện
+    documentNumber: string | null; // Số chứng từ / biên bản nạp sạc / kiểm định
+    remarks: string | null;        // Ghi chú bổ sung
+    confirmed: boolean;            // Cam kết thông tin trung thực
+  };
+  details: Record<string, string | number>; // Trường chuyên ngành theo từng nhóm tiêu chí
+}
+```
